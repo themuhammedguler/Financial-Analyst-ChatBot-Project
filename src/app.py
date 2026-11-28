@@ -29,6 +29,22 @@ from src.config import (
     get_ticker_for_company,
 )
 import plotly.graph_objects as go
+import importlib
+import src.export_report
+import src.chat_export
+import src.llm_provider
+import src.rag.engine
+
+# Streamlit Cloud canlı hot-reload sırasında bellekteki (sys.modules) eski modülleri otomatik tazele
+if not hasattr(src.export_report, "generate_executive_pdf_report"):
+    importlib.reload(src.export_report)
+if not hasattr(src.chat_export, "export_chat_history_pdf"):
+    importlib.reload(src.chat_export)
+if not hasattr(src.llm_provider, "MG_LLM_MODEL_ID") or not hasattr(src.llm_provider.LLMProviderHub, "get_mg_llm_schedule_status"):
+    importlib.reload(src.llm_provider)
+if not hasattr(src.rag.engine.FinancialRAGEngine, "_extract_detected_tickers"):
+    importlib.reload(src.rag.engine)
+
 from src.rag.engine import FinancialRAGEngine
 from src.data_collection.kap_downloader import BIST_100_COMPANIES, download_company_annual_report
 from src.rag.ingestion import add_single_pdf_to_vectorstore
