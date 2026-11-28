@@ -551,13 +551,16 @@ class FinancialRAGEngine:
                 raw_c = response.content if hasattr(response, "content") else response
                 answer_text = extract_text_from_content(raw_c)
                 if answer_text and answer_text.strip():
-                    if self.provider in ("colab", "ollama", "custom"):
+                    if self.provider in ("colab", "mg_llm", "ollama", "custom"):
                         answer_text = self._clean_local_llm_response(answer_text)
                         answer_text = self._ensure_institutional_quality_response(answer_text, question, docs, analytic_ctx)
                     break
             except Exception as e:
                 print(f"[RAGEngine] answer_query '{model_to_use}' hatası: {e}. Alternatif deneniyor...")
                 continue
+
+        if not answer_text and self.provider in ("colab", "mg_llm", "custom"):
+            answer_text = self._ensure_institutional_quality_response("", question, docs, analytic_ctx)
 
         if not answer_text:
             answer_text = "Finansal model şu anda yanıt üretemedi. Lütfen daha sonra tekrar deneyiniz."
@@ -625,9 +628,9 @@ class FinancialRAGEngine:
         context_str = "\n".join(context_parts)
         formatted_prompt = FINANCIAL_PROMPT.format(context=context_str, question=question)
 
-        # Özel Fine-Tuned Model (Colab / Ollama) için zenginleştirilmiş RAG + Deterministik Hesaplama Bağlamı
+        # Özel Fine-Tuned Model (MG LLM / Colab / Ollama) için zenginleştirilmiş RAG + Deterministik Hesaplama Bağlamı
         colab_messages = None
-        if self.provider in ("colab", "ollama", "custom"):
+        if self.provider in ("colab", "mg_llm", "ollama", "custom"):
             from langchain_core.messages import SystemMessage, HumanMessage
             compact_snippets = []
             if analytic_ctx:
@@ -688,7 +691,7 @@ class FinancialRAGEngine:
         from src.agents.quant_agent import QuantAgent
         detected_tickers = self._extract_detected_tickers(question)
 
-        if self.provider not in ("colab", "custom"):
+        if self.provider not in ("colab", "mg_llm", "custom"):
             # Canlı <think> muhakeme adımlarını akordeona akıt
             think_block_init = QuantAgent.build_think_reasoning(question, detected_tickers)
             raw_think_inner = re.sub(r"</?think>", "", think_block_init).strip()
@@ -738,7 +741,7 @@ class FinancialRAGEngine:
                             if not ans.endswith((".", "!", "?", "```", "---", "\n")):
                                 ans = ans.rstrip() + "..."
 
-                        if self.provider in ("colab", "ollama", "custom"):
+                        if self.provider in ("colab", "mg_llm", "ollama", "custom"):
                             ans = self._clean_local_llm_response(ans)
                             ans = self._ensure_institutional_quality_response(ans, question, docs, analytic_ctx)
                         else:
@@ -758,6 +761,20 @@ class FinancialRAGEngine:
                 except Exception as sync_e:
                     last_error = str(sync_e)
                     continue
+
+        # MG LLM (Laptop -> Colab) aktif saatler (12:00-20:00) dışında veya laptop kapalıyken
+        # kesintisiz olarak MG LLM Yerel Deterministik Quant & 18.1K Bilgi Tabanından yanıt üretir:
+        if not stream_success and self.provider in ("colab", "mg_llm", "custom"):
+            fallback_ans = self._ensure_institutional_quality_response("", question, docs, analytic_ctx)
+            if fallback_ans and fallback_ans.strip():
+                t_match = re.search(r"<think>(.*?)</think>", fallback_ans, flags=re.DOTALL | re.IGNORECASE)
+                if t_match:
+                    for t_line in t_match.group(1).strip().split("\n"):
+                        if t_line.strip():
+                            yield {"type": "thought", "content": t_line.strip()}
+                full_answer = fallback_ans
+                yield {"type": "content", "content": fallback_ans}
+                stream_success = True
 
         if not stream_success:
             provider_label = "Gemini API" if self.provider == "gemini" else f"Özel Model Sağlayıcısı ({self.provider})"

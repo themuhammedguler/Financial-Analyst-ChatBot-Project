@@ -46,16 +46,81 @@ def _get_chat_openai_class():
 PROVIDER_GEMINI = "gemini"
 PROVIDER_OLLAMA = "ollama"
 PROVIDER_COLAB = "colab"
+PROVIDER_MG_LLM = "mg_llm"
 PROVIDER_CUSTOM = "custom"
 
-# Varsayılan Yerel ve Uzak Sunucu Adresleri
+# Varsayılan Yerel, Laptop Gateway ve Uzak Colab Sunucu Adresleri
+import os
+from datetime import datetime, timezone, timedelta
+
 DEFAULT_OLLAMA_URL = "http://localhost:11434/v1"
-DEFAULT_COLAB_URL = "http://localhost:8000/v1"
+DEFAULT_LAPTOP_GATEWAY_URL = os.getenv("MG_LLM_GATEWAY_URL", "https://attentive-uncanny-usual.ngrok-free.dev/v1")
+DEFAULT_COLAB_URL = os.getenv("COLAB_API_URL", DEFAULT_LAPTOP_GATEWAY_URL)
 DEFAULT_LOCAL_MODEL = "qwen2.5:7b"
+MG_LLM_MODEL_ID = "mg-llm-bist-analyst"
+
+# MG LLM Laptop Sunucusu Aktif Çalışma Saatleri (Türkiye Saati UTC+3: Varsayılan 12:00 - 20:00)
+MG_LLM_ACTIVE_START_HOUR = int(os.getenv("MG_LLM_START_HOUR", "12"))
+MG_LLM_ACTIVE_END_HOUR = int(os.getenv("MG_LLM_END_HOUR", "20"))
 
 
 class LLMProviderHub:
-    """Farklı model sağlayıcılarını tek çatı altında yöneten fabrika sınıfı."""
+    """Farklı model sağlayıcılarını (MG LLM Laptop->Colab Gateway ve Gemini) tek çatı altında yöneten fabrika sınıfı."""
+
+    @staticmethod
+    def resolve_mg_llm_endpoint(base_url: Optional[str] = None) -> str:
+        """
+        MG LLM için öncelik sırasına göre (1. Özel URL, 2. MG_LLM_GATEWAY_URL, 3. COLAB_API_URL)
+        hedef sunucu adresini çözer.
+        """
+        candidate = (base_url or "").strip()
+        if candidate:
+            return candidate
+        return DEFAULT_LAPTOP_GATEWAY_URL or DEFAULT_COLAB_URL
+
+    @staticmethod
+    def get_mg_llm_schedule_status(
+        base_url: Optional[str] = None,
+        check_live: bool = False,
+        current_hour_override: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """
+        MG LLM Laptop -> Colab köprü sunucusunun aktif çalışma saatleri (12:00 - 20:00 TRT)
+        ve canlı bağlantı durumunu kontrol eder.
+        """
+        trt_tz = timezone(timedelta(hours=3))
+        now_trt = datetime.now(trt_tz)
+        hour_trt = current_hour_override if current_hour_override is not None else now_trt.hour
+
+        is_within_schedule = MG_LLM_ACTIVE_START_HOUR <= hour_trt < MG_LLM_ACTIVE_END_HOUR
+        window_str = f"{MG_LLM_ACTIVE_START_HOUR:02d}:00 – {MG_LLM_ACTIVE_END_HOUR:02d}:00"
+        endpoint = LLMProviderHub.resolve_mg_llm_endpoint(base_url)
+
+        is_online = False
+        ping_msg = ""
+        if check_live:
+            is_online, ping_msg = LLMProviderHub.test_connection(PROVIDER_MG_LLM, base_url=endpoint)
+
+        if is_online:
+            status_badge = f"🟢 MG LLM Canlı Sunucu Aktif ({window_str})"
+            mode = "live_gateway"
+        elif is_within_schedule:
+            status_badge = f"⚡ MG LLM Aktif Saat Dilimi ({window_str})"
+            mode = "scheduled_window"
+        else:
+            status_badge = f"🌙 MG LLM Mesai Dışı ({window_str} Arası Canlı GPU • Şu An Yerel Quant Motoru Aktif)"
+            mode = "off_hours_quant"
+
+        return {
+            "is_within_schedule": is_within_schedule,
+            "current_hour_trt": hour_trt,
+            "active_window_str": window_str,
+            "endpoint_url": endpoint,
+            "is_server_online": is_online,
+            "ping_message": ping_msg,
+            "status_badge": status_badge,
+            "mode": mode,
+        }
 
     @staticmethod
     def get_chat_model(
@@ -68,7 +133,7 @@ class LLMProviderHub:
         max_retries: int = 2,
     ) -> BaseChatModel:
         """
-        Seçilen sağlayıcıya (Gemini, Ollama, Colab/vLLM) göre LangChain uyumlu
+        Seçilen sağlayıcıya (MG LLM / Colab / Ollama / Gemini) göre LangChain uyumlu
         sohbet modeli nesnesi üretir.
         """
         provider_clean = (provider or PROVIDER_GEMINI).lower().strip()
@@ -88,11 +153,11 @@ class LLMProviderHub:
                 max_retries=max_retries,
             )
 
-        # 2. GOOGLE COLAB PRO / ÖZEL GPU SUNUCUSU (vLLM / ngrok)
-        elif provider_clean in (PROVIDER_COLAB, PROVIDER_CUSTOM):
-            url = base_url or DEFAULT_COLAB_URL
-            model = model_name or "bist-financial-llm"
-            logger.info(f"[LLMProvider] Colab/Özel GPU sunucusu bağlanıyor: {model} ({url})")
+        # 2. MG LLM (LAPTOP GATEWAY -> COLAB PRO ÖZEL GPU SUNUCUSU)
+        elif provider_clean in (PROVIDER_COLAB, PROVIDER_MG_LLM, PROVIDER_CUSTOM):
+            url = LLMProviderHub.resolve_mg_llm_endpoint(base_url)
+            model = model_name or MG_LLM_MODEL_ID
+            logger.info(f"[LLMProvider] MG LLM (Laptop/Colab Gateway) bağlanıyor: {model} ({url})")
             ChatOpenAI_cls = _get_chat_openai_class()
             return ChatOpenAI_cls(
                 base_url=url,
@@ -136,8 +201,8 @@ class LLMProviderHub:
         url = base_url
         if provider_clean == PROVIDER_OLLAMA:
             url = url or DEFAULT_OLLAMA_URL
-        elif provider_clean in (PROVIDER_COLAB, PROVIDER_CUSTOM):
-            url = url or DEFAULT_COLAB_URL
+        elif provider_clean in (PROVIDER_COLAB, PROVIDER_MG_LLM, PROVIDER_CUSTOM):
+            url = LLMProviderHub.resolve_mg_llm_endpoint(url)
 
         # OpenAI uyumlu /models endpoint kontrolü
         test_url = url.rstrip("/")

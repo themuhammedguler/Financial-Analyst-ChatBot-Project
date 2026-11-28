@@ -9,6 +9,8 @@ from src.llm_provider import (
     PROVIDER_GEMINI,
     PROVIDER_OLLAMA,
     PROVIDER_COLAB,
+    PROVIDER_MG_LLM,
+    MG_LLM_MODEL_ID,
 )
 from src.rag.embeddings import get_embedding_provider, LocalHuggingFaceEmbeddings, GeminiEmbeddings
 from src.config import ROOT_DIR
@@ -22,6 +24,38 @@ def test_llm_provider_gemini():
         streaming=False,
     )
     assert chat_model is not None
+
+
+def test_llm_provider_mg_llm_and_schedule():
+    chat_model = LLMProviderHub.get_chat_model(
+        provider=PROVIDER_MG_LLM,
+        model_name=MG_LLM_MODEL_ID,
+    )
+    assert chat_model is not None
+
+    # Test active window (e.g. 14:00 TRT -> within 12:00-20:00)
+    st_active = LLMProviderHub.get_mg_llm_schedule_status(check_live=False, current_hour_override=14)
+    assert st_active["is_within_schedule"] is True
+    assert "12:00" in st_active["active_window_str"]
+
+    # Test off-hours window (e.g. 23:00 TRT -> outside 12:00-20:00)
+    st_off = LLMProviderHub.get_mg_llm_schedule_status(check_live=False, current_hour_override=23)
+    assert st_off["is_within_schedule"] is False
+    assert st_off["mode"] == "off_hours_quant"
+
+
+def test_mg_llm_laptop_gateway_endpoints():
+    from fastapi.testclient import TestClient
+    from scripts.mg_llm_laptop_gateway import app as gateway_app
+
+    client = TestClient(gateway_app)
+    h_res = client.get("/health")
+    assert h_res.status_code == 200
+    assert h_res.json()["status"] == "ok"
+
+    m_res = client.get("/v1/models")
+    assert m_res.status_code == 200
+    assert m_res.json()["data"][0]["id"] == "mg-llm-bist-analyst"
 
 
 def test_llm_provider_ollama():

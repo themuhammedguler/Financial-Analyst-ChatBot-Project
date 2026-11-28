@@ -282,12 +282,105 @@ st.markdown("""
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
     }
 
-    /* Sohbet Mesajı Kutuları */
+    /* Sohbet Mesajı Kutuları (Claude & ChatGPT Merkezi Okuma Sütunu) */
     [data-testid="stChatMessage"] {
         background-color: #0D1422 !important;
         border: 1px solid #182236 !important;
+        border-radius: 14px !important;
+        margin-bottom: 0.9rem !important;
+        max-width: 880px !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        padding: 14px 18px !important;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28) !important;
+    }
+
+    /* Claude & ChatGPT Stili Karşılama Ekranı (Hero Empty State) */
+    .claude-hero-wrapper {
+        max-width: 840px;
+        margin: 2.2rem auto 1.4rem auto;
+        text-align: center;
+        padding: 28px 20px 14px 20px;
+    }
+    .claude-hero-logo {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid rgba(56, 189, 248, 0.55);
+        box-shadow: 0 0 24px rgba(56, 189, 248, 0.32), 0 0 48px rgba(168, 85, 247, 0.18);
+        margin-bottom: 16px;
+    }
+    .claude-hero-title {
+        font-size: 1.95rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        letter-spacing: -0.025em;
+        margin-bottom: 8px;
+        line-height: 1.25;
+    }
+    .claude-hero-sub {
+        font-size: 0.94rem;
+        color: #94A3B8;
+        max-width: 620px;
+        margin: 0 auto 14px auto;
+        line-height: 1.55;
+    }
+    .model-pill-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 3px 10px;
+        border-radius: 9999px;
+        margin-bottom: 8px;
+    }
+    .model-pill-mg {
+        background: rgba(168, 85, 247, 0.16);
+        color: #C084FC;
+        border: 1px solid rgba(168, 85, 247, 0.42);
+    }
+    .model-pill-gemini {
+        background: rgba(56, 189, 248, 0.15);
+        color: #38BDF8;
+        border: 1px solid rgba(56, 189, 248, 0.40);
+    }
+
+    /* Alt Composer (Mesaj Gönderme + Model Seçici) Hizalaması */
+    [data-testid="stBottom"] > div {
+        max-width: 880px !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+    /* Composer içi yatay radio model seçiciyi Claude/ChatGPT hap butonlarına dönüştür */
+    [data-testid="stBottom"] [data-testid="stRadio"] > div {
+        background: #0D1422 !important;
+        border: 1px solid #1E293B !important;
         border-radius: 12px !important;
-        margin-bottom: 0.75rem !important;
+        padding: 3px 6px !important;
+        display: inline-flex !important;
+        gap: 4px !important;
+    }
+    [data-testid="stBottom"] [data-testid="stRadio"] label {
+        background: transparent !important;
+        border-radius: 9px !important;
+        padding: 4px 12px !important;
+        font-size: 0.80rem !important;
+        font-weight: 600 !important;
+        color: #94A3B8 !important;
+        cursor: pointer !important;
+        transition: all 0.18s ease !important;
+        margin: 0 !important;
+    }
+    [data-testid="stBottom"] [data-testid="stRadio"] label:has(input:checked) {
+        background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 60%, #0284C7 100%) !important;
+        color: #FFFFFF !important;
+        border: 1px solid rgba(56, 189, 248, 0.5) !important;
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.3) !important;
+    }
+    [data-testid="stBottom"] [data-testid="stRadio"] label > div:first-child {
+        display: none !important;
     }
 
     /* Özel Chatbot Avatarı Stili */
@@ -679,88 +772,28 @@ with st.sidebar:
 
     st.divider()
 
-    # ⚙️ 2. MODEL VE ÇIKARIM AYARLARI (Kalıcı Hafıza Destekli - Sayfa Yenilense de Hatırlanır)
+    # ⚙️ 2. MODEL VE ÇIKARIM YÖNETİMİ (ChatGPT / Claude Stili Doğrudan Mesaj Kutusundan Seçim)
+    from src.llm_provider import LLMProviderHub, MG_LLM_MODEL_ID
     saved_model_cfg = load_model_settings()
-    provider_options = ["gemini", "ollama", "colab"]
-    saved_prov = saved_model_cfg.get("provider", "gemini")
-    default_prov_idx = provider_options.index(saved_prov) if saved_prov in provider_options else 0
+    MODEL_DISPLAY_OPTIONS = ["🚀 MG LLM", "✨ Gemini 3.5 Flash"]
 
-    with st.expander("⚙️ Model & Çıkarım Sağlayıcısı", expanded=(saved_prov != "gemini")):
-        provider_choice = st.selectbox(
-            "🧠 Model Sağlayıcısı",
-            options=provider_options,
-            format_func=lambda x: {
-                "gemini": "☁️ Google Gemini Flash (Bulut)",
-                "ollama": "💻 Yerel Model (Ollama / On-Premise)",
-                "colab": "🚀 Colab Pro GPU (Özel Model)"
-            }.get(x, x),
-            index=default_prov_idx,
-            help="Seçiminiz otomatik kaydedilir; sayfa yenilense veya kapatılıp açılsa da hatırlanır."
+    if "selected_chat_model" not in st.session_state:
+        saved_prov = saved_model_cfg.get("provider", "mg_llm")
+        st.session_state.selected_chat_model = (
+            "🚀 MG LLM" if saved_prov in ("mg_llm", "colab") else "✨ Gemini 3.5 Flash"
         )
 
+    active_chat_model_label = st.session_state.selected_chat_model
+    if active_chat_model_label == "🚀 MG LLM":
+        provider_choice = "mg_llm"
+        model_option = MG_LLM_MODEL_ID
+        custom_base_url = LLMProviderHub.resolve_mg_llm_endpoint(saved_model_cfg.get("colab_url"))
+    else:
+        provider_choice = "gemini"
+        model_option = ADVANCED_LLM_MODEL
         custom_base_url = None
-        custom_model_name = None
 
-        if provider_choice == "gemini":
-            gemini_opts = [DEFAULT_LLM_MODEL, ADVANCED_LLM_MODEL]
-            saved_gem = saved_model_cfg.get("gemini_model", DEFAULT_LLM_MODEL)
-            default_gem_idx = gemini_opts.index(saved_gem) if saved_gem in gemini_opts else 0
-            model_option = st.selectbox(
-                "Gemini Versiyonu",
-                options=gemini_opts,
-                format_func=lambda x: "Gemini 3.1 Flash Lite (~1s)" if "3.1" in x else "Gemini 3.5 Flash Lite (Derin Muhakeme)",
-                index=default_gem_idx,
-                help="Finansal analizler için Gemini model versiyonu."
-            )
-            save_model_settings({"provider": provider_choice, "gemini_model": model_option})
-        elif provider_choice == "ollama":
-            custom_base_url = st.text_input(
-                "Ollama API URL",
-                value=saved_model_cfg.get("ollama_url") or "http://localhost:11434/v1",
-                help="Yerel Ollama OpenAI uyumlu API adresi (Otomatik kaydedilir)"
-            )
-            custom_model_name = st.text_input(
-                "Model Adı",
-                value=saved_model_cfg.get("ollama_model") or "qwen2.5:7b",
-                help="Ollama'da kurulu model adı"
-            )
-            model_option = custom_model_name
-            save_model_settings({
-                "provider": provider_choice,
-                "ollama_url": custom_base_url,
-                "ollama_model": custom_model_name,
-            })
-            if st.button("🔌 Yerel Sunucuyu Test Et", key="btn_test_ollama_sb", use_container_width=True):
-                from src.llm_provider import LLMProviderHub
-                ok, msg = LLMProviderHub.test_connection(provider="ollama", base_url=custom_base_url, model_name=custom_model_name)
-                if ok:
-                    st.success(msg)
-                else:
-                    st.warning(msg)
-        elif provider_choice == "colab":
-            custom_base_url = st.text_input(
-                "Colab / ngrok URL",
-                value=saved_model_cfg.get("colab_url") or "",
-                placeholder="https://xxxx.ngrok-free.app/v1",
-                help="Colab notebook'undaki ngrok adresi (Bir kez girmeniz yeterlidir, otomatik kaydedilir)"
-            )
-            custom_model_name = st.text_input(
-                "Model Etiketi",
-                value=saved_model_cfg.get("colab_model") or "bist-financial-llm"
-            )
-            model_option = custom_model_name or "bist-financial-llm"
-            save_model_settings({
-                "provider": provider_choice,
-                "colab_url": custom_base_url,
-                "colab_model": custom_model_name,
-            })
-            if st.button("🔌 Colab Sunucusunu Test Et", key="btn_test_colab_sb", use_container_width=True):
-                from src.llm_provider import LLMProviderHub
-                ok, msg = LLMProviderHub.test_connection(provider="colab", base_url=custom_base_url, model_name=custom_model_name)
-                if ok:
-                    st.success(msg)
-                else:
-                    st.warning(msg)
+    mg_schedule_info = LLMProviderHub.get_mg_llm_schedule_status(base_url=custom_base_url, check_live=False)
 
     # Aktif Şirket / Varsayılan Ticker Belirleme
     active_ticker = url_ticker if url_ticker else "THYAO"
@@ -770,8 +803,7 @@ with st.sidebar:
     st.divider()
 
     # 🗑️ HIZLI EYLEMLER
-    if st.button("🔄 Sohbeti & Önbelleği Sıfırla", use_container_width=True, help="Sohbet geçmişini ve bellek önbelleğini temizler"):
-        st.cache_resource.clear()
+    if st.button("➕ Yeni Sohbet Başlat", use_container_width=True, help="Sohbet ekranını temizler ve yeni bir analiz başlatır"):
         st.session_state.messages = []
         st.rerun()
 
@@ -782,44 +814,6 @@ BIST-Trend-Forecaster ↗
 </a>
 </div>''', unsafe_allow_html=True)
 
-# --- ANA EKRAN VE BAŞLIK ---
-main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;">📈</span>'
-st.markdown(f"""
-<div class="main-header" style="display: flex; align-items: center;">
-    {main_header_icon}
-    <div>
-        <span>BIST <span class="brand-highlight">Finansal Analist</span> Asistanı</span>
-        <span class="version-tag">v2.2 Ultra-Fast</span>
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-if not GOOGLE_API_KEY:
-    st.error("⚠️ GOOGLE_API_KEY anahtarı okunamadı! Lütfen Streamlit Cloud > Settings > Secrets alanına GOOGLE_API_KEY eklediğinizden emin olun.")
-st.markdown('<div class="sub-header">Borsa İstanbul şirketlerinin KAP\'ta yayımlanan resmi faaliyet raporları, bilançoları ve dipnotlarına dayalı kurumsal RAG analiz ve temel veri servisi.</div>', unsafe_allow_html=True)
-
-# Durum rozetleri
-col_badges = st.container()
-has_index = (VECTORSTORE_DIR / "index.faiss").exists()
-
-badge_html = ""
-if has_index:
-    badge_html += '<span class="status-badge">● Finansal Bilgi Bankası Aktif (2020-2026 KAP Raporları & Projeksiyonları)</span>'
-else:
-    badge_html += '<span style="background: rgba(245, 158, 11, 0.15); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.35); padding: 4px 12px; border-radius: 9999px; font-size: 0.80rem; font-weight: 600;">⚠️ Vektör indeksi senkronize ediliyor</span>'
-
-if url_ticker:
-    badge_html += f'<span class="deep-link-badge">🔗 Entegrasyon Modu: {url_ticker} ({url_company_name or url_ticker})</span>'
-
-if provider_choice == "gemini":
-    badge_html += f'<span class="status-badge" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8;">☁️ Bulut: {model_option}</span>'
-elif provider_choice == "ollama":
-    badge_html += f'<span class="status-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">💻 Yerel Model: {model_option}</span>'
-elif provider_choice == "colab":
-    badge_html += f'<span class="status-badge" style="background: rgba(168, 85, 247, 0.15); color: #A855F7;">🚀 Colab GPU: {model_option}</span>'
-
-st.markdown(badge_html, unsafe_allow_html=True)
-
 # --- RAG MOTORUNU YÜKLE ---
 engine = load_rag_engine(
     model_choice=model_option,
@@ -828,60 +822,155 @@ engine = load_rag_engine(
     vs_version=get_vectorstore_version()
 )
 
-# --- SOHBET GEÇMİŞİNİ BAŞLAT (DEEP-LINKING UYARLAMASI - 1. ADIM) ---
-if "messages" not in st.session_state or not st.session_state.messages:
-    if url_ticker:
-        comp_title = url_company_name if url_company_name else url_ticker
-        welcome_content = f"👋 **{url_ticker}** ({comp_title}) için son dönem bilanço, faaliyet raporu ve KAP analizine hoş geldiniz. Ne öğrenmek istersiniz?"
-    else:
-        welcome_content = "Merhaba! Ben sizin **BIST Kıdemli Finansal Analist Asistanınızım**. Akbank, Türk Hava Yolları ve Tüpraş gibi BIST şirketlerinin bilanço, kâr/zarar tabloları, faaliyet raporları ve rasyoları hakkında sorularınızı yanıtlayabilirim."
+# --- SOHBET GEÇMİŞİNİ BAŞLAT (CLAUDE / CHATGPT BOŞ KARŞILAMA EKRANI MİMARİSİ) ---
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+# Eski sürümden kalan tekil otomatik karşılama mesajı varsa temizle ki Hero ekranı karşılama yapsın
+if (
+    len(st.session_state.messages) == 1
+    and st.session_state.messages[0].get("role") == "assistant"
+    and "Kıdemli Finansal Analist Asistanınızım" in st.session_state.messages[0].get("content", "")
+):
+    st.session_state.messages = []
 
-    st.session_state.messages = [
-        {"role": "assistant", "content": welcome_content}
-    ]
+# Diğer sekmelerde (Sohbet dışındaki modüllerde) üst kurumsal başlığı göster
+if active_module != "💬 AI Analist Terminali":
+    main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;">📈</span>'
+    st.markdown(f"""
+    <div class="main-header" style="display: flex; align-items: center;">
+        {main_header_icon}
+        <div>
+            <span>BIST <span class="brand-highlight">Finansal Analist</span> Terminali</span>
+            <span class="version-tag">v2.5 Institutional</span>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
 # --- SAYFA VE MODÜL YÖNETİMİ ---
 if active_module == "💬 AI Analist Terminali":
-    # --- HIZLI ANALİZ ŞABLONLARI (PROMPT CHIPS - 1. ADIM) ---
-    st.markdown("##### 💡 Hızlı Finansal Analiz Soruları")
-    q_cols = st.columns(4)
-
-    if url_ticker:
-        # URL'den gelen hisseye özel hızlı butonlar
-        comp_name_short = url_company_name if url_company_name else url_ticker
-        quick_queries = [
-            (f"📊 {url_ticker} Net Kâr", f"{comp_name_short} ({url_ticker}) son dönem net kârı ve gelirleri nasıl geldi?"),
-            (f"💰 {url_ticker} Temettü", f"{comp_name_short} ({url_ticker}) temettü dağıtım veya sermaye artırımı kararı var mı?"),
-            (f"⚖️ {url_ticker} Borçluluk", f"{comp_name_short} ({url_ticker}) borçluluk durumu, net borç ve finansal yapısı nasıldır?"),
-            (f"🎯 {url_ticker} Beklentiler", f"{comp_name_short} ({url_ticker}) gelecek dönem beklentileri, hedefleri ve yatırım planları nelerdir?"),
-        ]
-    else:
-        # Genel hisse soruları
-        quick_queries = [
-            ("Akbank 2024 Net Kâr", "Akbank'ın 2024 yılı net kârı ve aktif büyüklüğü nedir?"),
-            ("THY 2024 Filo & Yolcu", "Türk Hava Yolları'nın 2024 filo büyüklüğü ve yolcu sayısı ne kadardır?"),
-            ("Tüpraş 2024 Rafineri Marjı", "Tüpraş'ın 2024 yılı rafineri kapasite kullanımı ve net rafineri marjı nedir?"),
-            ("Kârlılık Karşılaştırması", "Akbank ve Tüpraş'ın 2023-2024 yıllarındaki net kâr değişimlerini karşılaştırır mısın?"),
-        ]
-
     selected_quick_prompt = None
-    for i, (label, query_text) in enumerate(quick_queries):
-        with q_cols[i]:
-            if st.button(label, key=f"quick_btn_{i}", use_container_width=True):
-                selected_quick_prompt = query_text
+    is_empty_chat = (len(st.session_state.messages) == 0)
 
-    st.divider()
+    # 1. CLAUDE & CHATGPT TARZI MERKEZİ KARŞILAMA EKRANI (HENÜZ MESAJ YOKKEN)
+    if is_empty_chat:
+        hero_avatar_html = (
+            f'<img src="data:image/png;base64,{LOGO_B64}" class="claude-hero-logo">'
+            if LOGO_B64
+            else '<div style="font-size: 3.2rem; margin-bottom: 10px;">📈</div>'
+        )
+        if url_ticker:
+            comp_title = url_company_name if url_company_name else url_ticker
+            hero_greeting = f"{url_ticker} ({comp_title}) için bugün neyi analiz edelim?"
+        else:
+            hero_greeting = "Bugün hangi BIST şirketini veya bilançoyu analiz edelim?"
 
-    # --- SOHBET MESAJLARI KONTEYNERİ (HER ZAMAN GİRDİ KUTUSUNUN ÜSTÜNDE AKAR) ---
+        active_badge_cls = "model-pill-mg" if provider_choice == "mg_llm" else "model-pill-gemini"
+        active_badge_txt = (
+            f"🚀 Aktif Model: MG LLM ({mg_schedule_info['active_window_str']} Laptop/Colab Gateway & Quant Engine)"
+            if provider_choice == "mg_llm"
+            else "✨ Aktif Model: Gemini 3.5 Flash (Bulut Analist)"
+        )
+
+        st.markdown(
+            f"""
+            <div class="claude-hero-wrapper">
+                {hero_avatar_html}
+                <div><span class="model-pill-tag {active_badge_cls}">{active_badge_txt}</span></div>
+                <div class="claude-hero-title">{hero_greeting}</div>
+                <div class="claude-hero-sub">
+                    2020–2026 KAP faaliyet raporları, DuPont 3-Aşamalı ROE ayrıştırması, Altman Z-Skoru ve makro stres testleri için aşağıdan bir analiz seçin veya doğrudan sorunuzu yazın.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # 2x2 Claude / ChatGPT Öneri Kartları Grid'i (Merkezi 840px)
+        _, center_grid_col, _ = st.columns([0.6, 5.2, 0.6])
+        with center_grid_col:
+            if url_ticker:
+                comp_name_short = url_company_name if url_company_name else url_ticker
+                starter_cards = [
+                    (f"🧬 {url_ticker} DuPont & Altman Z-Skoru", f"{url_ticker} hissesinin DuPont kârlılık sürücüleri ve finansal sağlamlık Z-skoru nedir?"),
+                    (f"🦅 {url_ticker} Parasal Sıkılaşma Analizi", f"{url_ticker} hissesini TCMB'nin parasal sıkılaşma ve reel değerlenen TL rejiminde değerlendir. Operasyonel marjlar, net döviz pozisyonu ve işletme sermayesi yönetimi finansallara nasıl yansıyor?"),
+                    (f"📅 {url_ticker} 2020–2026 Trend & Projeksiyon", f"{url_ticker} 2020-2026 finansal trendi ve 2025T-2026T projeksiyonları nedir?"),
+                    (f"💰 {url_ticker} Temettü & Serbest Nakit Akışı", f"{url_ticker} temettü verimi ve kâr dağıtım güvenliği ne durumdadır?"),
+                ]
+            else:
+                starter_cards = [
+                    ("🥊 THYAO vs PGSUS — DuPont & Kaldıraç Düellosu", "THYAO ile PGSUS hisselerini DuPont kârlılık marjları, net kâr marjı, finansal kaldıraç ve Altman Z-skoru açısından detaylı karşılaştır. Yanıtında mutlaka karşılaştırma tablosu sun."),
+                    ("🏦 AKBNK vs GARAN — Bankacılık Rasyo & NIM Analizi", "AKBNK ile GARAN bankalarını Net Faiz Marjı (NIM), Takipteki Krediler Oranı (NPL), Sermaye Yeterlilik Rasyosu (SYR) ve Özkaynak Kârlılığı (ROE) metrikleriyle kıyasla. Yüksek faiz ortamından hangisi daha defansif çıkar?"),
+                    ("⛽ TUPRS — Parasal Sıkılaşma & Reel TL Rejimi", "TUPRS hissesini TCMB'nin parasal sıkılaşma ve reel değerlenen TL rejiminde değerlendir. Rafineri marjları, net döviz pozisyonu ve işletme sermayesi yönetimi şirketin finansallarına nasıl yansıyor?"),
+                    ("🛒 BIMAS, MGROS, SOKM — 3'lü Perakende Matrisi", "BIMAS, MGROS ve SOKM hisselerini mağaza büyümesi, VAFÖK marjı, stok devir hızı ve negatif işletme sermayesi avantajı açısından 3'lü bir matrisle kıyasla. En güçlü nakit akışı profiline hangi perakendeci sahip?"),
+                ]
+
+            row1_c1, row1_c2 = st.columns(2)
+            with row1_c1:
+                if st.button(starter_cards[0][0], key="claude_starter_0", use_container_width=True):
+                    selected_quick_prompt = starter_cards[0][1]
+            with row1_c2:
+                if st.button(starter_cards[1][0], key="claude_starter_1", use_container_width=True):
+                    selected_quick_prompt = starter_cards[1][1]
+
+            row2_c1, row2_c2 = st.columns(2)
+            with row2_c1:
+                if st.button(starter_cards[2][0], key="claude_starter_2", use_container_width=True):
+                    selected_quick_prompt = starter_cards[2][1]
+            with row2_c2:
+                if st.button(starter_cards[3][0], key="claude_starter_3", use_container_width=True):
+                    selected_quick_prompt = starter_cards[3][1]
+
+    # --- SOHBET MESAJLARI KONTEYNERİ ---
     chat_container = st.container()
 
-    # --- KULLANICI GİRDİSİ (EN ALTTA KONUMLANIR) ---
-    user_input = st.chat_input("Finansal bir gösterge veya şirket performansı hakkında soru sorun...")
+    # --- CLAUDE / CHATGPT ALT MESAJ GÖNDERME & MODEL SEÇİCİ KUTUSU (DOCKED COMPOSER) ---
+    with st._bottom:
+        user_input = st.chat_input(
+            f"{active_chat_model_label} ile BIST şirketlerini, bilançoları veya DuPont rasyolarını analiz edin..."
+        )
+        comp_bar_c1, comp_bar_c2 = st.columns([2.4, 2.6])
+        with comp_bar_c1:
+            chosen_model = st.radio(
+                "Model Seçimi",
+                options=MODEL_DISPLAY_OPTIONS,
+                index=MODEL_DISPLAY_OPTIONS.index(active_chat_model_label),
+                horizontal=True,
+                label_visibility="collapsed",
+                key="composer_model_switcher_radio",
+            )
+            if chosen_model != st.session_state.selected_chat_model:
+                st.session_state.selected_chat_model = chosen_model
+                new_prov = "mg_llm" if chosen_model == "🚀 MG LLM" else "gemini"
+                save_model_settings({
+                    "provider": new_prov,
+                    "gemini_model": ADVANCED_LLM_MODEL,
+                    "colab_url": custom_base_url or LLMProviderHub.resolve_mg_llm_endpoint(),
+                    "colab_model": MG_LLM_MODEL_ID,
+                })
+                st.rerun()
+        with comp_bar_c2:
+            if provider_choice == "mg_llm":
+                st.markdown(
+                    f"<div style='text-align:right; font-size:0.75rem; color:#C084FC; padding-top:6px;'>"
+                    f"{mg_schedule_info['status_badge']}</div>",
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown(
+                    "<div style='text-align:right; font-size:0.75rem; color:#38BDF8; padding-top:6px;'>"
+                    "☁️ Gemini 3.5 Flash • KAP RAG Aktif</div>",
+                    unsafe_allow_html=True,
+                )
+
     prompt_to_process = selected_quick_prompt if selected_quick_prompt else user_input
 
-    # Yeni soru gönderildiği anda beklemeden doğrudan listeye ekle (1-2 sn kaybolmayı engeller)
+    # Yeni soru gönderildiği anda beklemeden doğrudan listeye ekle
     if prompt_to_process:
-        st.session_state.messages.append({"role": "user", "content": prompt_to_process})
+        st.session_state.messages.append({
+            "role": "user",
+            "content": prompt_to_process,
+            "model_label": active_chat_model_label,
+        })
 
     # --- GEÇMİŞ VE YENİ MESAJLARI KONTEYNER İÇİNDE RENDER ET ---
     with chat_container:
@@ -889,6 +978,12 @@ if active_module == "💬 AI Analist Terminali":
             msg_avatar = USER_AVATAR if msg.get("role") == "user" else ASSISTANT_AVATAR
             with st.chat_message(msg["role"], avatar=msg_avatar):
                 if msg.get("role") == "assistant":
+                    used_m_label = msg.get("model_label", active_chat_model_label)
+                    m_cls = "model-pill-mg" if "MG LLM" in used_m_label else "model-pill-gemini"
+                    st.markdown(
+                        f'<div><span class="model-pill-tag {m_cls}">{used_m_label}</span></div>',
+                        unsafe_allow_html=True,
+                    )
                     render_analyst_response(msg["content"], msg_key=f"hist_{m_idx}")
                 else:
                     st.markdown(msg["content"], unsafe_allow_html=True)
@@ -907,7 +1002,7 @@ if active_module == "💬 AI Analist Terminali":
                                 unsafe_allow_html=True
                             )
                 # Asistan mesajı için 'Notlarıma Kaydet' butonu
-                if msg.get("role") == "assistant" and m_idx > 0:
+                if msg.get("role") == "assistant":
                     note_save_col1, _ = st.columns([1.2, 3.8])
                     with note_save_col1:
                         if st.button("💾 Notlarıma Kaydet", key=f"btn_save_note_{m_idx}", help="Bu analizi kalıcı not defterinize ekler"):
@@ -923,13 +1018,18 @@ if active_module == "💬 AI Analist Terminali":
         # Eğer yeni bir soru işleniyorsa, asistan cevabını canlı streaming ile üret
         if prompt_to_process:
             with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+                m_cls_live = "model-pill-mg" if provider_choice == "mg_llm" else "model-pill-gemini"
+                st.markdown(
+                    f'<div><span class="model-pill-tag {m_cls_live}">{active_chat_model_label}</span></div>',
+                    unsafe_allow_html=True,
+                )
                 full_response = ""
                 captured_docs = []
                 rewritten_q = prompt_to_process
                 captured_guard = {}
 
                 # Canlı Düşünme & Arama Durum Paneli (DeepSeek-R1 / OpenAI o1 Stili)
-                status_box = st.status("🧠 Analist Bilanço Dipnotlarını İnceliyor...", expanded=True)
+                status_box = st.status(f"🧠 {active_chat_model_label} Bilanço Dipnotlarını İnceliyor...", expanded=True)
                 thought_stream_box = status_box.empty()
                 stream_placeholder = st.empty()
                 live_thought_lines: list[str] = []
@@ -956,8 +1056,7 @@ if active_module == "💬 AI Analist Terminali":
                             )
                     elif ev_type == "content":
                         if not full_response:
-                            # İlk veri geldiğinde durum kutusunu kapatıp tamamlandı rozetine dönüştür
-                            status_box.update(label="✅ Analist Bilanço & Rasyo Muhakemesini Tamamladı", state="complete", expanded=False)
+                            status_box.update(label=f"✅ {active_chat_model_label} Bilanço & Rasyo Muhakemesini Tamamladı", state="complete", expanded=False)
                         full_response += event["content"]
                         _, preview_clean = parse_cot_response(full_response)
                         if preview_clean:
@@ -967,10 +1066,8 @@ if active_module == "💬 AI Analist Terminali":
                         rewritten_q = event.get("rewritten_query", prompt_to_process)
                         captured_guard = event.get("guard_result", {})
 
-                # Status kutusunu tamamlandı olarak sonlandır
-                status_box.update(label="✅ Analist Bilanço & Rasyo Muhakemesini Tamamladı", state="complete", expanded=False)
+                status_box.update(label=f"✅ {active_chat_model_label} Bilanço & Rasyo Muhakemesini Tamamladı", state="complete", expanded=False)
 
-                # İmleci kaldır ve nihai cevabı yerleştir (CoT expander + Temiz Yönetici Çıktısı)
                 if full_response.strip():
                     stream_placeholder.empty()
                     with stream_placeholder.container():
@@ -980,7 +1077,6 @@ if active_module == "💬 AI Analist Terminali":
                     stream_placeholder.markdown(fallback_msg, unsafe_allow_html=True)
                     full_response = fallback_msg
 
-                # Hallucination Guard Doğrulama Rozeti
                 if captured_guard and captured_guard.get("status_badge"):
                     guard_badge_text = captured_guard["status_badge"]
                     guard_color = "#34D399" if captured_guard.get("is_safe", True) else "#FBBF24"
@@ -990,7 +1086,6 @@ if active_module == "💬 AI Analist Terminali":
                     </div>
                     """, unsafe_allow_html=True)
 
-                # 3. Adım Köprü Kartı: Cevap sonuna BIST-Trend-Forecaster butonu ekle
                 detected_or_active_ticker = active_ticker
                 st.markdown(f"""
                 <div style="margin-top: 14px; padding: 10px 16px; background: #0E1626; border-radius: 8px; border: 1px solid #1E293B; display: inline-flex; align-items: center; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);">
@@ -999,7 +1094,6 @@ if active_module == "💬 AI Analist Terminali":
                 </div>
                 """, unsafe_allow_html=True)
 
-                # Kaynakları şık kartlar halinde göster
                 formatted_sources = []
                 if captured_docs:
                     with st.expander("📌 Referans Alınan KAP Raporları & Sayfalar"):
@@ -1029,53 +1123,54 @@ if active_module == "💬 AI Analist Terminali":
                                 unsafe_allow_html=True
                             )
 
-                # 3. Asistan mesajını hafızaya kaydet
                 st.session_state.messages.append({
                     "role": "assistant",
                     "content": full_response,
-                    "sources": formatted_sources
+                    "sources": formatted_sources,
+                    "model_label": active_chat_model_label,
                 })
 
-            # Yanıt tamamlandığında sohbeti yeniden çizip girdi kutusunu en altta tut
             st.rerun()
 
-    # --- SOHBETİ İNDİR VE DIŞA AKTAR EYLEM ÇUBUĞU (GİRDİ KUTUSUNUN / SOHBETİN TABANINDA) ---
-    if len(st.session_state.messages) > 1 and not prompt_to_process:
+    # --- SOHBETİ İNDİR VE DIŞA AKTAR EYLEM ÇUBUĞU (AKTİF SOHBET VARSA GÖSTERİLİR) ---
+    if len(st.session_state.messages) >= 1 and not prompt_to_process:
         st.markdown("<div style='margin-top: 18px; margin-bottom: 8px;'></div>", unsafe_allow_html=True)
-        exp_col1, exp_col2, exp_col3, _ = st.columns([1.3, 1.3, 1.4, 1.0])
-        with exp_col1:
-            pdf_bytes = export_chat_history_pdf(st.session_state.messages, current_ticker=active_ticker or "THYAO")
-            st.download_button(
-                "📑 Kurumsal PDF Raporu İndir (.pdf)",
-                data=pdf_bytes,
-                file_name=f"BIST_Kurumsal_Rapor_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf",
-                mime="application/pdf",
-                key="btn_dl_chat_pdf_bottom",
-                use_container_width=True,
-                help="Antetli, logolu, 5 eksenli Radar grafikli ve DuPont tablolu kurumsal PDF araştırma bülteni"
-            )
-        with exp_col2:
-            md_export = export_chat_history_markdown(st.session_state.messages, current_ticker=active_ticker or "BIST")
-            st.download_button(
-                "📥 Seansı İndir (.md)",
-                data=md_export,
-                file_name=f"BIST_Sohbet_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
-                mime="text/markdown",
-                key="btn_dl_chat_md_bottom",
-                use_container_width=True,
-                help="Tüm araştırma ve analiz seansını Markdown olarak indir"
-            )
-        with exp_col3:
-            html_export = export_chat_history_html(st.session_state.messages, current_ticker=active_ticker or "BIST")
-            st.download_button(
-                "📄 Raporu İndir (.html / Yazdır)",
-                data=html_export,
-                file_name=f"BIST_Sohbet_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.html",
-                mime="text/html",
-                key="btn_dl_chat_html_bottom",
-                use_container_width=True,
-                help="Profesyonel antetli araştırma formatında yazdırılabilir HTML raporu"
-            )
+        _, act_center_col, _ = st.columns([0.5, 5.4, 0.5])
+        with act_center_col:
+            exp_col1, exp_col2, exp_col3 = st.columns(3)
+            with exp_col1:
+                pdf_bytes = export_chat_history_pdf(st.session_state.messages, current_ticker=active_ticker or "THYAO")
+                st.download_button(
+                    "📑 Kurumsal PDF Raporu İndir (.pdf)",
+                    data=pdf_bytes,
+                    file_name=f"BIST_Kurumsal_Rapor_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf",
+                    mime="application/pdf",
+                    key="btn_dl_chat_pdf_bottom",
+                    use_container_width=True,
+                    help="Antetli, logolu, 5 eksenli Radar grafikli ve DuPont tablolu kurumsal PDF araştırma bülteni"
+                )
+            with exp_col2:
+                md_export = export_chat_history_markdown(st.session_state.messages, current_ticker=active_ticker or "BIST")
+                st.download_button(
+                    "📥 Seansı İndir (.md)",
+                    data=md_export,
+                    file_name=f"BIST_Sohbet_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
+                    mime="text/markdown",
+                    key="btn_dl_chat_md_bottom",
+                    use_container_width=True,
+                    help="Tüm araştırma ve analiz seansını Markdown olarak indir"
+                )
+            with exp_col3:
+                html_export = export_chat_history_html(st.session_state.messages, current_ticker=active_ticker or "BIST")
+                st.download_button(
+                    "📄 Raporu İndir (.html / Yazdır)",
+                    data=html_export,
+                    file_name=f"BIST_Sohbet_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.html",
+                    mime="text/html",
+                    key="btn_dl_chat_html_bottom",
+                    use_container_width=True,
+                    help="Profesyonel antetli araştırma formatında yazdırılabilir HTML raporu"
+                )
 
 
 # --- 2. SEKME: CANLI FİYAT & MUM GRAFİĞİ ---
