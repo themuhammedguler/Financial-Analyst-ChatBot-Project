@@ -362,3 +362,255 @@ def generate_executive_html_report(
 </html>
 """
     return html
+
+
+def _load_unicode_font(size: int, bold: bool = False):
+    """Windows ve Linux ortamlarında Türkçe UTF-8 destekli TrueType font yükler."""
+    from PIL import ImageFont
+    candidates = (
+        ["arialbd.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"]
+        if bold
+        else ["arial.ttf", "segoeui.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"]
+    )
+    win_font_dir = Path("C:/Windows/Fonts")
+    linux_font_dirs = [
+        Path("/usr/share/fonts/truetype/dejavu"),
+        Path("/usr/share/fonts/truetype/liberation"),
+    ]
+    for fname in candidates:
+        try:
+            return ImageFont.truetype(fname, size)
+        except Exception:
+            pass
+        if (win_font_dir / fname).exists():
+            try:
+                return ImageFont.truetype(str(win_font_dir / fname), size)
+            except Exception:
+                pass
+        for ldir in linux_font_dirs:
+            if (ldir / fname).exists():
+                try:
+                    return ImageFont.truetype(str(ldir / fname), size)
+                except Exception:
+                    pass
+    try:
+        return ImageFont.load_default(size=size)
+    except Exception:
+        return ImageFont.load_default()
+
+
+def generate_executive_pdf_report(
+    ticker: str = "THYAO",
+    messages: Optional[ list[Dict[str, Any]] ] = None,
+    comparison_tickers: Optional[ list[str] ] = None,
+) -> bytes:
+    """
+    Antetli, logolu, 5 eksenli vektör Radar çizimli, DuPont & Altman Z-Skoru tablolu
+    ve analist imzalı kurumsal PDF (%PDF-1.4) araştırma bülteni üretir.
+    """
+    import io
+    import math
+    import re
+    import textwrap
+    from PIL import Image, ImageDraw
+    from src.agents.quant_agent import QuantAgent
+    from src.visualizations import compute_5d_quant_scores
+
+    sym = (ticker or "THYAO").upper().replace(".IS", "").strip() or "THYAO"
+    if sym == "BIST":
+        sym = "THYAO"
+
+    tickers_list: list[str] = []
+    if comparison_tickers:
+        for t in comparison_tickers:
+            c_t = (t or "").upper().replace(".IS", "").strip()
+            if c_t and c_t != "BIST" and c_t not in tickers_list:
+                tickers_list.append(c_t)
+    if not tickers_list:
+        tickers_list = [sym]
+
+    primary_prof = QuantAgent.get_company_quant_profile(tickers_list[0])
+
+    # A4 Boyutu (150 DPI -> 1240 x 1754 piksel)
+    W, H = 1240, 1754
+    page = Image.new("RGB", (W, H), (8, 12, 20))
+    draw = ImageDraw.Draw(page)
+
+    f_title = _load_unicode_font(30, bold=True)
+    f_sub = _load_unicode_font(17, bold=True)
+    f_h2 = _load_unicode_font(21, bold=True)
+    f_body_b = _load_unicode_font(16, bold=True)
+    f_body = _load_unicode_font(15, bold=False)
+    f_small = _load_unicode_font(13, bold=False)
+
+    # 1. ÜST ANTET (HEADER BANNER)
+    draw.rounded_rectangle([(45, 40), (W - 45, 165)], radius=14, fill=(15, 23, 42), outline=(56, 189, 248), width=2)
+
+    logo_path = Path(__file__).resolve().parent.parent / "png" / "chatbot_avatar.png"
+    text_x = 75
+    if logo_path.exists():
+        try:
+            logo_im = Image.open(logo_path).convert("RGB").resize((84, 84))
+            page.paste(logo_im, (68, 60))
+            text_x = 172
+        except Exception:
+            pass
+
+    title_tickers = " vs ".join(tickers_list[:3])
+    draw.text((text_x, 62), f"BIST KURUMSAL YATIRIM ARAŞTIRMA BÜLTENİ — {title_tickers}", font=f_title, fill=(248, 250, 252))
+    draw.text(
+        (text_x, 104),
+        f"{primary_prof['company_name']} ({primary_prof['sector']}) | Deterministik DuPont & Altman Z-Skoru Raporu",
+        font=f_sub,
+        fill=(56, 189, 248),
+    )
+    now_str = datetime.now().strftime("%d.%m.%Y %H:%M")
+    draw.text((W - 310, 118), f"Rapor Tarihi: {now_str}", font=f_small, fill=(148, 163, 184))
+
+    # 2. KANTİTATİF RASYO & DUPONT TABLOSU + 5 EKSENLİ RADAR GRAFİĞİ
+    draw.rounded_rectangle([(45, 190), (745, 620)], radius=12, fill=(13, 20, 34), outline=(30, 41, 59), width=2)
+    draw.text((68, 210), "KANTİTATİF DUPONT 3-AŞAMA & ALTMAN Z-SKORU KARNESİ", font=f_h2, fill=(56, 189, 248))
+
+    headers = ["Finansal Gösterge"] + [t for t in tickers_list[:3]]
+    col_xs = [68, 360, 500, 625]
+    for c_i, h_txt in enumerate(headers):
+        draw.text((col_xs[c_i], 255), h_txt, font=f_body_b, fill=(226, 232, 240))
+    draw.line([(65, 282), (725, 282)], fill=(56, 189, 248), width=1)
+
+    profs = [QuantAgent.get_company_quant_profile(t) for t in tickers_list[:3]]
+    rows_spec = [
+        ("Özkaynak Kârlılığı (ROE)", [f"%{p['roe_pct']:.1f}" for p in profs]),
+        ("Net Kâr Marjı", [f"%{p['net_profit_margin_pct']:.1f}" for p in profs]),
+        ("Aktif Devir Hızı", [f"{p['asset_turnover']:.2f}x" for p in profs]),
+        ("Finansal Kaldıraç", [f"{p['equity_multiplier']:.2f}x" for p in profs]),
+        ("Altman Z-Skoru", [f"{p['z_score']:.2f}" for p in profs]),
+        ("Bilanço Risk Bölgesi", [p["zone"].split("(")[0].strip()[:18] for p in profs]),
+        ("Temettü Güvenlik Skoru", [f"{p['dividend_safety_score']:.0f}/100" for p in profs]),
+        ("Makro Şok Bileşik Etki", [f"%{p['macro_total_impact_pct']:+.2f}" for p in profs]),
+    ]
+
+    y_row = 298
+    for r_label, r_vals in rows_spec:
+        draw.text((col_xs[0], y_row), r_label, font=f_body, fill=(203, 213, 225))
+        for v_i, val_str in enumerate(r_vals):
+            v_color = (56, 189, 248) if v_i == 0 else ((245, 158, 11) if v_i == 1 else (16, 185, 129))
+            draw.text((col_xs[v_i + 1], y_row), val_str, font=f_body_b, fill=v_color)
+        y_row += 37
+        draw.line([(65, y_row - 8), (725, y_row - 8)], fill=(30, 41, 59), width=1)
+
+    # Sağ Kutu: 5 Eksenli Vektör Radar / Spider Chart Çizimi
+    draw.rounded_rectangle([(765, 190), (W - 45, 620)], radius=12, fill=(13, 20, 34), outline=(30, 41, 59), width=2)
+    draw.text((790, 210), "5 EKSENLİ FİNANSAL SAĞLIK RADARI", font=f_h2, fill=(56, 189, 248))
+
+    cx, cy, max_r = 980, 425, 125
+    axis_labels = ["ROE", "Net Marj", "Devir Hızı", "Kaldıraç Güv.", "Altman Z"]
+    num_axes = 5
+
+    # Radar ızgara halkaları
+    for ring in (0.35, 0.68, 1.0):
+        ring_pts = []
+        for i in range(num_axes):
+            ang = -math.pi / 2 + (2 * math.pi * i / num_axes)
+            ring_pts.append((cx + max_r * ring * math.cos(ang), cy + max_r * ring * math.sin(ang)))
+        draw.polygon(ring_pts, outline=(45, 60, 85))
+
+    # Radar eksen çizgileri ve etiketleri
+    for i, ax_lbl in enumerate(axis_labels):
+        ang = -math.pi / 2 + (2 * math.pi * i / num_axes)
+        ex = cx + max_r * math.cos(ang)
+        ey = cy + max_r * math.sin(ang)
+        draw.line([(cx, cy), (ex, ey)], fill=(45, 60, 85), width=1)
+        lx = cx + (max_r + 32) * math.cos(ang) - 28
+        ly = cy + (max_r + 24) * math.sin(ang) - 8
+        draw.text((lx, ly), ax_lbl, font=f_small, fill=(203, 213, 225))
+
+    rgb_colors = [(56, 189, 248), (245, 158, 11), (16, 185, 129)]
+    for p_idx, p in enumerate(profs):
+        sc_map = compute_5d_quant_scores(p)
+        vals = list(sc_map.values())
+        poly_pts = []
+        for i, v in enumerate(vals):
+            ang = -math.pi / 2 + (2 * math.pi * i / num_axes)
+            r_len = max_r * (max(10.0, min(100.0, v)) / 100.0)
+            poly_pts.append((cx + r_len * math.cos(ang), cy + r_len * math.sin(ang)))
+        col_rgb = rgb_colors[p_idx % len(rgb_colors)]
+        draw.polygon(poly_pts, outline=col_rgb, width=3)
+        draw.text((790 + p_idx * 130, 582), f"■ {p['ticker']}", font=f_body_b, fill=col_rgb)
+
+    # 3. ANALİST SENTEZİ & SOHBET / MUHAKEME ÖZETİ
+    draw.rounded_rectangle([(45, 645), (W - 45, 1545)], radius=12, fill=(13, 20, 34), outline=(30, 41, 59), width=2)
+    draw.text((68, 668), "KIDEMLİ ANALİST DEĞERLENDİRMESİ & MUHAKEME SENTEZİ", font=f_h2, fill=(16, 185, 129))
+
+    body_lines: list[str] = []
+    if messages:
+        # Son 2 soru-cevap çiftini rapora dahil et
+        relevant_msgs = [m for m in messages if m.get("role") in ("user", "assistant") and len(m.get("content", "")) > 5]
+        for m in relevant_msgs[-4:]:
+            role = m.get("role")
+            raw_txt = m.get("content", "")
+            # <think> bloğunu ayıkla
+            raw_txt = re.sub(r"<think>.*?</think>", "", raw_txt, flags=re.DOTALL | re.IGNORECASE).strip()
+            raw_txt = re.sub(r"\*\*(.+?)\*\*", r"\1", raw_txt)
+            if role == "user":
+                body_lines.append(f"SORU: {raw_txt}")
+                body_lines.append("")
+            else:
+                for paragraph in raw_txt.split("\n"):
+                    p_clean = paragraph.strip()
+                    if not p_clean or p_clean.startswith("| :---"):
+                        continue
+                    wrapped = textwrap.wrap(p_clean, width=96)
+                    body_lines.extend(wrapped if wrapped else [""])
+                body_lines.append("-" * 85)
+    else:
+        body_lines.extend([
+            f"1. DUPONT KÂRLILIK SÜRÜCÜSÜ ({primary_prof['ticker']}):",
+            f"   Ana İtici Güç: {primary_prof['driver']}",
+            f"   Değerlendirme: {primary_prof['quality_assessment']}",
+            "",
+            f"2. BİLANÇO DAYANIKLILIĞI & İFLAS RİSKİ (ALTMAN Z = {primary_prof['z_score']:.2f}):",
+            f"   Bölge: {primary_prof['zone']}",
+            f"   Analist Notu: {primary_prof['z_interpretation']}",
+            "",
+            f"3. MAKROEKONOMİK ŞOK DUYARLILIĞI:",
+            f"   Bileşik Net Kâr Etkisi: %{primary_prof['macro_total_impact_pct']:+.2f}",
+            f"   Stratejik Görünüm: {primary_prof['macro_verdict']}",
+        ])
+
+    y_txt = 715
+    for b_line in body_lines[:34]:
+        if y_txt > 1505:
+            break
+        is_q = b_line.startswith("SORU:")
+        draw.text(
+            (68, y_txt),
+            b_line,
+            font=f_body_b if is_q else f_body,
+            fill=(56, 189, 248) if is_q else (226, 232, 240),
+        )
+        y_txt += 24
+
+    # 4. KURUMSAL İMZA VE YASAL UYARI KUTUSU (FOOTER)
+    draw.rounded_rectangle([(45, 1570), (W - 45, 1710)], radius=10, fill=(15, 23, 42), outline=(30, 41, 59), width=1)
+    draw.text(
+        (68, 1588),
+        "ONAY & İMZA: BIST Kurumsal Yapay Zeka Araştırma Masası (QuantAgent & Fine-Tuned QLoRA Engine)",
+        font=f_body_b,
+        fill=(56, 189, 248),
+    )
+    draw.text(
+        (68, 1620),
+        "YASAL UYARI (SPK): Bu araştırma bülteni Kamuyu Aydınlatma Platformu (KAP) resmi finansal raporları ve deterministik DuPont / Altman Z",
+        font=f_small,
+        fill=(148, 163, 184),
+    )
+    draw.text(
+        (68, 1644),
+        "modelleri kullanılarak karar destek amacıyla üretilmiştir. Burada yer alan değerlendirmeler yatırım danışmanlığı kapsamında değildir.",
+        font=f_small,
+        fill=(148, 163, 184),
+    )
+
+    pdf_buffer = io.BytesIO()
+    page.save(pdf_buffer, format="PDF", resolution=150.0)
+    return pdf_buffer.getvalue()

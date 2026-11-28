@@ -37,7 +37,7 @@ from src.integration.models import FundamentalReport
 from src.integration.api import get_hybrid_signal
 from src.market_data import fetch_ticker_market_data, create_candlestick_chart
 from src.comparison import create_comparison_radar_chart, generate_peer_comparison_summary
-from src.export_report import generate_executive_html_report
+from src.export_report import generate_executive_html_report, generate_executive_pdf_report
 from src.kap_feed import get_recent_kap_disclosures
 from src.portfolio import analyze_portfolio, create_sector_donut_chart, create_portfolio_radar_chart
 from src.dupont_analysis import calculate_dupont_model, calculate_altman_z_score, create_dupont_breakdown_chart
@@ -56,7 +56,12 @@ from src.user_storage import (
     load_model_settings,
     save_model_settings,
 )
-from src.chat_export import export_chat_history_markdown, export_chat_history_html
+from src.chat_export import export_chat_history_markdown, export_chat_history_html, export_chat_history_pdf
+from src.visualizations import (
+    create_quant_spider_chart,
+    create_dupont_sankey_chart,
+    detect_visualizable_tickers_from_text,
+)
 
 # --- CHATBOT LOGO VE AVATAR YAPILANDIRMASI ---
 AVATAR_ORIGINAL_PATH = project_root / "png" / "Chatbot_avatar_logo_design_ae724d6f.jpg"
@@ -585,8 +590,8 @@ def parse_cot_response(text: str) -> tuple[Optional[str], str]:
     return None, text
 
 
-def render_analyst_response(content: str):
-    """Asistan mesajını CoT (Düşünce Süreci) expander'ı ve temiz analist metni olarak çizer."""
+def render_analyst_response(content: str, msg_key: str = "live"):
+    """Asistan mesajını CoT (Düşünce Süreci) expander'ı, temiz analist metni ve otomatik Radar/Sankey grafikleriyle çizer."""
     thought, clean_text = parse_cot_response(content)
     if thought:
         with st.expander("💭 Analistin Akıl Yürütme Süreci (Chain of Thought)", expanded=False):
@@ -595,6 +600,32 @@ def render_analyst_response(content: str):
                 unsafe_allow_html=True
             )
     st.markdown(clean_text, unsafe_allow_html=True)
+
+    # Faz 2: Şirket Kıyaslamalarında Otomatik 5 Eksenli Spider Chart ve DuPont Sankey Şeması
+    vis_tickers, should_vis = detect_visualizable_tickers_from_text(clean_text)
+    if should_vis and len(vis_tickers) >= 2:
+        try:
+            fig_spider = create_quant_spider_chart(vis_tickers)
+            st.plotly_chart(fig_spider, use_container_width=True, config={"displayModeBar": False}, key=f"chat_spider_{msg_key}")
+            with st.expander(f"🌳 {' vs '.join(vis_tickers[:2])} İnteraktif DuPont 3-Aşamalı Gelir & ROE Akış Şeması (Sankey)", expanded=False):
+                s_col1, s_col2 = st.columns(2)
+                with s_col1:
+                    st.plotly_chart(create_dupont_sankey_chart(vis_tickers[0]), use_container_width=True, config={"displayModeBar": False}, key=f"chat_sankey_a_{msg_key}")
+                with s_col2:
+                    st.plotly_chart(create_dupont_sankey_chart(vis_tickers[1]), use_container_width=True, config={"displayModeBar": False}, key=f"chat_sankey_b_{msg_key}")
+        except Exception:
+            pass
+    elif should_vis and len(vis_tickers) == 1:
+        try:
+            t_single = vis_tickers[0]
+            with st.expander(f"📊 {t_single} İnteraktif DuPont Sankey Akış Şeması & 5 Eksenli Finansal Radar", expanded=False):
+                v_col1, v_col2 = st.columns([1.15, 1.0])
+                with v_col1:
+                    st.plotly_chart(create_dupont_sankey_chart(t_single), use_container_width=True, config={"displayModeBar": False}, key=f"chat_sankey_single_{msg_key}")
+                with v_col2:
+                    st.plotly_chart(create_quant_spider_chart([t_single]), use_container_width=True, config={"displayModeBar": False}, key=f"chat_spider_single_{msg_key}")
+        except Exception:
+            pass
 
 
 # --- KENAR ÇUBUĞU (SIDEBAR) ---
@@ -850,7 +881,7 @@ if active_module == "💬 AI Analist Terminali":
             msg_avatar = USER_AVATAR if msg.get("role") == "user" else ASSISTANT_AVATAR
             with st.chat_message(msg["role"], avatar=msg_avatar):
                 if msg.get("role") == "assistant":
-                    render_analyst_response(msg["content"])
+                    render_analyst_response(msg["content"], msg_key=f"hist_{m_idx}")
                 else:
                     st.markdown(msg["content"], unsafe_allow_html=True)
                 # Eğer kaydedilmiş kaynaklar varsa göster
@@ -1003,8 +1034,19 @@ if active_module == "💬 AI Analist Terminali":
     # --- SOHBETİ İNDİR VE DIŞA AKTAR EYLEM ÇUBUĞU (GİRDİ KUTUSUNUN / SOHBETİN TABANINDA) ---
     if len(st.session_state.messages) > 1 and not prompt_to_process:
         st.markdown("<div style='margin-top: 18px; margin-bottom: 8px;'></div>", unsafe_allow_html=True)
-        exp_col1, exp_col2, _ = st.columns([1.2, 1.5, 2.3])
+        exp_col1, exp_col2, exp_col3, _ = st.columns([1.3, 1.3, 1.4, 1.0])
         with exp_col1:
+            pdf_bytes = export_chat_history_pdf(st.session_state.messages, current_ticker=active_ticker or "THYAO")
+            st.download_button(
+                "📑 Kurumsal PDF Raporu İndir (.pdf)",
+                data=pdf_bytes,
+                file_name=f"BIST_Kurumsal_Rapor_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf",
+                mime="application/pdf",
+                key="btn_dl_chat_pdf_bottom",
+                use_container_width=True,
+                help="Antetli, logolu, 5 eksenli Radar grafikli ve DuPont tablolu kurumsal PDF araştırma bülteni"
+            )
+        with exp_col2:
             md_export = export_chat_history_markdown(st.session_state.messages, current_ticker=active_ticker or "BIST")
             st.download_button(
                 "📥 Seansı İndir (.md)",
@@ -1015,7 +1057,7 @@ if active_module == "💬 AI Analist Terminali":
                 use_container_width=True,
                 help="Tüm araştırma ve analiz seansını Markdown olarak indir"
             )
-        with exp_col2:
+        with exp_col3:
             html_export = export_chat_history_html(st.session_state.messages, current_ticker=active_ticker or "BIST")
             st.download_button(
                 "📄 Raporu İndir (.html / Yazdır)",
@@ -1139,6 +1181,9 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
 
     fig_dupont = create_dupont_breakdown_chart(dupont_res, chart_ticker)
     st.plotly_chart(fig_dupont, use_container_width=True, config={"displayModeBar": False})
+
+    fig_sankey = create_dupont_sankey_chart(chart_ticker)
+    st.plotly_chart(fig_sankey, use_container_width=True, config={"displayModeBar": False})
 
     # --- 🎯 BİLANÇO & KÂR SÜRPRİZİ ANALİZÖRÜ ---
     st.markdown("---")
@@ -1741,13 +1786,22 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
             </div>
             """, unsafe_allow_html=True)
             
-        # Antetli Kurumsal Araştırma Raporu (HTML)
+        # Antetli Kurumsal Araştırma Raporu (PDF & HTML)
         if active_report_obj:
             try:
                 _, m_quick = fetch_ticker_market_data(active_ticker, period="1mo")
+                exec_pdf = generate_executive_pdf_report(ticker=active_ticker)
+                st.download_button(
+                    label=f"📑 {active_ticker} Antetli Kurumsal Araştırma Raporunu İndir (.pdf)",
+                    data=exec_pdf,
+                    file_name=f"{active_ticker}_Kurumsal_Arastirma_Raporu.pdf",
+                    mime="application/pdf",
+                    use_container_width=True,
+                    help="Doğrudan indirilebilir antetli, logolu, 5 eksenli Radar ve DuPont tablolu PDF bülteni"
+                )
                 exec_html = generate_executive_html_report(active_report_obj, market_data=m_quick, hybrid_signal=hybrid_sig)
                 st.download_button(
-                    label=f"📄 {active_ticker} Antetli Araştırma Raporunu İndir (.html / Print PDF)",
+                    label=f"📄 {active_ticker} Antetli Araştırma Raporunu İndir (.html)",
                     data=exec_html,
                     file_name=f"{active_ticker}_Kurumsal_Arastirma_Raporu.html",
                     mime="text/html",

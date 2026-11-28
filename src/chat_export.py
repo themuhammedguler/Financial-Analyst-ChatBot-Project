@@ -297,3 +297,30 @@ def export_chat_history_html(
 </html>
 """
     return html_template
+
+
+def export_chat_history_pdf(
+    messages: List[Dict[str, Any]],
+    current_ticker: str = "THYAO",
+) -> bytes:
+    """
+    Sohbet geçmişini ve kantitatif DuPont / 5 Eksenli Radar analizini
+    doğrudan indirilebilir kurumsal PDF (%PDF-1.4) belgesine dönüştürür.
+    """
+    from src.export_report import generate_executive_pdf_report
+    from src.visualizations import detect_visualizable_tickers_from_text
+
+    detected_tickers: List[str] = []
+    for m in reversed(messages or []):
+        if m.get("role") == "assistant":
+            found, _ = detect_visualizable_tickers_from_text(m.get("content", ""), fallback_ticker=current_ticker)
+            if found:
+                detected_tickers = found
+                break
+
+    primary = detected_tickers[0] if detected_tickers else (current_ticker if current_ticker != "BIST" else "THYAO")
+    return generate_executive_pdf_report(
+        ticker=primary,
+        messages=messages,
+        comparison_tickers=detected_tickers if detected_tickers else [primary],
+    )
