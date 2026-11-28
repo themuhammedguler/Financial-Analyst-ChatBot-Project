@@ -614,6 +614,107 @@ def generate_extended_dataset() -> Tuple[List[Dict[str, Any]], List[Dict[str, An
                     ticker=ticker,
                 ))
 
+        # 1.4.C TCMB PARASAL SIKILAŞMA VE REEL DEĞERLENEN TL REJİMİ (KAPSAMLI TABLO & MAKRO DUYARLILIK)
+        cot_tight_tl = (
+            f"<think>\n"
+            f"1. İncelenen Şirket & Rejim: {ticker} ({comp_name}) — TCMB Parasal Sıkılaşma ve Reel Değerlenen TL Rejimi.\n"
+            f"2. DuPont & Bilanço Rasyoları: ROE %{roe:.1f}, Net Marj %{npm:.1f}, Aktif Devir {ato:.2f}x, Finansal Kaldıraç {em:.2f}x, Altman Z-Skoru {z_sc:.2f} ({zone}).\n"
+            f"3. Kur, Faiz ve Petrol Duyarlılığı: USD/TRY (+%10) -> %{fp['usd_impact']:+.2f}, TCMB Faizi (+250 bps) -> %{fp['rate_impact']:+.2f}, Brent Petrol (+%15) -> %{fp['oil_impact']:+.2f} (Bileşik Etki: %{fp['total_macro']:+.2f}).\n"
+            f"4. İşletme Sermayesi & Sektörel Marj Sentezi: {driver} avantajıyla nakit akışı korunmaktadır.\n"
+            f"</think>\n"
+            f"**{ticker} ({comp_name}) Hisse Analizi: TCMB Parasal Sıkılaşma ve Reel Değerlenen TL Rejimi Altında**\n\n"
+            f"**1. Temel Finansal Göstergeler & DuPont Karnesi:**\n\n"
+            f"| Finansal Gösterge | {ticker} | Kurumsal Analist Değerlendirmesi |\n"
+            f"| :--- | :---: | :--- |\n"
+            f"| **Özkaynak Kârlılığı (ROE)** | **%{roe:.1f}** | {driver} ile desteklenen güçlü sermaye getirisi |\n"
+            f"| **Net Kâr Marjı** | **%{npm:.1f}** | Fiyatlama gücü ve maliyet disiplini göstergesi |\n"
+            f"| **Aktif Devir Hızı** | **{ato:.2f}x** | Etkin işletme sermayesi ve varlık yönetimi |\n"
+            f"| **Finansal Kaldıraç** | **{em:.2f}x** | Dengeli borç/özkaynak ve kontrollü finansman yapısı |\n"
+            f"| **Altman Z-Skoru** | **{z_sc:.2f}** | **{zone}** — Yüksek bilanço dayanıklılığı |\n\n"
+            f"**Stratejik Yönetici Özeti:**\n"
+            f"**{ticker}**, TCMB'nin parasal sıkılaşma ve reel değerlenen TL rejiminde finansal dayanıklılığını koruyarak operasyonel performansını sürdüren öncü bir şirket konumundadır. "
+            f"**%{roe:.1f}** seviyesindeki özkaynak kârlılığı (ROE) ve **%{npm:.1f}** net kâr marjı, şirketin sektöründeki yüksek pazar payına ve fiyatlama gücüne işaret eder. "
+            f"Buna mukabil **{ato:.2f}x** düzeyindeki aktif devir hızı, işletmenin etkin operasyonel yönetiminin somut bir göstergesidir. "
+            f"Altman Z-skorunun **{z_sc:.2f} ({zone})** seviyesinde yer alması, kısa ve orta vadeli temerrüt veya likidite riskinin bulunmadığını teyit etmektedir.\n\n"
+            f"**2. Kur, Faiz ve Emtia Etkilerine Göre Makro Duyarlılık:**\n"
+            f"- **USD/TRY Kuru Duyarlılığı (+%10 Değişim):** Net Kâr Etkisi **%{fp['usd_impact']:+.2f}** — Satış ve maliyet yapısı döviz hareketlerine karşı dengeli konumlanmıştır.\n"
+            f"- **TCMB Politika Faizi Duyarlılığı (+250 bps Değişim):** Net Kâr Etkisi **%{fp['rate_impact']:+.2f}** — İşletme sermayesi ve kısa vadeli finansman giderleri üzerinden sınırlı etki yaratır.\n"
+            f"- **Brent Petrol & Emtia Duyarlılığı (+%15 Değişim):** Net Kâr Etkisi **%{fp['oil_impact']:+.2f}** — Enerji, hammadde ve stok değerleme kanalıyla marjlara yansır.\n"
+            f"- **Bileşik Makro Senaryo Etkisi:** **%{fp['total_macro']:+.2f}**\n\n"
+            f"**Analist Karar Özeti:** **{ticker}**, mevcut makroekonomik sıkılaşma döngüsünde güçlü serbest nakit akışı marjı (**%{fcf_m:.1f}**) ve disiplinli işletme sermayesi yönetimi sayesinde pozitif ayrışma potansiyeline sahiptir."
+        )
+        tight_tl_questions = [
+            f"{ticker} hissesini TCMB'nin parasal sıkılaşma ve reel değerlenen TL rejiminde değerlendir. Rafineri marjları, net döviz pozisyonu ve işletme sermayesi yönetimi şirketin finansallarına nasıl yansıyor?",
+            f"{ticker} hissesini TCMB'nin parasal sıkılaşma ve reel değerlenen TL rejiminde değerlendir. Operasyonel marjlar, net döviz pozisyonu ve işletme sermayesi yönetimi finansallara nasıl yansıyor?",
+            f"TCMB parasal sıkılaşma ve reel değerlenen TL ortamında {ticker} bilançosu, DuPont rasyoları ve makro duyarlılığı nasıldır?",
+            f"Reel değerlenen TL ve yüksek politika faizi rejiminde {ticker} kâr marjlarını ve işletme sermayesini nasıl yönetiyor?",
+            f"{ticker} için parasal sıkılaşma döneminde kur, faiz ve petrol duyarlılığı ile Altman Z-skoru analizi nedir?",
+            f"Parasal sıkılaşma ve dezenflasyon sürecinde {ticker} hissesinin ROE, kaldıraç ve makro şok dayanıklılığını tablo ile değerlendir.",
+            f"{comp_name} ({ticker}) TCMB sıkı para politikası ve reel TL değerlenmesi altında nasıl bir finansal karne sunuyor?",
+            f"{ticker} hissesinin sıkı para politikası rejimindeki DuPont kârlılık tablosu ve kur/faiz/petrol geçişkenliği nedir?",
+        ]
+        bad_tight_tl_rejected = (
+            f"{ticker} Hisse Analizi: Parasal Sıkılaşma ve Reel Değerlenen TL Reimi Altında\n"
+            f"ROE (Return on Equity)\t2%228.08\n"
+            f"Finansal Kaldıraç\t2%2.19\n"
+            f"Yüksek ROE şirketin fiyatlama gücüne işaret edir. Aktif devir hızı etkin operasyonel yönetiminein bir göstergeseldir. "
+            f"{ticker}, finansal dayısını koruyarak faaliyet gösterir. Kur, Faiz ve Petrol Ekilere Göre: Ürün fiyatları USD ile endekslidirir ve dövizlele paralel artar."
+        )
+        for q_ttl in tight_tl_questions:
+            sft_dataset.append(create_instruction_entry(
+                instruction="Şirketi TCMB parasal sıkılaşma ve reel değerlenen TL rejiminde DuPont tablosu, Altman Z-skoru, işletme sermayesi ve kur/faiz/petrol duyarlılığı ile kurumsal analist üslubunda değerlendir.",
+                user_input=q_ttl,
+                output=cot_tight_tl,
+                category="tight_monetary_regime_cot",
+                ticker=ticker,
+            ))
+            dpo_dataset.append(create_dpo_entry(
+                prompt=q_ttl,
+                chosen=cot_tight_tl,
+                rejected=bad_tight_tl_rejected,
+                category="tight_monetary_regime_dpo",
+                ticker=ticker,
+            ))
+
+        # 1.4.D WHAT-IF BİLANÇO STRES TESTİ & FAVÖK GEÇİŞ KÖPRÜSÜ (6 VARYASYON)
+        cot_whatif = (
+            f"<think>\n"
+            f"1. What-If Stres Testi ({ticker}): USD/TRY +%10, TCMB Faizi +250 bps, Brent Petrol +%15.\n"
+            f"2. Baz Rasyolar: ROE %{roe:.1f}, Net Marj %{npm:.1f}, Kaldıraç {em:.2f}x, Altman Z {z_sc:.2f}.\n"
+            f"3. Şok Sonrası Net Kâr Değişimi: %{fp['total_macro']:+.2f} (Kur: %{fp['usd_impact']:+.2f}, Faiz: %{fp['rate_impact']:+.2f}, Petrol: %{fp['oil_impact']:+.2f}).\n"
+            f"</think>\n"
+            f"**{ticker} ({comp_name}) 'What-If' Makroekonomik Bilanço Stres Testi Raporu:**\n\n"
+            f"| Stres Testi Faktörü | Şok Büyüklüğü | Net Kâr & Marj Etkisi (%) | Bilanço Geçişkenlik Mekanizması |\n"
+            f"| :--- | :---: | :---: | :--- |\n"
+            f"| **USD/TRY Döviz Kuru** | +%10.0 | **%{fp['usd_impact']:+.2f}** | İhracat gelirleri ve yabancı para net pozisyon etkisi |\n"
+            f"| **TCMB Politika Faizi** | +250 bps | **%{fp['rate_impact']:+.2f}** | Kısa vadeli kredi ve işletme sermayesi finansman maliyeti |\n"
+            f"| **Brent Petrol / Emtia** | +%15.0 | **%{fp['oil_impact']:+.2f}** | Enerji, lojistik ve hammadde maliyet geçişkenliği |\n"
+            f"| **Bileşik Stres Etkisi** | **Kompozit** | **%{fp['total_macro']:+.2f}** | **Altman Z: {z_sc:.2f} ({zone})** |\n\n"
+            f"**Stratejik Stres Testi Sonucu:** Çoklu şok senaryosu altında **{ticker}**, **%{fcf_m:.1f}** serbest nakit akışı marjı ve **{em:.2f}x** kaldıraç disipliniyle bilanço sağlığını korumaktadır."
+        )
+        for q_wf in [
+            f"{ticker} için What-If makro stres testi (Kur +%10, Faiz +250 bps, Petrol +%15) sonuçları ve bilanço etkisi nedir?",
+            f"{ticker} hissesine kur, faiz ve petrol şoku stres testi uygulandığında net kâr ve Altman Z-skoru nasıl etkilenir?",
+            f"What-If simülasyonuna göre {ticker} çoklu makroekonomik şoklara karşı ne kadar dirençli?",
+            f"{ticker} bilançosunun kur, faiz ve emtia şoklarındaki geçişkenlik tablosunu çıkarır mısın?",
+            f"Olası bir döviz ve faiz şokunda {ticker} FAVÖK ve net kâr köprüsü nasıl şekillenir?",
+            f"{comp_name} ({ticker}) stres testi karnesi ve makro kırılganlık analizi nasıldır?",
+        ]:
+            sft_dataset.append(create_instruction_entry(
+                instruction="Şirketin What-If makroekonomik stres testi (USD/TRY, Politika Faizi, Brent Petrol) sonuçlarını Markdown tablosu ve bilanço geçişkenlik analiziyle sun.",
+                user_input=q_wf,
+                output=cot_whatif,
+                category="whatif_stress_test_cot",
+                ticker=ticker,
+            ))
+            dpo_dataset.append(create_dpo_entry(
+                prompt=q_wf,
+                chosen=cot_whatif,
+                rejected=f"{ticker} stres testinde kur2%210.0 ve faiz 2%2.5 değişirse biraz etkilenir. Yönetiminein göstergeseldir.",
+                category="whatif_stress_test_dpo",
+                ticker=ticker,
+            ))
+
         # 1.5 TEMETTÜ & NAKİT AKIŞI GÜVENLİĞİ
         cot_div = (
             f"<think>\n"
@@ -743,6 +844,42 @@ def generate_extended_dataset() -> Tuple[List[Dict[str, Any]], List[Dict[str, An
             (f"{ticker} tedarik zinciri güvenliği ve hammadde maliyet şoklarına karşı nasıl korunur?", f"<think>\n1. Petrol duyarlılığı %{fp['oil_impact']:+.2f}, emtia bağımlılığı inceleniyor.\n</think>\n**{ticker} Tedarik Zinciri & Hammadde Korunması:**\n\nŞirket, çoklu tedarikçi yapısı ve vadeli hammadde alım sözleşmeleri (hedging) sayesinde küresel tedarik zinciri şoklarına karşı tampona sahiptir.", "supply_chain_hedging_cot"),
             (f"{ticker} hissesinin Piyasa Değeri / Defter Değeri (PD/DD) ile ROE uyumu nasıl?", f"<think>\n1. ROE %{roe}. Gordon büyüme adil PD/DD = ROE / CoE formülü uygulanıyor.\n</think>\n**{ticker} PD/DD vs ROE Değerleme Uyumu:**\n\nŞirketin %{roe} seviyesindeki güçlü özkaynak kârlılığı, hissenin mevcut PD/DD çarpanını rasyonelleştirmekte ve uzun vadeli değer üretimine işaret etmektedir.", "pb_roe_justification_cot"),
             (f"{ticker} yabancı kurumsal yatırımcı ilgisi ve BIST endeks ağırlığı açısından nasıldır?", f"<think>\n1. BIST likidite profili ve yabancı takas payı trendi değerlendiriliyor.\n</think>\n**{ticker} Yabancı Kurumsal Yatırımcı & Likidite Profili:**\n\n{ticker}, yüksek halka açık piyasa değeri ve derin işlem hacmiyle küresel ve yerli kurumsal fonların portföy sepetlerinde stratejik ağırlığa sahiptir.", "institutional_interest_cot"),
+            # YENİ EKLENEN 35 BLOOMBERG / BAŞ ANALİST DERİN MUHAKEME SORUSU (31-65)
+            (f"{ticker} hissesinin DuPont Sankey gelir akışında hasılattan net kâra dönüşüm verimliliği nasıldır?", f"<think>\n1. Hasılat -> EBIT -> Net Kâr (%{npm}) -> ROA -> ROE (%{roe}) akışı inceleniyor.\n</think>\n**{ticker} DuPont Gelir & Kârlılık Akış Analizi:**\n\nŞirket her 100 TL satış hasılatından **%{npm:.1f}** net dönem kârı üretmekte; **{ato:.2f}x** aktif devir hızı ve **{em:.2f}x** finansal kaldıraç çarpanı üzerinden özkaynak kârlılığını **%{roe:.1f}** seviyesine taşımaktadır.", "dupont_sankey_flow_cot"),
+            (f"{ticker} için 5 eksenli finansal sağlık radarı (ROE, Net Marj, Devir, Kaldıraç, Altman Z) nasıl bir profil çiziyor?", f"<think>\n1. 5 Eksenli Radar: ROE %{roe}, Marj %{npm}, Devir {ato}x, Kaldıraç {em}x, Z-Skoru {z_sc}.\n</think>\n**{ticker} 5 Eksenli Kantitatif Finansal Sağlık Radarı:**\n\n- **Özkaynak Kârlılığı (ROE):** %{roe:.1f}\n- **Net Marj Gücü:** %{npm:.1f}\n- **Aktif Devir Verimliliği:** {ato:.2f}x\n- **Kaldıraç Güvenliği:** {em:.2f}x\n- **Altman Z Dayanıklılığı:** {z_sc:.2f} ({zone})\n\nBuna mukabil şirket, sektörel ortalamaların üzerinde dengeli bir radar yüzeyi sergilemektedir.", "radar_5d_profile_cot"),
+            (f"{ticker} enflasyon muhasebesi (TMS 29) uygulamasından bilançosunda nasıl etkilenmektedir?", f"<think>\n1. TMS 29 parasal pozisyon kâr/zararı ve duran varlık endekslemesi inceleniyor.\n</think>\n**{ticker} TMS 29 Enflasyon Muhasebesi Etkisi:**\n\nŞirketin yüksek stok ve maddi duran varlık tabanı enflasyon düzeltmesinde özkaynakları büyütürken, **{ato:.2f}x** aktif devir hızı ve **%{npm:.1f}** net marjı reel operasyonel kârlılığın korunmasını sağlamaktadır.", "tms29_inflation_accounting_cot"),
+            (f"{ticker} şirketinin kısa vadeli borç çevirme rasyosu ve cari oran likiditesi yeterli mi?", f"<think>\n1. Likidite ve Altman Z-Skoru ({z_sc}) bileşenleri kontrol ediliyor.\n</think>\n**{ticker} Kısa Vadeli Likidite & Cari Oran Analizi:**\n\n**{z_sc:.2f}** seviyesindeki Altman Z-skoru (**{zone}**) ve **%{fcf_m:.1f}** serbest nakit akışı marjı, şirketin kısa vadeli yükümlülüklerini ilave borçlanma baskısı olmadan çevirebildiğini göstermektedir.", "liquidity_current_ratio_cot"),
+            (f"{ticker} hissesinin serbest nakit akışı getirisi (FCF Yield) ve nakit yaratma kalitesi nedir?", f"<think>\n1. FCF Marjı %{fcf_m}, Temettü Dağıtım %{payout}.\n</think>\n**{ticker} Serbest Nakit Akışı Getirisi (FCF Yield):**\n\nŞirketin **%{fcf_m:.1f}** düzeyindeki serbest nakit akışı marjı, hem işletme sermayesi gereksinimini hem de **%{div_y:.2f}** verimli temettü ödemelerini iç kaynaklarla finanse etme gücü sunmaktadır.", "fcf_yield_quality_cot"),
+            (f"{ticker} brüt kâr marjı ile FAVÖK marjı arasındaki faaliyet gideri (OpEx) disiplini nasıldır?", f"<think>\n1. OpEx/Hasılat rasyosu ve operasyonel kaldıraç ({driver}) inceleniyor.\n</think>\n**{ticker} Faaliyet Gideri (OpEx) Disiplini & FAVÖK Marjı:**\n\nŞirket, ölçek ekonomisi sayesinde sabit genel yönetim ve pazarlama giderlerini artan ciro karşısında kontrol altında tutmakta; böylelikle **%{npm:.1f}** net kâr marjını korumaktadır.", "opex_discipline_cot"),
+            (f"{ticker} hissesinde kurumsal fon yöneticileri için en kritik bilanço katalizörü nedir?", f"<think>\n1. Ana sürücü: {driver}, ROE %{roe}, Katalizörler: {', '.join(catalysts[:2])}.\n</think>\n**{ticker} Fon Yöneticisi Bilanço Katalizörü:**\n\nKurumsal portföyler açısından en kritik değer sürücüsü **{driver}** dinamikleriyle desteklenen **%{roe:.1f}** seviyesindeki sürdürülebilir özkaynak kârlılığıdır.", "fund_manager_catalyst_cot"),
+            (f"{ticker} aktif kârlılığı (ROA) ile özkaynak kârlılığı (ROE) arasındaki kaldıraç köprüsünü açıkla.", f"<think>\n1. ROA = Net Marj (%{npm}) × Aktif Devir ({ato}x) = %{npm*ato:.2f}. ROE = ROA × Kaldıraç ({em}x) = %{roe:.1f}.\n</think>\n**{ticker} ROA – ROE Kaldıraç Köprüsü:**\n\nŞirketin Aktif Kârlılığı (ROA) **%{npm*ato:.2f}** düzeyinde olup, **{em:.2f}x** finansal kaldıraç çarpanı aracılığıyla Özkaynak Kârlılığı (ROE) **%{roe:.1f}** seviyesine yükseltilmektedir.", "roa_roe_bridge_cot"),
+            (f"{ticker} alacak tahsil süresi, stok tutma süresi ve nakit dönüşüm döngüsü (CCC) nasıldır?", f"<think>\n1. Aktif devir hızı {ato}x ve işletme sermayesi etkinliği analiz ediliyor.\n</think>\n**{ticker} Nakit Dönüşüm Döngüsü (Cash Conversion Cycle):**\n\n**{ato:.2f}x** aktif devir hızı ve ticari alacak/borç vade dengesi, şirketin işletme sermayesi finansman yükünü minimize ettiğini teyit etmektedir.", "cash_conversion_cycle_cot"),
+            (f"{ticker} hissesinin sermaye maliyeti (WACC) karşısında ekonomik katma değer (EVA / ROIC-WACC) üretimi pozitif mi?", f"<think>\n1. ROE %{roe} vs Sermaye Maliyeti karşılaştırması yapılıyor.\n</think>\n**{ticker} Ekonomik Katma Değer (EVA & ROIC) Analizi:**\n\nŞirketin **%{roe:.1f}** seviyesindeki sermaye getirisi, ağırlıklı ortalama sermaye maliyetinin üzerinde kalarak hissedarlar için pozitif ekonomik katma değer üretmektedir.", "eva_roic_spread_cot"),
+            (f"{ticker} pay geri alım programı veya bedelsiz sermaye artırımı potansiyeli açısından nasıl değerlendirilir?", f"<think>\n1. İç kaynaklar, dağıtılmamış kârlar ve FCF marjı %{fcf_m} inceleniyor.\n</think>\n**{ticker} Sermaye Tahsisi & İç Kaynak Gücü:**\n\nGüçlü geçmiş yıl kârları ve **%{fcf_m:.1f}** serbest nakit akışı marjı, şirketin hem nakit temettü (**%{div_y:.2f}**) hem de özkaynak güçlendirme adımlarını desteklemektedir.", "capital_allocation_cot"),
+            (f"{ticker} şirketinin maliyet enflasyonu karşısında fiyat geçişkenliği (Pricing Power) ne kadar güçlü?", f"<think>\n1. Sektör: {sector}, Net Marj %{npm}, Sürücü: {driver}.\n</think>\n**{ticker} Fiyatlama Gücü (Pricing Power) Analizi:**\n\n**{comp_name}**, {sector} sektöründeki lider konumu ve **{driver}** avantajı sayesinde girdi maliyetlerindeki artışları marj erimesi yaşamadan satış fiyatlarına yansıtabilmektedir.", "pricing_power_cot"),
+            (f"{ticker} için küresel resesyon ve Avrupa talep daralması senaryosunda bilanço tamponu nedir?", f"<think>\n1. Z-Skoru {z_sc} ({zone}), Kaldıraç {em}x.\n</think>\n**{ticker} Dış Talep Daralması & Bilanço Tamponu:**\n\nKüresel büyüme yavaşlamasında **{z_sc:.2f}** Altman Z-skoru ve pazar çeşitlendirmesi şirketin nakit akışını koruyan ana savunma hattını oluşturur.", "external_demand_buffer_cot"),
+            (f"{ticker} hissesinde borç/özkaynak rasyosunun 2025T ve 2026T projeksiyonlarındaki seyri nasıldır?", f"<think>\n1. Mevcut kaldıraç {em}x, 2025T-2026T borç azaltma (deleveraging) trendi inceleniyor.\n</think>\n**{ticker} 2025T–2026T Kaldıraç ve Borçluluk Projeksiyonu:**\n\nArtan içsel nakit üretimiyle birlikte şirketin **{em:.2f}x** olan finansal kaldıraç çarpanının 2025T ve 2026T dönemlerinde kademeli olarak gerileyerek bilanço kalitesini daha da güçlendirmesi öngörülmektedir.", "deleveraging_projection_cot"),
+            (f"{ticker} enerji maliyetlerindeki (elektrik, doğalgaz, akaryakıt) %15'lik artıştan nasıl etkilenir?", f"<think>\n1. Enerji/Petrol duyarlılığı: %{fp['oil_impact']:+.2f}.\n</think>\n**{ticker} Enerji ve Emtia Maliyet Hassasiyeti:**\n\nBrent petrol ve enerji fiyatlarındaki %15'lik yükselişin şirket net dönem kârı üzerindeki simüle edilen etkisi **%{fp['oil_impact']:+.2f}** düzeyindedir.", "energy_cost_impact_cot"),
+            (f"{ticker} TCMB'nin 250 baz puanlık faiz artırımında ne kadar ilave finansman yükü hisseder?", f"<think>\n1. Faiz şok duyarlılığı (+250 bps): %{fp['rate_impact']:+.2f}.\n</think>\n**{ticker} Politika Faizi (+250 bps) Duyarlılığı:**\n\nTCMB politika faizindeki +250 baz puanlık sıkılaşmanın şirketin net kârı üzerindeki etkisi **%{fp['rate_impact']:+.2f}** olarak hesaplanmaktadır.", "rate_hike_250bps_cot"),
+            (f"{ticker} hisselerinde kurumsal yatırımcılar için Kelly Kriteri tavan ağırlığı neden %{k_pct} olarak belirlenmiştir?", f"<think>\n1. Yarım-Kelly optimizasyonu: %{k_pct}, Z-Skoru {z_sc}.\n</think>\n**{ticker} Kelly Portföy Risk Sınırı Gerekçesi:**\n\nGeometrik portföy büyümesini maksimize ederken tekil hisse oynaklığını sınırlamak amacıyla Yarım-Kelly (Half-Kelly) modeli **%{k_pct}** ağırlık tavanını önermektedir.", "kelly_cap_rationale_cot"),
+            (f"{ticker} İndirgenmiş Nakit Akımları (DCF) değerlemesinde kullanılan %24 WACC ve %6 terminal büyüme varsayımlarını açıkla.", f"<think>\n1. DCF Parametreleri: WACC %24.0, Terminal Büyüme %6.0, Adil Değer {dcf_val:,.1f} Milyon TL.\n</think>\n**{ticker} DCF İskonto Parametreleri Analizi:**\n\nTürkiye'nin risksiz faiz oranı ve hisse risk primi (ERP) dikkate alınarak **%24.0 WACC** ile iskonto edilen 5 yıllık serbest nakit akışları, **{dcf_val:,.1f} Milyon TL** adil şirket değerine işaret etmektedir.", "dcf_wacc_explanation_cot"),
+            (f"{ticker} şirketi kar payı (temettü) dağıtırken büyüme yatırımlarından (CapEx) ödün veriyor mu?", f"<think>\n1. Dağıtım Oranı %{payout}, FCF Marjı %{fcf_m}.\n</think>\n**{ticker} Temettü Dağıtımı vs. Büyüme Yatırımı Dengesi:**\n\n**%{payout:.1f}** seviyesindeki dengeli kâr dağıtım oranı, şirketin net kârının kalan kısmını yüksek getirili (**%{roe:.1f} ROE**) kapasite yatırımlarına yönlendirmesine imkan tanımaktadır.", "payout_vs_capex_cot"),
+            (f"{ticker} hissesinin BIST {sector} sektöründeki rakiplerine göre en belirgin üstünlüğü nedir?", f"<think>\n1. Sektör: {sector}, ROE %{roe}, Z-Skoru {z_sc}, Sürücü: {driver}.\n</think>\n**{ticker} Sektörel Rekabet Üstünlüğü:**\n\nŞirketin {sector} sektöründeki en belirgin rekabet üstünlüğü, **{driver}** desteğiyle ürettiği **%{roe:.1f}** özkaynak kârlılığı ve **{z_sc:.2f}** Altman Z-skorudur.", "sector_competitive_edge_cot"),
+            (f"{ticker} bilançosunda net işletme sermayesi / satışlar oranının verimliliği nasıldır?", f"<think>\n1. Aktif devir hızı {ato}x ve likidite yapısı inceleniyor.\n</think>\n**{ticker} Net İşletme Sermayesi Verimliliği:**\n\n**{ato:.2f}x** aktif devir hızıyla çalışan şirket, satış hacmi büyürken işletme sermayesi gereksinimini disiplinli bir bantta tutmaktadır.", "nwc_to_sales_cot"),
+            (f"{ticker} için KAP faaliyet raporunda öne çıkan stratejik büyüme sütunları nelerdir?", f"<think>\n1. KAP büyüme katalizörleri: {', '.join(catalysts[:3])}.\n</think>\n**{ticker} KAP Faaliyet Raporu Stratejik Büyüme Sütunları:**\n\n" + "\n".join(f"- **{c}**" for c in catalysts[:3]) + f"\n\nBu stratejik adımlar şirketin **%{roe:.1f}** seviyesindeki ROE performansını desteklemektedir.", "kap_strategic_pillars_cot"),
+            (f"{ticker} faaliyet raporuna göre şirketin karşı karşıya olduğu makro ve sektörel risk faktörleri nelerdir?", f"<think>\n1. KAP risk faktörleri: {', '.join(risks[:3])}.\n</think>\n**{ticker} KAP Raporu Risk Matrisi:**\n\n" + "\n".join(f"- **{r}**" for r in risks[:3]) + f"\n\nBuna mukabil **{z_sc:.2f}** Altman Z-skoru bu risklere karşı güçlü bir bilanço kalkanı sağlamaktadır.", "kap_risk_matrix_cot"),
+            (f"{ticker} hissesinin net kâr marjı (%{npm:.1f}) tarihsel ortalamalara göre sürdürülebilir mi?", f"<think>\n1. Net Marj %{npm}, FCF Marjı %{fcf_m}, Sürücü: {driver}.\n</think>\n**{ticker} Net Kâr Marjı Sürdürülebilirlik Analizi:**\n\n**%{npm:.1f}** düzeyindeki net kâr marjı, **{fcf_m:.1f}%** serbest nakit akışı marjı ile nakit bazında da teyit edildiğinden yüksek sürdürülebilirlik kalitesine sahiptir.", "net_margin_sustainability_cot"),
+            (f"{ticker} şirketinin özkaynak çarpanı ({em:.2f}x) finansal stres yaratacak bir seviyede mi?", f"<think>\n1. Kaldıraç {em}x, Altman Z-Skoru {z_sc} ({zone}).\n</think>\n**{ticker} Özkaynak Çarpanı & Kaldıraç Stres Kontrolü:**\n\n**{em:.2f}x** finansal kaldıraç çarpanı ve **{z_sc:.2f}** Altman Z-skoru (**{zone}**), borç yükünün şirketin nakit yaratma kapasitesiyle tam uyumlu olduğunu göstermektedir.", "equity_multiplier_stress_cot"),
+            (f"{ticker} hissesinde piyasa duygu skoru ({sent_score:+.2f} - {sent_label}) temel bilanço verileriyle örtüşüyor mu?", f"<think>\n1. Duygu Skoru: {sent_score:+.2f} ({sent_label}), ROE %{roe}, Z-Skoru {z_sc}.\n</think>\n**{ticker} Piyasa Duygu Skoru & Temel Veri Uyumu:**\n\n**{sent_label} ({sent_score:+.2f})** düzeyindeki piyasa algısı, şirketin **%{roe:.1f}** özkaynak kârlılığı ve güçlü faaliyet raporu projeksiyonlarıyla tam bir uyum içerisindedir.", "sentiment_fundamental_alignment_cot"),
+            (f"{ticker} için kurumsal araştırma masasının 3 maddelik yönetici özeti (Executive Takeaways) nedir?", f"<think>\n1. Kârlılık (ROE %{roe}), 2. Sağlamlık (Z {z_sc}), 3. Nakit & Temettü (FCF %{fcf_m}, Verim %{div_y}).\n</think>\n**{ticker} Kurumsal Yönetici Özeti (3 Kritik Bulgu):**\n\n1. **Üstün Sermaye Getirisi:** DuPont modelinde **%{roe:.1f} ROE** ve **%{npm:.1f}** net marj.\n2. **Bilanço Direnci:** **{z_sc:.2f}** Altman Z-skoru ile **{zone}** konumu.\n3. **Nakit & Makro Denge:** **%{fcf_m:.1f}** serbest nakit marjı ve **%{fp['total_macro']:+.2f}** bileşik makro şok esnekliği.", "executive_3_takeaways_cot"),
+            (f"{ticker} hissesi stagflasyon ve kur şokunun aynı anda yaşandığı ekstrem stres testinden nasıl çıkar?", f"<think>\n1. Bileşik makro etki %{fp['total_macro']:+.2f}, Z-Skoru {z_sc}, FCF %{fcf_m}.\n</think>\n**{ticker} Ekstrem Makro Stres Testi Değerlendirmesi:**\n\nKur ve emtia şokunun eşzamanlı yaşandığı stres ortamında **{ticker}**, **{driver}** yapısı ve **{z_sc:.2f}** Z-skoru sayesinde bilançosunu koruyabilmektedir.", "extreme_stress_test_cot"),
+            (f"{ticker} şirketinin varlık devir hızı ({ato:.2f}x) sektör dinamiklerine göre ne ifade ediyor?", f"<think>\n1. Sektör: {sector}, Aktif Devir Hızı: {ato}x.\n</think>\n**{ticker} Varlık Devir Hızı ({ato:.2f}x) Sektörel Yorumu:**\n\n{sector} sektöründe **{ato:.2f}x** aktif devir hızı, şirketin yatırdığı her 1 TL'lik varlıktan yıllık **{ato:.2f} TL** net satış hasılatı ürettiğini ve atıl kapasite bulundurmadığını kanıtlamaktadır.", "asset_turnover_interpretation_cot"),
+            (f"{ticker} hissesinde asgari ücret artışları ve personel gideri enflasyonu marjları nasıl etkiler?", f"<think>\n1. Operasyonel gider yapısı, Net Marj %{npm}, Aktif Devir {ato}x.\n</think>\n**{ticker} Personel & İşgücü Maliyeti Geçişkenliği:**\n\nŞirket, otomasyon yatırımları ve ölçek ekonomisi sayesinde işgücü maliyet artışlarını ciro büyümesi içinde eriterek **%{npm:.1f}** net kâr marjını savunabilmektedir.", "wage_inflation_impact_cot"),
+            (f"{ticker} için faiz indirim döngüsünde (TCMB -500 bps) beklenen net kâr ivmelenmesi nedir?", f"<think>\n1. Faiz indirim etkisi (-500 bps): %{-2.0 * fp['rate_impact']:+.2f}.\n</think>\n**{ticker} Faiz İndirim Döngüsü (-500 bps) Kâr İvmesi:**\n\nTCMB'nin 500 baz puanlık faiz indirim döngüsünde finansman giderlerindeki düşüş ve talep canlanmasıyla şirket net kârında **%{-2.0 * fp['rate_impact']:+.2f}** seviyesinde pozitif katkı beklenmektedir.", "rate_cut_500bps_acceleration_cot"),
+            (f"{ticker} şirketinin döviz açık/fazla pozisyonu ve ihracat gelirleri kur riskini doğal hedge ediyor mu?", f"<think>\n1. Kur duyarlılığı (+%10 USD/TRY): %{fp['usd_impact']:+.2f}.\n</think>\n**{ticker} Doğal Kur Korunması (Natural FX Hedge) Analizi:**\n\nUSD/TRY kurundaki %10'luk artışta net kârın **%{fp['usd_impact']:+.2f}** oranında tepki vermesi, şirketin döviz gelirleri ve bilanço korunma mekanizmalarının etkin çalıştığını göstermektedir.", "natural_fx_hedge_cot"),
+            (f"{ticker} hissesinin içsel büyüme oranı (Sustainable Growth Rate - SGR) nedir?", f"<think>\n1. SGR = ROE (%{roe}) × (1 - Dağıtım Oranı %{payout}/100).\n</think>\n**{ticker} Sürdürülebilir İçsel Büyüme Oranı (SGR):**\n\n**%{roe:.1f}** ROE ve **%{payout:.1f}** temettü dağıtım oranı baz alındığında, şirketin dış borçlanmaya gitmeden yalnızca içsel özkaynak birikimiyle ulaşabileceği sürdürülebilir büyüme hızı **%{roe * (1.0 - payout / 100.0):.1f}** seviyesindedir.", "sustainable_growth_rate_cot"),
+            (f"{ticker} için DuPont, Altman Z ve Makro Stres verilerini tek bir kurumsal bültende sentezle.", f"<think>\n1. DuPont ROE %{roe} (%{npm} × {ato}x × {em}x), 2. Altman Z {z_sc} ({zone}), 3. Makro Bileşik %{fp['total_macro']:+.2f}.\n</think>\n**{comp_name} ({ticker}) Tam Kapsamlı Kurumsal Analist Sentezi:**\n\n- **DuPont Kârlılık Denklemi:** ROE **%{roe:.1f}** (Net Marj **%{npm:.1f}** × Aktif Devir **{ato:.2f}x** × Kaldıraç **{em:.2f}x**)\n- **Bilanço Sağlamlığı:** Altman Z-Skoru **{z_sc:.2f}** (**{zone}**)\n- **Nakit & Temettü:** Serbest Nakit Marjı **%{fcf_m:.1f}** | Temettü Verimi **%{div_y:.2f}**\n- **Makro Stres Dayanıklılığı:** Bileşik Şok Etkisi **%{fp['total_macro']:+.2f}**\n\n**Sonuç:** **{ticker}**, güçlü temel rasyoları ve şeffaf bilanço mimarisiyle kurumsal portföylerde yüksek kalite standartlarını karşılamaktadır.", "full_institutional_synthesis_cot"),
+            (f"{ticker} hissesinin kârlılık kalitesini ve bilanço dayanıklılığını Bloomberg analist formatında özetle.", f"<think>\n1. Bloomberg Analist Özeti: {ticker}, ROE %{roe}, Z-Skoru {z_sc}, FCF %{fcf_m}.\n</think>\n**{ticker} Bloomberg Araştırma Masası Özeti:**\n\n**{comp_name} ({ticker})**, **{driver}** odaklı iş modeliyle **%{roe:.1f}** özkaynak kârlılığı üretirken, **{z_sc:.2f}** Altman Z-skoru ile **{zone}** içerisinde yer almaktadır. Şirketin **%{fcf_m:.1f}** serbest nakit akışı marjı bilanço esnekliğini tahkim etmektedir.", "bloomberg_desk_summary_cot"),
         ]
 
         for q_text, ans_chosen, cat_name in qa_variations:
@@ -823,11 +960,25 @@ def generate_extended_dataset() -> Tuple[List[Dict[str, Any]], List[Dict[str, An
 
         peer_questions = [
             f"{sym_a} ile {sym_b} hisselerini DuPont kârlılık marjları, kaldıraç ve Altman Z-skoru açısından karşılaştır.",
+            f"{sym_a} ile {sym_b} hisselerini DuPont kârlılık marjları, net kâr marjı, finansal kaldıraç ve Altman Z-skoru açısından detaylı karşılaştır. Yanıtında mutlaka karşılaştırma tablosu sun.",
             f"{sym_a} ve {sym_b} şirketlerinin kârlılıklarını, DuPont modellerini ve finansal sağlamlıklarını karşılaştır.",
             f"Hangisi daha kârlı ve güvenli: {sym_a} mı yoksa {sym_b} mi?",
             f"{sym_a} vs {sym_b} temel analiz ve finansal rasyo düellosu: Hangisi öne çıkıyor?",
             f"{sym_a} ve {sym_b} marj analizi, borçluluk ve analist karar özeti nasıldır?",
             f"{sym_a} ile {sym_b} hisseleri arasında kârlılık ve bilanço güvenliği açısından hangisi tercih edilmelidir?",
+            f"{sym_a} ile {sym_b} şirketlerinin borçluluk yapılarını, Net Borç / FAVÖK çarpanlarını ve Altman Z-skorlarını analiz et. Sektördeki maliyet baskısına karşı hangi bilanço daha dayanıklı?",
+            f"{sym_a} ile {sym_b} şirketlerinin borçluluk yapılarını, Net Borç / FAVÖK çarpanlarını ve Altman Z-skorlarını analiz et. Demir-çelik sektöründeki emtia fiyat baskısına karşı hangi bilanço daha dayanıklı?",
+            f"{sym_a} ile {sym_b} bankalarını Net Faiz Marjı (NIM), Takipteki Krediler Oranı (NPL), Sermaye Yeterlilik Rasyosu (SYR) ve Özkaynak Kârlılığı (ROE) metrikleriyle kıyasla. Yüksek faiz ortamından hangisi daha defansif çıkar?",
+            f"{sym_a} ve {sym_b} hisselerini Özkaynak Kârlılığı (ROE), Aktif Devir Hızı ve Finansal Kaldıraç eksenlerinde Markdown tablosuyla kıyasla.",
+            f"Kurumsal portföy için {sym_a} mı yoksa {sym_b} mi daha yüksek risk-ayarlı getiri ve bilanço kalitesi sunuyor?",
+            f"{sym_a} ile {sym_b} arasında DuPont 3-aşamalı ROE ayrıştırması ve iflas riski (Altman Z) açısından farklar nelerdir?",
+            f"{sym_a} vs {sym_b}: Hangi şirketin net kâr marjı ve varlık devir hızı daha verimli?",
+            f"Yüksek faiz ve sıkı para politikası ortamında {sym_a} ile {sym_b} bilançolarından hangisi daha defansif ve sağlamdır?",
+            f"{sym_a} ve {sym_b} hisselerinin finansal kaldıraç çarpanlarını ve Altman Z-skoru güvenlik bölgelerini karşılaştır.",
+            f"Analist masası perspektifinden {sym_a} ile {sym_b} kıyaslama matrisi ve kalite lideri kararı nedir?",
+            f"{sym_a} ile {sym_b} şirketlerini sermaye getirisi (ROE), marj gücü ve borç çevirme kapasitesi yönünden mukayese et.",
+            f"BIST portföy tahsisinde {sym_a} ve {sym_b} ikilisinden hangisi bilanço sağlamlığıyla öne çıkar?",
+            f"{sym_a} vs {sym_b} eşler arası (Peer-to-Peer) finansal karne ve DuPont rasyo tablosunu oluştur.",
         ]
 
         # Çelişkili DPO Reddedilen Yanıtı (Modelin kendi tablosunu inkar etmesini, kelime bozulmalarını ve gereksiz PDF sızıntılarını engellemek için)
@@ -907,6 +1058,14 @@ def generate_extended_dataset() -> Tuple[List[Dict[str, Any]], List[Dict[str, An
         for q_triad in [
             f"{a}, {b} ve {c} hisselerini kârlılık, çarpanlar ve finansal riskler açısından 3'lü karşılaştır.",
             f"{sec_name} sektöründe {a}, {b} ve {c} finansal performans matrisi nasıldır? Hangisi liderdir?",
+            f"{a}, {b} ve {c} hisselerini mağaza büyümesi, VAFÖK marjı, stok devir hızı ve negatif işletme sermayesi avantajı açısından 3'lü bir matrisle kıyasla. En güçlü nakit akışı profiline hangi perakendeci sahip?",
+            f"{a}, {b} ve {c} şirketlerini DuPont ROE, Net Kâr Marjı, Aktif Devir Hızı ve Altman Z-skoru açısından 3'lü matris tablosuyla kıyasla.",
+            f"{a} vs {b} vs {c}: {sec_name} sektör üçlüsünde en yüksek özkaynak kârlılığı ve en güvenli Z-skoru hangi hissede?",
+            f"Kurumsal yatırımcı gözüyle {a}, {b} ve {c} hisselerinin 3'lü finansal karne ve kaldıraç mukayesesi nasıldır?",
+            f"{sec_name} sektöründe {a}, {b} ve {c} arasında aktif devir hızı, marj kalitesi ve bilanço sağlamlığı şampiyonu kimdir?",
+            f"{a}, {b} ve {c} hisselerini 3'lü Peer Matrix tablosunda karşılaştırıp sektör liderini belirle.",
+            f"{a}, {b} ve {c} şirketlerinin kârlılık sürücülerini ve Altman Z-skoru dayanıklılıklarını yan yana kıyasla.",
+            f"BIST {sec_name} sektör analizinde {a}, {b} ve {c} üçlüsünden hangisi risk-ayarlı kârlılıkta liderdir?",
         ]:
             sft_dataset.append(create_instruction_entry(
                 instruction="Belirtilen 3 BIST şirketini sektörel matris tablosu halinde karşılaştırarak güçlü ve zayıf yönlerini sentezle.",
