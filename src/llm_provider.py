@@ -98,10 +98,10 @@ class LLMProviderHub:
                 base_url=url,
                 api_key=api_key or "colab-secret-key",
                 model=model,
-                temperature=0.1,
+                temperature=0.22,
                 streaming=False,
                 max_retries=max_retries,
-                extra_body={"repetition_penalty": 1.01, "max_tokens": 1024},
+                extra_body={"repetition_penalty": 1.08, "top_p": 0.90, "max_tokens": 1024},
             )
 
         # 3. GOOGLE GEMINI (Varsayılan Bulut)

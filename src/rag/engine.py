@@ -413,7 +413,10 @@ class FinancialRAGEngine:
                         inp = (row.get("input") or "").lower()
                         if not inp:
                             continue
-                        if len(detected_tickers) >= 2:
+                        if len(detected_tickers) >= 3:
+                            if not all(t.lower() in inp for t in detected_tickers[:3]):
+                                continue
+                        elif len(detected_tickers) >= 2:
                             if not all(t.lower() in inp for t in detected_tickers[:2]):
                                 continue
                         elif detected_tickers and not any(t.lower() in inp for t in detected_tickers):
@@ -424,10 +427,8 @@ class FinancialRAGEngine:
                             best_score = overlap
                             best_row = row
                 if best_row:
-                    clean_out = best_row.get("output", "")
-                    if "</think>" in clean_out:
-                        clean_out = clean_out.split("</think>")[-1].strip()
-                    blocks.append(f"--- [DOĞRULANMIŞ BIST ANALİST REFERANSI] ---\n{clean_out}")
+                    full_out = best_row.get("output", "").strip()
+                    blocks.append(f"--- [DOĞRULANMIŞ BIST ANALİST REFERANSI] ---\n{full_out}")
             except Exception:
                 pass
 
@@ -684,8 +685,17 @@ class FinancialRAGEngine:
         full_answer = ""
         stream_success = False
         last_error = ""
+        from src.agents.quant_agent import QuantAgent
+        detected_tickers = self._extract_detected_tickers(question)
 
         if self.provider not in ("colab", "custom"):
+            # Canlı <think> muhakeme adımlarını akordeona akıt
+            think_block_init = QuantAgent.build_think_reasoning(question, detected_tickers)
+            raw_think_inner = re.sub(r"</?think>", "", think_block_init).strip()
+            for t_line in raw_think_inner.split("\n"):
+                if t_line.strip():
+                    yield {"type": "thought", "content": t_line.strip()}
+
             for model_to_use in models_to_try:
                 try:
                     llm = self.get_llm(model=model_to_use, streaming=True, max_retries=1)
@@ -698,6 +708,7 @@ class FinancialRAGEngine:
                             full_answer += chunk_text
                             yield {"type": "content", "content": chunk_text}
                     if full_answer and full_answer.strip():
+                        full_answer = QuantAgent.ensure_think_block(full_answer, question, detected_tickers)
                         stream_success = True
                         break
                 except Exception as e:
@@ -730,6 +741,16 @@ class FinancialRAGEngine:
                         if self.provider in ("colab", "ollama", "custom"):
                             ans = self._clean_local_llm_response(ans)
                             ans = self._ensure_institutional_quality_response(ans, question, docs, analytic_ctx)
+                        else:
+                            ans = QuantAgent.ensure_think_block(ans, question, detected_tickers)
+
+                        # <think> adımlarını canlı akordeona gönder
+                        t_match = re.search(r"<think>(.*?)</think>", ans, flags=re.DOTALL | re.IGNORECASE)
+                        if t_match:
+                            for t_line in t_match.group(1).strip().split("\n"):
+                                if t_line.strip():
+                                    yield {"type": "thought", "content": t_line.strip()}
+
                         full_answer = ans
                         yield {"type": "content", "content": ans}
                         stream_success = True
@@ -855,11 +876,31 @@ class FinancialRAGEngine:
         for bad, good in replacements.items():
             cleaned = cleaned.replace(bad, good)
 
+        # 6. QuantAgent deterministik sayı ve subword temizleyicisi (2%228.08 -> %28.08, göstergeseldir -> göstergesidir vb.)
+        from src.agents.quant_agent import QuantAgent
+        cleaned = QuantAgent.sanitize_financial_text(cleaned)
+
         # Markdown madde işaretlerinin aynı satıra yapışmasını önle
         cleaned = re.sub(r"(?<!\n)\s*[•●]\s+", "\n\n- ", cleaned)
         cleaned = re.sub(r"^\s*[•●]\s+", "- ", cleaned, flags=re.MULTILINE)
 
         return cleaned.strip()
+
+    def _extract_detected_tickers(self, question: str) -> List[str]:
+        """Soruda geçen BIST hisse kodlarını sırasıyla tespit eder."""
+        from src.config import TICKER_TO_COMPANY, get_ticker_for_company
+        q_lower = (question or "").lower()
+        detected: List[str] = []
+        for ticker, comp_name in TICKER_TO_COMPANY.items():
+            if re.search(rf"\b{re.escape(ticker.lower())}\b", q_lower) or comp_name.lower() in q_lower:
+                if ticker not in detected:
+                    detected.append(ticker)
+        auto_f = self.detect_filters(question)
+        for comp_name in auto_f.get("companies", []):
+            t_sym = get_ticker_for_company(comp_name)
+            if t_sym and t_sym != "BIST" and t_sym not in detected:
+                detected.append(t_sym)
+        return detected
 
     def _ensure_institutional_quality_response(
         self,
@@ -872,14 +913,20 @@ class FinancialRAGEngine:
         Colab/Yerel model DPO aşırı uyumu nedeniyle çok kısa veya eksik yanıt dönerse,
         doğrulanmış analist referansı, deterministik finansal hesaplama motoru ve
         resmi KAP faaliyet raporu tablolarıyla yanıtı kurumsal kalitede tamamlar.
+        Her yanıtta doğrulanmış <think>...</think> muhakeme zincirinin bulunmasını garanti eder.
         """
+        from src.agents.quant_agent import QuantAgent
         q_lower = question.lower()
         top_doc_text = docs[0].page_content if docs else ""
+        detected_tickers = self._extract_detected_tickers(question)
+
+        def _finalize(resp_str: str) -> str:
+            return QuantAgent.ensure_think_block(resp_str, question, detected_tickers)
 
         # 1. THY Filo / Uçak Sayısı Sorusu İçin Resmi KAP Faaliyet Raporu (Sayfa 24/26) Tam Tablo Sentezi
         if any(w in q_lower for w in ("uçak", "filo")) and ("492" in top_doc_text or "FİLO DURUMU" in top_doc_text):
             if len(cleaned_ans) < 220 or "130" not in cleaned_ans or "338" not in cleaned_ans:
-                return (
+                return _finalize(
                     "**Türk Hava Yolları A.O. (THYAO) 2024 Yıl Sonu Filo ve Uçak Sayısı Analizi (KAP Faaliyet Raporu - Sayfa 24):**\n\n"
                     "- **Toplam Filo Büyüklüğü (31.12.2024):** **492 adet uçak** (Ortalama filo yaşı: **10,0 yıl**, toplam koltuk kapasitesi: **101,4 bin**).\n\n"
                     "- **Gövde Tipine Göre Filo Dağılımı:**\n"
@@ -910,9 +957,9 @@ class FinancialRAGEngine:
                 ref_nums = re.findall(r"\d+\.\d+", ref_block)
                 matched_nums = sum(1 for n in ref_nums[:4] if n in cleaned_ans)
                 if not cleaned_ans or len(cleaned_ans) < 180 or "Colab Sunucu İçi Hata" in cleaned_ans or (len(ref_nums) >= 2 and matched_nums < 2):
-                    return ref_block
+                    return _finalize(ref_block)
             elif not cleaned_ans or len(cleaned_ans) < 180 or "Colab Sunucu İçi Hata" in cleaned_ans:
-                return analytic_ctx.replace("--- [DETERMİNİSTİK FİNANSAL HESAPLAMA", "**Deterministik Finansal Analiz").replace("] ---", ":**").strip()
+                return _finalize(analytic_ctx.replace("--- [DETERMİNİSTİK FİNANSAL HESAPLAMA", "**Deterministik Finansal Analiz").replace("] ---", ":**").strip())
 
         # 3. Şirket Kıyaslama Sorularında Peer Matrix Tablosu Garantisi
         if any(k in q_lower for k in ("kıyas", "karşılaştır", "vs", "hangisi")) and "--- [DETERMİNİSTİK EŞLER ARASI KIYASLAMA" in analytic_ctx:
@@ -920,7 +967,7 @@ class FinancialRAGEngine:
                 peer_part = analytic_ctx.split("--- [DETERMİNİSTİK EŞLER ARASI KIYASLAMA")[-1]
                 if "] ---" in peer_part:
                     peer_part = peer_part.split("] ---")[-1].strip()
-                return peer_part
+                return _finalize(peer_part)
 
         # 4. Makro Duyarlılık Sorularında (USD/TRY, Faiz, Petrol) Şok Matrisi Garantisi
         if any(k in q_lower for k in ("döviz", "kur", "faiz", "petrol", "şok", "duyarlılık")) and "• Makro Duyarlılık:" in analytic_ctx:
@@ -936,7 +983,7 @@ class FinancialRAGEngine:
                     o_sc = sc.get("brent_oil", {})
                     tot = m_data.get("total_impact_pct", 0.0)
                     verd = m_data.get("verdict", "")
-                    return (
+                    return _finalize(
                         f"**{tk} Makroekonomik Şok Duyarlılık Analizi (USD/TRY, Faiz, Petrol):**\n\n"
                         f"- **Dolar Kuru (%10 Artış):** Net Kâr Etkisi **%{u_sc.get('impact_pct', 0.0):+.2f}** ({u_sc.get('driver', '')})\n"
                         f"- **TCMB Faizi (+250 bps Artış):** Net Kâr Etkisi **%{r_sc.get('impact_pct', 0.0):+.2f}** ({r_sc.get('driver', '')})\n"
@@ -947,4 +994,4 @@ class FinancialRAGEngine:
                 except Exception:
                     pass
 
-        return cleaned_ans
+        return _finalize(cleaned_ans)

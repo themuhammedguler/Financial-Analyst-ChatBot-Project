@@ -889,9 +889,11 @@ if active_module == "💬 AI Analist Terminali":
                 rewritten_q = prompt_to_process
                 captured_guard = {}
 
-                # Canlı Düşünme & Arama Durum Paneli
-                status_box = st.status("📊 Finansal Analist verileri inceliyor...", expanded=True)
+                # Canlı Düşünme & Arama Durum Paneli (DeepSeek-R1 / OpenAI o1 Stili)
+                status_box = st.status("🧠 Analist Bilanço Dipnotlarını İnceliyor...", expanded=True)
+                thought_stream_box = status_box.empty()
                 stream_placeholder = st.empty()
+                live_thought_lines: list[str] = []
 
                 generator = engine.stream_answer(
                     question=prompt_to_process,
@@ -904,19 +906,30 @@ if active_module == "💬 AI Analist Terminali":
                     ev_type = event.get("type")
                     if ev_type == "status":
                         status_box.write(event.get("message", "Finansal veriler işleniyor..."))
+                    elif ev_type == "thought":
+                        t_step = event.get("content", "").strip()
+                        if t_step:
+                            live_thought_lines.append(t_step)
+                            joined_thoughts = "\n".join(live_thought_lines)
+                            thought_stream_box.markdown(
+                                f"""<div style="font-size:0.82rem; color:#7DD3FC; background:rgba(15,23,42,0.85); padding:10px 12px; border-radius:8px; border-left:3px solid #38BDF8; font-family:monospace; white-space:pre-wrap; line-height:1.55; margin-top:6px;">{joined_thoughts}</div>""",
+                                unsafe_allow_html=True,
+                            )
                     elif ev_type == "content":
                         if not full_response:
                             # İlk veri geldiğinde durum kutusunu kapatıp tamamlandı rozetine dönüştür
-                            status_box.update(label="✅ Finansal Raporlar & Dipnotlar İncelendi", state="complete", expanded=False)
+                            status_box.update(label="✅ Analist Bilanço & Rasyo Muhakemesini Tamamladı", state="complete", expanded=False)
                         full_response += event["content"]
-                        stream_placeholder.markdown(full_response + "▌", unsafe_allow_html=True)
+                        _, preview_clean = parse_cot_response(full_response)
+                        if preview_clean:
+                            stream_placeholder.markdown(preview_clean + "▌", unsafe_allow_html=True)
                     elif ev_type == "done":
                         captured_docs = event.get("docs", [])
                         rewritten_q = event.get("rewritten_query", prompt_to_process)
                         captured_guard = event.get("guard_result", {})
 
                 # Status kutusunu tamamlandı olarak sonlandır
-                status_box.update(label="✅ Finansal Analiz Tamamlandı", state="complete", expanded=False)
+                status_box.update(label="✅ Analist Bilanço & Rasyo Muhakemesini Tamamladı", state="complete", expanded=False)
 
                 # İmleci kaldır ve nihai cevabı yerleştir (CoT expander + Temiz Yönetici Çıktısı)
                 if full_response.strip():
