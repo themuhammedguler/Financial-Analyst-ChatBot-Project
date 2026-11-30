@@ -54,7 +54,7 @@ import os
 from datetime import datetime, timezone, timedelta
 
 DEFAULT_OLLAMA_URL = "http://localhost:11434/v1"
-DEFAULT_LAPTOP_GATEWAY_URL = os.getenv("MG_LLM_GATEWAY_URL", "https://attentive-uncanny-usual.ngrok-free.dev/v1")
+DEFAULT_LAPTOP_GATEWAY_URL = os.getenv("MG_LLM_GATEWAY_URL", "https://mg-llm.tail7ef9d1.ts.net/v1")
 DEFAULT_COLAB_URL = os.getenv("COLAB_API_URL", DEFAULT_LAPTOP_GATEWAY_URL)
 DEFAULT_LOCAL_MODEL = "qwen2.5:7b"
 MG_LLM_MODEL_ID = "mg-llm-bist-analyst"
@@ -85,13 +85,15 @@ class LLMProviderHub:
     def resolve_mg_llm_endpoint(base_url: Optional[str] = None) -> str:
         """
         MG LLM için öncelik sırasına göre:
-        1. Streamlit Secrets / Env `MG_LLM_GATEWAY_URL` (Cloudflare Tunnel -> WSL2 Nginx -> Tailscale -> colab-gpu:8000)
-        2. Açıkça verilen `base_url`
-        3. `COLAB_API_URL` / Varsayılan Gateway
+        1. Streamlit Secrets / Env `MG_LLM_GATEWAY_URL`
+        2. Kalıcı Tailscale Funnel Gateway (`https://mg-llm.tail7ef9d1.ts.net/v1`)
         hedef sunucu adresini çözer ve sonunda `/v1` bulunmasını garanti eder.
         """
         secret_gateway = LLMProviderHub._get_secret_or_env("MG_LLM_GATEWAY_URL")
-        candidate = (secret_gateway or base_url or DEFAULT_LAPTOP_GATEWAY_URL or DEFAULT_COLAB_URL).strip().rstrip("/")
+        clean_base = (base_url or "").strip()
+        if "ngrok" in clean_base:
+            clean_base = ""
+        candidate = (secret_gateway or clean_base or DEFAULT_LAPTOP_GATEWAY_URL or DEFAULT_COLAB_URL).strip().rstrip("/")
         if candidate and not candidate.endswith("/v1"):
             candidate = f"{candidate}/v1"
         return candidate
