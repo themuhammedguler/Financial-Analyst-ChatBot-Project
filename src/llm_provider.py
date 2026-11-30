@@ -65,18 +65,46 @@ MG_LLM_ACTIVE_END_HOUR = int(os.getenv("MG_LLM_END_HOUR", "20"))
 
 
 class LLMProviderHub:
-    """Farklı model sağlayıcılarını (MG LLM Laptop->Colab Gateway ve Gemini) tek çatı altında yöneten fabrika sınıfı."""
+    """Farklı model sağlayıcılarını (MG LLM Cloudflare->WSL2 Nginx->Tailscale->Colab Gateway ve Gemini) tek çatı altında yöneten fabrika sınıfı."""
+
+    @staticmethod
+    def _get_secret_or_env(key: str, default: str = "") -> str:
+        val = os.getenv(key, "").strip()
+        if val:
+            return val
+        try:
+            import streamlit as st
+            val = str(st.secrets.get(key, "")).strip()
+            if val:
+                return val
+        except Exception:
+            pass
+        return default
 
     @staticmethod
     def resolve_mg_llm_endpoint(base_url: Optional[str] = None) -> str:
         """
-        MG LLM için öncelik sırasına göre (1. Özel URL, 2. MG_LLM_GATEWAY_URL, 3. COLAB_API_URL)
-        hedef sunucu adresini çözer.
+        MG LLM için öncelik sırasına göre:
+        1. Streamlit Secrets / Env `MG_LLM_GATEWAY_URL` (Cloudflare Tunnel -> WSL2 Nginx -> Tailscale -> colab-gpu:8000)
+        2. Açıkça verilen `base_url`
+        3. `COLAB_API_URL` / Varsayılan Gateway
+        hedef sunucu adresini çözer ve sonunda `/v1` bulunmasını garanti eder.
         """
-        candidate = (base_url or "").strip()
-        if candidate:
-            return candidate
-        return DEFAULT_LAPTOP_GATEWAY_URL or DEFAULT_COLAB_URL
+        secret_gateway = LLMProviderHub._get_secret_or_env("MG_LLM_GATEWAY_URL")
+        candidate = (secret_gateway or base_url or DEFAULT_LAPTOP_GATEWAY_URL or DEFAULT_COLAB_URL).strip().rstrip("/")
+        if candidate and not candidate.endswith("/v1"):
+            candidate = f"{candidate}/v1"
+        return candidate
+
+    @staticmethod
+    def resolve_mg_llm_api_key(api_key: Optional[str] = None) -> str:
+        """
+        Cloudflare Tunnel / WSL2 Nginx / Colab FastAPI katmanındaki `X-API-Key` ve
+        `Authorization: Bearer` koruması için `MG_LLM_API_KEY` anahtarını çözer.
+        """
+        if api_key and api_key.strip():
+            return api_key.strip()
+        return LLMProviderHub._get_secret_or_env("MG_LLM_API_KEY", "colab-secret-key")
 
     @staticmethod
     def get_mg_llm_schedule_status(
@@ -153,15 +181,17 @@ class LLMProviderHub:
                 max_retries=max_retries,
             )
 
-        # 2. MG LLM (LAPTOP GATEWAY -> COLAB PRO ÖZEL GPU SUNUCUSU)
+        # 2. MG LLM (CLOUDFLARE TUNNEL -> WSL2 NGINX -> TAILSCALE -> COLAB L4 GPU:8000)
         elif provider_clean in (PROVIDER_COLAB, PROVIDER_MG_LLM, PROVIDER_CUSTOM):
             url = LLMProviderHub.resolve_mg_llm_endpoint(base_url)
+            resolved_key = LLMProviderHub.resolve_mg_llm_api_key(api_key)
             model = model_name or MG_LLM_MODEL_ID
-            logger.info(f"[LLMProvider] MG LLM (Laptop/Colab Gateway) bağlanıyor: {model} ({url})")
+            logger.info(f"[LLMProvider] MG LLM (Cloudflare->WSL2->Tailscale->Colab) bağlanıyor: {model} ({url})")
             ChatOpenAI_cls = _get_chat_openai_class()
             return ChatOpenAI_cls(
                 base_url=url,
-                api_key=api_key or "colab-secret-key",
+                api_key=resolved_key,
+                default_headers={"X-API-Key": resolved_key},
                 model=model,
                 temperature=0.22,
                 streaming=False,
@@ -213,8 +243,12 @@ class LLMProviderHub:
 
         try:
             headers = {}
-            if api_key:
-                headers["Authorization"] = f"Bearer {api_key}"
+            eff_key = api_key
+            if not eff_key and provider_clean in (PROVIDER_COLAB, PROVIDER_MG_LLM, PROVIDER_CUSTOM):
+                eff_key = LLMProviderHub.resolve_mg_llm_api_key()
+            if eff_key:
+                headers["Authorization"] = f"Bearer {eff_key}"
+                headers["X-API-Key"] = eff_key
             resp = requests.get(models_endpoint, headers=headers, timeout=3.5)
             if resp.status_code == 200:
                 data = resp.json()
