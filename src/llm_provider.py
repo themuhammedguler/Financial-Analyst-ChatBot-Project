@@ -129,16 +129,26 @@ class LLMProviderHub:
         is_online = False
         ping_msg = ""
         if check_live:
-            is_online, ping_msg = LLMProviderHub.test_connection(PROVIDER_MG_LLM, base_url=endpoint)
+            # Önce hızlı /health uç noktasını (1.8 sn timeout) kontrol et, olmazsa /v1/models dene
+            try:
+                base_root = endpoint[:-3] if endpoint.endswith("/v1") else endpoint.rstrip("/")
+                h_resp = requests.get(f"{base_root}/health", timeout=1.8)
+                if h_resp.status_code == 200:
+                    is_online = True
+                    ping_msg = "MG LLM Canlı Sunucu Aktif"
+            except Exception:
+                pass
+            if not is_online:
+                is_online, ping_msg = LLMProviderHub.test_connection(PROVIDER_MG_LLM, base_url=endpoint)
 
         if is_online:
-            status_badge = f"🟢 MG LLM Canlı Sunucu Aktif ({window_str})"
+            status_badge = "🟢 MG LLM Aktif"
             mode = "live_gateway"
         elif is_within_schedule:
             status_badge = f"⚡ MG LLM Aktif Saat Dilimi ({window_str})"
             mode = "scheduled_window"
         else:
-            status_badge = f"🌙 MG LLM Mesai Dışı ({window_str} Arası Canlı GPU • Şu An Yerel Quant Motoru Aktif)"
+            status_badge = f"🌙 MG LLM Mesai Dışı ({window_str} • Yerel Quant Aktif)"
             mode = "off_hours_quant"
 
         return {

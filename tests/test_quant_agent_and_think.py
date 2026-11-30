@@ -35,6 +35,18 @@ def test_quant_agent_sanitize_number_and_subword_shifts():
     assert "endekslidir" in cleaned
     assert "dövizle paralel" in cleaned
 
+    # Multi-turn spillover ("Finansal Markitten...") truncation check
+    spillover_sample = (
+        "THYAO ROE Kârlılık Kök Neden Analizi:\n\n"
+        "Özkaynak kârlılığının (%50.1) arkasındaki ana belirleyici Uluslararası Yolcu Hacmi & Döviz Bazlı Ciro bileşenidir. "
+        "Şirket her 100 TL satıştan %13.3 net kâr elde etmektedir.\n\n"
+        "Finansal Markitten Uygunluk Karnesi:\nNet Kâr Marjı: %9.38\nFinansal Kaldıraç (Debüt / Borç): 9.08x"
+    )
+    cleaned_spill = QuantAgent.sanitize_financial_text(spillover_sample)
+    assert "%50.1" in cleaned_spill
+    assert "Finansal Markitten" not in cleaned_spill
+    assert "%9.38" not in cleaned_spill
+
 
 def test_quant_agent_single_company_profile():
     """Verifies deterministic company profile fields and DuPont metrics."""

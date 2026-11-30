@@ -123,6 +123,21 @@ class QuantAgent:
         cleaned = re.sub(r"\b(\w{3,})lele\b", r"\1le", cleaned)
         cleaned = re.sub(r"\b(\w{3,})inein\b", r"\1inin", cleaned)
 
+        # 6. Eski DPO ağırlıklarında kısa yanıtlardan sonra oluşan uydurma 2. tur taşmalarını ('Finansal Markitten', 'Debüt / Borç', 'PG Sınır') kes
+        spillover_markers = (
+            "Finansal Markitten",
+            "Markitten Uygunluk",
+            "Finansal Kaldıraç (Debüt",
+            "PG Sınır Üzerindeki",
+            "Kârlılık Kalitesi Lideri:",
+        )
+        for marker in spillover_markers:
+            if marker in cleaned:
+                cut_idx = cleaned.find(marker)
+                # Eğer öncesinde anlamlı bir paragraf (en az 80 karakter) varsa taşma noktasından kes
+                if cut_idx >= 80:
+                    cleaned = cleaned[:cut_idx].rstrip()
+
         return cleaned
 
     @classmethod

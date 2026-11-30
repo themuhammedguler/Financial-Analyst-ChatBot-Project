@@ -580,7 +580,7 @@ st.markdown("""
 # --- ENGINE VE REPORT GENERATOR ÖNBELLEKLEME ---
 def get_vectorstore_version() -> float:
     idx_p = Path("vectorstore/db_faiss/index.faiss")
-    return (idx_p.stat().st_mtime if idx_p.exists() else 0.0) + 3.0
+    return (idx_p.stat().st_mtime if idx_p.exists() else 0.0) + 3.2
 
 @st.cache_resource(show_spinner=False)
 def load_rag_engine(
@@ -809,7 +809,7 @@ with st.sidebar:
         model_option = ADVANCED_LLM_MODEL
         custom_base_url = None
 
-    mg_schedule_info = LLMProviderHub.get_mg_llm_schedule_status(base_url=custom_base_url, check_live=False)
+    mg_schedule_info = LLMProviderHub.get_mg_llm_schedule_status(base_url=custom_base_url, check_live=True)
 
     # Aktif Şirket / Varsayılan Ticker Belirleme
     active_ticker = url_ticker if url_ticker else "THYAO"
@@ -882,9 +882,9 @@ if active_module == "💬 AI Analist Terminali":
 
         active_badge_cls = "model-pill-mg" if provider_choice == "mg_llm" else "model-pill-gemini"
         active_badge_txt = (
-            f"🚀 Aktif Model: MG LLM ({mg_schedule_info['active_window_str']} Laptop/Colab Gateway & Quant Engine)"
+            f"🚀 {mg_schedule_info['status_badge']}"
             if provider_choice == "mg_llm"
-            else "✨ Aktif Model: Gemini 3.5 Flash (Bulut Analist)"
+            else "✨ Aktif Model: Gemini 3.5 Flash"
         )
 
         st.markdown(
@@ -1044,45 +1044,33 @@ if active_module == "💬 AI Analist Terminali":
                 rewritten_q = prompt_to_process
                 captured_guard = {}
 
-                # Canlı Düşünme & Arama Durum Paneli (DeepSeek-R1 / OpenAI o1 Stili)
-                status_box = st.status(f"🧠 {active_chat_model_label} Bilanço Dipnotlarını İnceliyor...", expanded=True)
-                thought_stream_box = status_box.empty()
-                stream_placeholder = st.empty()
-                live_thought_lines: list[str] = []
-
-                generator = engine.stream_answer(
-                    question=prompt_to_process,
-                    chat_history=st.session_state.messages[:-1],
-                    company_filter=selected_company,
-                    year_filter=selected_year,
+                # Sade & Tıklanamaz Yükleme Göstergesi (Sadece dönen spinner ve tek başlık)
+                spinner_label = (
+                    "MG LLM Bilanço Dipnotlarını İnceliyor..."
+                    if provider_choice == "mg_llm"
+                    else "Gemini 3.5 Flash Bilanço Dipnotlarını İnceliyor..."
                 )
+                stream_placeholder = st.empty()
 
-                for event in generator:
-                    ev_type = event.get("type")
-                    if ev_type == "status":
-                        status_box.write(event.get("message", "Finansal veriler işleniyor..."))
-                    elif ev_type == "thought":
-                        t_step = event.get("content", "").strip()
-                        if t_step:
-                            live_thought_lines.append(t_step)
-                            joined_thoughts = "\n".join(live_thought_lines)
-                            thought_stream_box.markdown(
-                                f"""<div style="font-size:0.82rem; color:#7DD3FC; background:rgba(15,23,42,0.85); padding:10px 12px; border-radius:8px; border-left:3px solid #38BDF8; font-family:monospace; white-space:pre-wrap; line-height:1.55; margin-top:6px;">{joined_thoughts}</div>""",
-                                unsafe_allow_html=True,
-                            )
-                    elif ev_type == "content":
-                        if not full_response:
-                            status_box.update(label=f"✅ {active_chat_model_label} Bilanço & Rasyo Muhakemesini Tamamladı", state="complete", expanded=False)
-                        full_response += event["content"]
-                        _, preview_clean = parse_cot_response(full_response)
-                        if preview_clean:
-                            stream_placeholder.markdown(preview_clean + "▌", unsafe_allow_html=True)
-                    elif ev_type == "done":
-                        captured_docs = event.get("docs", [])
-                        rewritten_q = event.get("rewritten_query", prompt_to_process)
-                        captured_guard = event.get("guard_result", {})
+                with st.spinner(spinner_label):
+                    generator = engine.stream_answer(
+                        question=prompt_to_process,
+                        chat_history=st.session_state.messages[:-1],
+                        company_filter=selected_company,
+                        year_filter=selected_year,
+                    )
 
-                status_box.update(label=f"✅ {active_chat_model_label} Bilanço & Rasyo Muhakemesini Tamamladı", state="complete", expanded=False)
+                    for event in generator:
+                        ev_type = event.get("type")
+                        if ev_type == "content":
+                            full_response += event["content"]
+                            _, preview_clean = parse_cot_response(full_response)
+                            if preview_clean:
+                                stream_placeholder.markdown(preview_clean + "▌", unsafe_allow_html=True)
+                        elif ev_type == "done":
+                            captured_docs = event.get("docs", [])
+                            rewritten_q = event.get("rewritten_query", prompt_to_process)
+                            captured_guard = event.get("guard_result", {})
 
                 if full_response.strip():
                     stream_placeholder.empty()

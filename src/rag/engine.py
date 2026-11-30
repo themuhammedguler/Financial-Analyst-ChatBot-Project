@@ -972,8 +972,18 @@ class FinancialRAGEngine:
                 )
                 ref_block = re.sub(r"^\s*[•●]\s+", "- ", ref_block, flags=re.MULTILINE)
                 ref_nums = re.findall(r"\d+\.\d+", ref_block)
-                matched_nums = sum(1 for n in ref_nums[:4] if n in cleaned_ans)
-                if not cleaned_ans or len(cleaned_ans) < 180 or "Colab Sunucu İçi Hata" in cleaned_ans or (len(ref_nums) >= 2 and matched_nums < 2):
+                ans_body = re.sub(r"<think>.*?</think>", "", cleaned_ans, flags=re.DOTALL | re.IGNORECASE).strip()
+                ans_nums = re.findall(r"\d+\.\d+", ans_body)
+                matched_nums = sum(1 for n in ref_nums[:4] if n in ans_body)
+                unverified_extra_nums = [n for n in ans_nums if n not in ref_block]
+                # Eğer model referans blokta olmayan çelişkili sayılar (%9.38, 0.14x, 9.08x, 0.86 vb.) uydurduysa veya eksikse referans bloğu dön
+                if (
+                    not cleaned_ans
+                    or len(ans_body) < 110
+                    or "Colab Sunucu İçi Hata" in cleaned_ans
+                    or (len(ref_nums) >= 2 and matched_nums < 2)
+                    or (len(ref_nums) >= 1 and len(unverified_extra_nums) >= 2)
+                ):
                     return _finalize(ref_block)
             elif not cleaned_ans or len(cleaned_ans) < 180 or "Colab Sunucu İçi Hata" in cleaned_ans:
                 return _finalize(analytic_ctx.replace("--- [DETERMİNİSTİK FİNANSAL HESAPLAMA", "**Deterministik Finansal Analiz").replace("] ---", ":**").strip())
