@@ -23,15 +23,16 @@ from typing import Dict, Any
 
 import requests
 from fastapi import FastAPI, Request, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 import uvicorn
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [MG-LLM-Gateway] %(message)s")
 logger = logging.getLogger("mg_llm_gateway")
 
-app = FastAPI(title="MG LLM Laptop-to-Colab Relay Gateway", version="1.0.0")
+app = FastAPI(title="MG LLM Laptop-to-Colab Relay Gateway", version="1.1.0")
 
-COLAB_UPSTREAM_URL = os.getenv("COLAB_UPSTREAM_URL", "https://attentive-uncanny-usual.ngrok-free.dev/v1")
+# Varsayılan olarak Tailscale VPN üzerindeki sabit colab-gpu:8000 adresine bağlanır
+COLAB_UPSTREAM_URL = os.getenv("COLAB_UPSTREAM_URL", "http://colab-gpu:8000/v1")
 ACTIVE_START_HOUR = int(os.getenv("MG_LLM_START_HOUR", "12"))
 ACTIVE_END_HOUR = int(os.getenv("MG_LLM_END_HOUR", "20"))
 
@@ -70,10 +71,11 @@ def list_models() -> Dict[str, Any]:
 
 
 @app.post("/v1/chat/completions")
-async def relay_chat_completions(request: Request) -> JSONResponse:
+async def relay_chat_completions(request: Request):
     payload = await request.json()
+    stream_flag = bool(payload.get("stream", False))
     now_trt = _get_trt_now()
-    logger.info(f"İstek alındı ({now_trt.strftime('%H:%M:%S')}) -> Colab'e yönlendiriliyor: {COLAB_UPSTREAM_URL}")
+    logger.info(f"İstek alındı ({now_trt.strftime('%H:%M:%S')}, stream={stream_flag}) -> Colab'e yönlendiriliyor: {COLAB_UPSTREAM_URL}")
 
     upstream_endpoint = f"{COLAB_UPSTREAM_URL.rstrip('/')}/chat/completions"
     headers = {"Content-Type": "application/json"}
@@ -82,11 +84,18 @@ async def relay_chat_completions(request: Request) -> JSONResponse:
         headers["Authorization"] = auth
 
     try:
+        if stream_flag:
+            upstream_resp = requests.post(upstream_endpoint, json=payload, headers=headers, stream=True, timeout=120)
+            return StreamingResponse(
+                upstream_resp.iter_content(chunk_size=None),
+                status_code=upstream_resp.status_code,
+                media_type="text/event-stream",
+            )
         resp = requests.post(upstream_endpoint, json=payload, headers=headers, timeout=90)
         return JSONResponse(status_code=resp.status_code, content=resp.json())
     except Exception as e:
         logger.error(f"Colab upstream bağlantı hatası: {e}")
-        raise HTTPException(status_code=502, detail=f"MG LLM Laptop Gateway -> Colab bağlantı hatası: {e}")
+        raise HTTPException(status_code=502, detail=f"MG LLM Laptop Gateway -> Colab (colab-gpu:8000) bağlantı hatası: {e}")
 
 
 if __name__ == "__main__":
