@@ -1,4 +1,6 @@
+import hashlib
 import os
+import threading
 import time
 from typing import Dict, Any, List, Optional
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -65,6 +67,36 @@ api_rate_limiter = SlidingWindowRateLimiter(
 # Diskten 100 JSON okumayı engelleyen 60 saniyelik TTL Rapor Önbelleği
 _REPORTS_CACHE: Dict[str, Any] = {"ts": 0.0, "dir": None, "data": []}
 _REPORTS_CACHE_TTL_SEC = float(os.environ.get("REPORTS_CACHE_TTL_SEC", "60"))
+
+# /api/v1/ask için Singleton RAG Motor Havuzu ve TTL Sorgu Önbelleği (Cold-Init & GPU Maliyet Önleyici)
+_RAG_ENGINE_POOL: Dict[tuple, Any] = {}
+_RAG_ENGINE_LOCK = threading.Lock()
+_ASK_RESPONSE_CACHE: Dict[str, tuple] = {}
+_ASK_CACHE_TTL_SEC = float(os.environ.get("ASK_CACHE_TTL_SEC", "300"))
+
+
+def _get_cached_rag_engine(provider: str, base_url: Optional[str]) -> Any:
+    """Aynı (provider, base_url) çifti için FinancialRAGEngine örneğini tekil olarak yeniden kullanır."""
+    key = ((provider or "gemini").strip().lower(), (base_url or "").strip())
+    with _RAG_ENGINE_LOCK:
+        engine = _RAG_ENGINE_POOL.get(key)
+        if engine is None:
+            from src.rag.engine import FinancialRAGEngine
+
+            engine = FinancialRAGEngine(provider=provider, base_url=base_url)
+            _RAG_ENGINE_POOL[key] = engine
+        return engine
+
+
+def _build_ask_cache_key(
+    question: str,
+    company_filter: Optional[str],
+    year_filter: Optional[int],
+    provider: str,
+) -> str:
+    norm_q = " ".join((question or "").lower().split())
+    raw = f"{norm_q}|{company_filter or ''}|{year_filter or ''}|{provider.lower()}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
 @app.middleware("http")
@@ -564,11 +596,30 @@ def ask_financial_analyst(req: AskRequest, request: Request) -> Dict[str, Any]:
         )
         raise HTTPException(status_code=400, detail=in_verdict.blocked_reason)
 
-    from src.rag.engine import FinancialRAGEngine
-    engine = FinancialRAGEngine(
-        provider=req.provider,
-        base_url=req.base_url,
+    cache_key = _build_ask_cache_key(
+        in_verdict.sanitized_text, req.company_filter, req.year_filter, req.provider
     )
+    now_mono = time.monotonic()
+    cached_entry = _ASK_RESPONSE_CACHE.get(cache_key)
+    if cached_entry is not None and (now_mono - cached_entry[0]) <= _ASK_CACHE_TTL_SEC:
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        cached_payload = dict(cached_entry[1])
+        cached_payload["trace_id"] = trace_id
+        cached_payload["cache_hit"] = True
+        record_inference_event(
+            trace_id=trace_id,
+            event_type="api_ask",
+            provider=req.provider,
+            model=req.provider,
+            total_latency_ms=elapsed_ms,
+            input_chars=len(in_verdict.sanitized_text),
+            output_chars=len(cached_payload.get("answer", "")),
+            cache_hit=True,
+            status="ok",
+        )
+        return cached_payload
+
+    engine = _get_cached_rag_engine(provider=req.provider, base_url=req.base_url)
     res = engine.answer_query(
         question=in_verdict.sanitized_text,
         company_filter=req.company_filter,
@@ -585,10 +636,12 @@ def ask_financial_analyst(req: AskRequest, request: Request) -> Dict[str, Any]:
         total_latency_ms=elapsed_ms,
         input_chars=len(in_verdict.sanitized_text),
         output_chars=len(out_verdict.sanitized_text),
+        cache_hit=False,
         status="ok",
     )
-    return {
+    payload = {
         "trace_id": trace_id,
+        "cache_hit": False,
         "question": in_verdict.sanitized_text,
         "answer": out_verdict.sanitized_text,
         "guard_result": res.get("guard_result", {}),
@@ -603,6 +656,8 @@ def ask_financial_analyst(req: AskRequest, request: Request) -> Dict[str, Any]:
             for d in res.get("docs", [])
         ],
     }
+    _ASK_RESPONSE_CACHE[cache_key] = (now_mono, dict(payload))
+    return payload
 
 
 if __name__ == "__main__":

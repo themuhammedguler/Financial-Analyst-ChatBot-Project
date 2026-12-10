@@ -208,12 +208,31 @@ class FinancialRAGEngine:
         elif any(w in q_lower for w in ["üretim", "kapasite", "rafineri", "satış tonajı"]):
             expanded_query += " üretim miktarı kapasite kullanım oranı toplam üretim satış hacmi"
 
-        # 2. Dense (FAISS) Arama
+        # 2. Dense Arama (QDRANT_URL tanımlıysa pickle-sız Qdrant, aksi halde yerel FAISS)
         dense_docs = []
+        used_qdrant = False
         try:
-            dense_docs = self._vector_db.similarity_search(expanded_query, k=top_k * 2)
-        except Exception as e:
-            print(f"[RAGEngine] FAISS arama hatası: {e}")
+            from src.rag.qdrant_store import QdrantFinancialVectorStore, is_qdrant_configured
+
+            if is_qdrant_configured() and hasattr(self._vector_db, "embedding_function"):
+                embed_fn = self._vector_db.embedding_function
+                q_vec = embed_fn.embed_query(expanded_query) if hasattr(embed_fn, "embed_query") else embed_fn(expanded_query)
+                q_store = QdrantFinancialVectorStore()
+                dense_docs = q_store.search(
+                    query_vector=q_vec,
+                    top_k=top_k * 2,
+                    company_filter=filter_dict.get("company"),
+                    year_filter=filter_dict.get("year"),
+                )
+                used_qdrant = bool(dense_docs)
+        except Exception as qe:
+            print(f"[RAGEngine] Qdrant arama uyarısı (FAISS yedek devreye giriyor): {qe}")
+
+        if not used_qdrant:
+            try:
+                dense_docs = self._vector_db.similarity_search(expanded_query, k=top_k * 2)
+            except Exception as e:
+                print(f"[RAGEngine] FAISS arama hatası: {e}")
 
         # 3. Sparse (BM25) Arama
         sparse_docs = []

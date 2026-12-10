@@ -213,3 +213,72 @@ def test_colab_notebook_has_gpu_lock_and_no_deprecated_warmup_ratio():
     assert "warmup_ratio" not in raw
     assert "GPU_GEN_LOCK" in raw
     assert "model_registry" in raw
+
+
+def test_external_service_circuit_breaker_and_stale_fallback():
+    from src.network import ExternalServiceCircuitBreaker
+
+    cb = ExternalServiceCircuitBreaker("test_tefas", failure_threshold=2, recovery_timeout=30.0, default_ttl=0.01)
+    assert cb.state == "CLOSED"
+
+    val, src = cb.call_with_fallback("AFA", lambda: {"price": 1.25}, fallback_fn=lambda: {"price": 1.0})
+    assert val["price"] == 1.25
+    assert src == "live"
+
+    import time
+    time.sleep(0.02)
+
+    def _boom():
+        raise ConnectionError("TEFAS timeout")
+
+    # 1. hata -> stale önbellekten döner
+    val2, src2 = cb.call_with_fallback("AFA", _boom, fallback_fn=lambda: {"price": 1.0})
+    assert val2["price"] == 1.25
+    assert src2 == "cache_stale"
+
+    # 2. hata -> eşik doldu, devre OPEN olur
+    val3, src3 = cb.call_with_fallback("AFA", _boom, fallback_fn=lambda: {"price": 1.0})
+    assert cb.state == "OPEN"
+    assert src3 == "cache_stale"
+
+    # Yeni bir anahtar için OPEN devrede dış API'ye gitmeden anında fallback döner
+    called = {"count": 0}
+    def _never_called():
+        called["count"] += 1
+        return {"price": 9.9}
+
+    val4, src4 = cb.call_with_fallback("GRT", _never_called, fallback_fn=lambda: {"price": 2.5})
+    assert called["count"] == 0
+    assert val4["price"] == 2.5
+    assert src4 == "fallback"
+
+
+def test_api_ask_singleton_pool_and_query_cache(tmp_path, monkeypatch):
+    from src.integration import api as api_mod
+
+    monkeypatch.setattr("src.observability.telemetry.TELEMETRY_DB_PATH", tmp_path / "cache_tel.db")
+    api_mod.api_rate_limiter.reset()
+    api_mod._ASK_RESPONSE_CACHE.clear()
+    api_mod._RAG_ENGINE_POOL.clear()
+
+    call_counter = {"n": 0}
+
+    class _DummyEngine:
+        def answer_query(self, question, company_filter=None, year_filter=None):
+            call_counter["n"] += 1
+            return {"answer": f"Yanıt: {question}", "guard_result": {"is_safe": True}, "docs": []}
+
+    monkeypatch.setattr(api_mod, "_get_cached_rag_engine", lambda provider, base_url: _DummyEngine())
+    client = TestClient(api_mod.app)
+
+    r1 = client.post("/api/v1/ask", json={"question": "THYAO DuPont ROE nedir?", "provider": "gemini"})
+    assert r1.status_code == 200
+    assert r1.json()["cache_hit"] is False
+    assert call_counter["n"] == 1
+
+    # Aynı soru (farklı büyük/küçük harf ve boşlukla) önbellekten gelmeli -> motor tekrar çağrılmaz
+    r2 = client.post("/api/v1/ask", json={"question": "  thyao  dupont roe nedir? ", "provider": "gemini"})
+    assert r2.status_code == 200
+    assert r2.json()["cache_hit"] is True
+    assert call_counter["n"] == 1
+
