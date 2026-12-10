@@ -205,10 +205,10 @@ class LLMProviderHub:
                 api_key=resolved_key,
                 default_headers={"X-API-Key": resolved_key},
                 model=model,
-                temperature=0.22,
+                temperature=0.12,
                 streaming=False,
                 max_retries=max_retries,
-                extra_body={"repetition_penalty": 1.08, "top_p": 0.90, "max_tokens": 1024},
+                extra_body={"repetition_penalty": 1.0, "top_p": 0.85, "max_tokens": 1024},
             )
 
         # 3. GOOGLE GEMINI (Varsayılan Bulut)

@@ -625,14 +625,16 @@ st.markdown("""
 
 # --- ENGINE VE REPORT GENERATOR ÖNBELLEKLEME ---
 def get_vectorstore_version() -> str:
-    """FAISS indeksi veya RAG motor/guard kodu değiştiğinde cache'i otomatik tazeleyen sürüm anahtarı."""
+    """FAISS indeksi veya RAG/LLM çekirdek kodu değiştiğinde cache'i otomatik tazeleyen sürüm anahtarı."""
     idx_p = Path("vectorstore/db_faiss/index.faiss")
     eng_p = project_root / "src" / "rag" / "engine.py"
     grd_p = project_root / "src" / "rag" / "guard.py"
+    llm_p = project_root / "src" / "llm_provider.py"
     idx_m = idx_p.stat().st_mtime if idx_p.exists() else 0.0
     eng_m = eng_p.stat().st_mtime if eng_p.exists() else 0.0
     grd_m = grd_p.stat().st_mtime if grd_p.exists() else 0.0
-    return f"v4.0:{idx_m:.0f}:{eng_m:.0f}:{grd_m:.0f}"
+    llm_m = llm_p.stat().st_mtime if llm_p.exists() else 0.0
+    return f"v4.1:{idx_m:.0f}:{eng_m:.0f}:{grd_m:.0f}:{llm_m:.0f}"
 
 @st.cache_resource(show_spinner=False)
 def load_rag_engine(
