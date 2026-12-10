@@ -209,7 +209,11 @@ __marimo__/
 # Vectorstore backups
 vectorstore/*backup*/
 
-# Per-client private model & server URL settings
+# Per-client private model & server URL settings and local SQLite WAL databases
 user_data/client_model_prefs.json
 user_data/model_settings.json
+user_data/*.db
+user_data/*.db-wal
+user_data/*.db-shm
+
 

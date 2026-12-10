@@ -1,0 +1,39 @@
+name: Weekly BIST Data Freshness & MLOps Eval Gate
+
+on:
+  schedule:
+    # Her Pazartesi sabahı 06:00 TRT (03:00 UTC) otomatik veri tazelik ve kalite denetimi
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+jobs:
+  data-freshness-and-eval:
+    name: Verify Dataset Lineage & Golden Regression Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Golden Financial Regression Eval Gate
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY || 'dummy_test_key_for_ci' }}
+        run: |
+          python scripts/eval_regression_gate.py --min-score 0.85 --report-out reports/weekly_eval_gate.json
+
+      - name: Upload Weekly MLOps Eval Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-mlops-eval-report
+          path: reports/weekly_eval_gate.json

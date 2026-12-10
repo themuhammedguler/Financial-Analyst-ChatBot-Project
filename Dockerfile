@@ -1,43 +1,53 @@
 # ==============================================================
-# BIST Finansal Analist Asistanı - Production Dockerfile
-# Multi-platform & Cloud Ready (Python 3.11 Slim)
+# BIST Finansal Analist Asistanı - Production Multi-Stage Dockerfile
+# Non-Root Security Hardened & Cloud Ready (Python 3.11 Slim)
 # ==============================================================
 
-FROM python:3.11-slim
+# --- Aşama 1: Builder (Derleme araçları yalnızca bu katmanda kalır) ---
+FROM python:3.11-slim AS builder
 
-# Sistem bağımlılıkları ve curl/git optimizasyonu
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    curl \
-    git \
-    && rm -rf /var/lib/apt/lists/*
-
-# Çalışma dizini
-WORKDIR /app
-
-# Python ortam değişkenleri
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONPATH=/app \
+ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# Bağımlılıkları kopyala ve kur (Docker katman önbelleği için önce bu adım)
-COPY requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    && rm -rf /var/lib/apt/lists/*
 
-# Uygulama kodlarını ve kaynakları kopyala
-COPY . /app
+WORKDIR /build
+COPY requirements.txt /build/requirements.txt
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --upgrade pip \
+    && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
 
-# Kalıcı dizinlerin varlığını garanti altına al
-RUN mkdir -p /app/reports /app/data /app/vectorstore/db_faiss
+# --- Aşama 2: Runtime (Minimum saldırı yüzeyi, Non-Root Kullanıcı) ---
+FROM python:3.11-slim AS runtime
 
-# Portları aç (Streamlit: 8501, FastAPI: 8000)
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH=/app \
+    PATH="/opt/venv/bin:$PATH"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid appgroup --shell /usr/sbin/nologin --create-home appuser
+
+WORKDIR /app
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --chown=appuser:appgroup . /app
+
+RUN mkdir -p /app/reports /app/data /app/user_data /app/vectorstore/db_faiss \
+    && chown -R appuser:appgroup /app
+
+USER appuser
+
 EXPOSE 8501 8000
 
-# Sağlık kontrolü
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
   CMD curl -f http://localhost:8501/_stcore/health || exit 1
 
-# Varsayılan başlangıç komutu (Streamlit UI)
 CMD ["streamlit", "run", "src/app.py", "--server.port=8501", "--server.address=0.0.0.0"]

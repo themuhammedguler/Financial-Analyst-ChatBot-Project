@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 import json
 import io
 import base64
@@ -84,6 +85,12 @@ from src.macro_simulator import (
     simulate_sector_leaderboard_under_shock,
     create_whatif_waterfall_chart,
     create_whatif_before_after_chart,
+)
+from src.guardrails import validate_financial_output, validate_user_input
+from src.observability.telemetry import (
+    generate_trace_id,
+    record_inference_event,
+    record_user_feedback,
 )
 
 # --- CHATBOT LOGO VE AVATAR YAPILANDIRMASI ---
@@ -1017,9 +1024,15 @@ if active_module == "💬 AI Analist Terminali":
                                 </div>""",
                                 unsafe_allow_html=True
                             )
-                # Asistan mesajı için 'Notlarıma Kaydet' butonu
+                # Asistan mesajı için 'Notlarıma Kaydet' ve 👍/👎 DPO Geri Bildirim butonları
                 if msg.get("role") == "assistant":
-                    note_save_col1, _ = st.columns([1.2, 3.8])
+                    msg_trace_id = msg.get("trace_id") or f"hist-{m_idx}"
+                    prev_user_q = (
+                        st.session_state.messages[m_idx - 1]["content"]
+                        if m_idx > 0 and st.session_state.messages[m_idx - 1].get("role") == "user"
+                        else ""
+                    )
+                    note_save_col1, fb_up_col, fb_down_col, _ = st.columns([1.4, 0.55, 0.55, 2.5])
                     with note_save_col1:
                         if st.button("💾 Notlarıma Kaydet", key=f"btn_save_note_{m_idx}", help="Bu analizi kalıcı not defterinize ekler"):
                             _, clean_note_text = parse_cot_response(msg["content"])
@@ -1030,9 +1043,36 @@ if active_module == "💬 AI Analist Terminali":
                             )
                             st.toast("✅ Analist değerlendirmesi kalıcı not defterinize kaydedildi!")
                             st.rerun()
+                    with fb_up_col:
+                        if st.button("👍", key=f"btn_fb_up_{m_idx}", help="Yanıt faydalıydı (DPO eğitim havuzuna pozitif sinyal ekler)"):
+                            record_user_feedback(
+                                trace_id=msg_trace_id,
+                                rating=1,
+                                question=prev_user_q,
+                                answer=msg["content"],
+                                provider=msg.get("model_label", active_chat_model_label),
+                                model=msg.get("model_label", active_chat_model_label),
+                            )
+                            st.toast("👍 Teşekkürler! Pozitif geri bildirim MLOps değerlendirme havuzuna kaydedildi.")
+                    with fb_down_col:
+                        if st.button("👎", key=f"btn_fb_down_{m_idx}", help="Yanıtta eksiklik/hata var (DPO iyileştirme havuzuna kaydeder)"):
+                            record_user_feedback(
+                                trace_id=msg_trace_id,
+                                rating=-1,
+                                question=prev_user_q,
+                                answer=msg["content"],
+                                provider=msg.get("model_label", active_chat_model_label),
+                                model=msg.get("model_label", active_chat_model_label),
+                            )
+                            st.toast("👎 Geri bildiriminiz model iyileştirme (DPO) kuyruğuna kaydedildi.")
 
         # Eğer yeni bir soru işleniyorsa, asistan cevabını canlı streaming ile üret
         if prompt_to_process:
+            live_trace_id = generate_trace_id()
+            live_t0 = time.perf_counter()
+            live_ttft_ms = None
+            in_guard = validate_user_input(prompt_to_process)
+
             with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
                 m_cls_live = "model-pill-mg" if provider_choice == "mg_llm" else "model-pill-gemini"
                 st.markdown(
@@ -1044,42 +1084,75 @@ if active_module == "💬 AI Analist Terminali":
                 rewritten_q = prompt_to_process
                 captured_guard = {}
 
-                # Sade & Tıklanamaz Yükleme Göstergesi (Sadece dönen spinner ve tek başlık)
-                spinner_label = (
-                    "MG LLM Bilanço Dipnotlarını İnceliyor..."
-                    if provider_choice == "mg_llm"
-                    else "Gemini 3.5 Flash Bilanço Dipnotlarını İnceliyor..."
-                )
-                stream_placeholder = st.empty()
-
-                with st.spinner(spinner_label):
-                    generator = engine.stream_answer(
-                        question=prompt_to_process,
-                        chat_history=st.session_state.messages[:-1],
-                        company_filter=selected_company,
-                        year_filter=selected_year,
+                if not in_guard.allowed:
+                    full_response = f"🛡️ **Güvenlik Denetimi:** {in_guard.blocked_reason}"
+                    st.warning(full_response)
+                    record_inference_event(
+                        trace_id=live_trace_id,
+                        event_type="chat_guardrail_blocked",
+                        provider=provider_choice,
+                        model=active_chat_model_label,
+                        ticker=active_ticker,
+                        total_latency_ms=(time.perf_counter() - live_t0) * 1000.0,
+                        input_chars=len(prompt_to_process),
+                        output_chars=len(full_response),
+                        status="blocked",
+                        error_type="prompt_injection",
                     )
-
-                    for event in generator:
-                        ev_type = event.get("type")
-                        if ev_type == "content":
-                            full_response += event["content"]
-                            _, preview_clean = parse_cot_response(full_response)
-                            if preview_clean:
-                                stream_placeholder.markdown(preview_clean + "▌", unsafe_allow_html=True)
-                        elif ev_type == "done":
-                            captured_docs = event.get("docs", [])
-                            rewritten_q = event.get("rewritten_query", prompt_to_process)
-                            captured_guard = event.get("guard_result", {})
-
-                if full_response.strip():
-                    stream_placeholder.empty()
-                    with stream_placeholder.container():
-                        render_analyst_response(full_response)
                 else:
-                    fallback_msg = "⚠️ Finansal raporlardan veri getirilirken bir aksaklık oluştu. Lütfen sorunuzu tekrar iletiniz."
-                    stream_placeholder.markdown(fallback_msg, unsafe_allow_html=True)
-                    full_response = fallback_msg
+                    # Sade & Tıklanamaz Yükleme Göstergesi (Sadece dönen spinner ve tek başlık)
+                    spinner_label = (
+                        "MG LLM Bilanço Dipnotlarını İnceliyor..."
+                        if provider_choice == "mg_llm"
+                        else "Gemini 3.5 Flash Bilanço Dipnotlarını İnceliyor..."
+                    )
+                    stream_placeholder = st.empty()
+
+                    with st.spinner(spinner_label):
+                        generator = engine.stream_answer(
+                            question=in_guard.sanitized_text,
+                            chat_history=st.session_state.messages[:-1],
+                            company_filter=selected_company,
+                            year_filter=selected_year,
+                        )
+
+                        for event in generator:
+                            ev_type = event.get("type")
+                            if ev_type == "content":
+                                if live_ttft_ms is None:
+                                    live_ttft_ms = (time.perf_counter() - live_t0) * 1000.0
+                                full_response += event["content"]
+                                _, preview_clean = parse_cot_response(full_response)
+                                if preview_clean:
+                                    stream_placeholder.markdown(preview_clean + "▌", unsafe_allow_html=True)
+                            elif ev_type == "done":
+                                captured_docs = event.get("docs", [])
+                                rewritten_q = event.get("rewritten_query", prompt_to_process)
+                                captured_guard = event.get("guard_result", {})
+
+                    if full_response.strip():
+                        out_guard = validate_financial_output(full_response)
+                        full_response = out_guard.sanitized_text
+                        stream_placeholder.empty()
+                        with stream_placeholder.container():
+                            render_analyst_response(full_response)
+                    else:
+                        fallback_msg = "⚠️ Finansal raporlardan veri getirilirken bir aksaklık oluştu. Lütfen sorunuzu tekrar iletiniz."
+                        stream_placeholder.markdown(fallback_msg, unsafe_allow_html=True)
+                        full_response = fallback_msg
+
+                    record_inference_event(
+                        trace_id=live_trace_id,
+                        event_type="chat_inference",
+                        provider=provider_choice,
+                        model=active_chat_model_label,
+                        ticker=active_ticker,
+                        ttft_ms=live_ttft_ms,
+                        total_latency_ms=(time.perf_counter() - live_t0) * 1000.0,
+                        input_chars=len(in_guard.sanitized_text),
+                        output_chars=len(full_response),
+                        status="ok",
+                    )
 
                 if captured_guard and captured_guard.get("status_badge"):
                     guard_badge_text = captured_guard["status_badge"]
@@ -1132,6 +1205,7 @@ if active_module == "💬 AI Analist Terminali":
                     "content": full_response,
                     "sources": formatted_sources,
                     "model_label": active_chat_model_label,
+                    "trace_id": live_trace_id,
                 })
 
             st.rerun()

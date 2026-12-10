@@ -1,9 +1,20 @@
+import os
+import time
 from typing import Dict, Any, List, Optional
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from src.config import TICKER_TO_COMPANY, REPORTS_DIR, get_company_for_ticker
+from src.guardrails import SlidingWindowRateLimiter, validate_financial_output, validate_user_input
+from src.observability.telemetry import (
+    generate_trace_id,
+    get_telemetry_summary,
+    record_inference_event,
+    record_user_feedback,
+    render_prometheus_metrics,
+)
 from src.integration.models import (
     FundamentalReport,
     SentimentRankItem,
@@ -30,20 +41,99 @@ app = FastAPI(
     version="2.0.0",
 )
 
-# Cross-origin desteği (BIST-Trend-Forecaster Streamlit ve web istemcileri için)
+# Cross-origin desteği: Ortam değişkeni (ALLOWED_ORIGINS) ile sıkılaştırılabilir
+_raw_origins = os.environ.get(
+    "ALLOWED_ORIGINS",
+    "https://financial-analyst-chatbot-project.streamlit.app,https://bist-trend-forecaster.streamlit.app,http://localhost:8501,http://127.0.0.1:8501",
+).strip()
+_allowed_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-API-Key", "Authorization"],
 )
+
+# Thread-safe API Hız Sınırlayıcı (Varsayılan: dakikada 120 istek / IP)
+api_rate_limiter = SlidingWindowRateLimiter(
+    max_requests=int(os.environ.get("API_RATE_LIMIT_PER_MIN", "120")),
+    window_seconds=60,
+)
+
+# Diskten 100 JSON okumayı engelleyen 60 saniyelik TTL Rapor Önbelleği
+_REPORTS_CACHE: Dict[str, Any] = {"ts": 0.0, "dir": None, "data": []}
+_REPORTS_CACHE_TTL_SEC = float(os.environ.get("REPORTS_CACHE_TTL_SEC", "60"))
+
+
+@app.middleware("http")
+async def security_and_rate_limit_middleware(request: Request, call_next):
+    """Her HTTP isteğine Trace ID, Rate Limiting ve gecikme başlığı ekler."""
+    trace_id = request.headers.get("X-Trace-Id") or generate_trace_id()
+    client_ip = request.client.host if request.client else "unknown"
+    path = request.url.path
+
+    # Sağlık kontrolü ve Prometheus scrape uçları rate-limit dışındadır
+    if path not in ("/health", "/metrics"):
+        cost = 5 if request.query_params.get("force_refresh", "").lower() == "true" else 1
+        allowed, remaining, retry_after = api_rate_limiter.check(client_ip, cost=cost)
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                headers={
+                    "Retry-After": str(retry_after),
+                    "X-RateLimit-Remaining": "0",
+                    "X-Trace-Id": trace_id,
+                },
+                content={
+                    "detail": "Çok fazla istek gönderildi (Rate Limit). Lütfen kısa bir süre bekleyin.",
+                    "retry_after_seconds": retry_after,
+                },
+            )
+    else:
+        remaining = api_rate_limiter.max_requests
+
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    response.headers["X-Trace-Id"] = trace_id
+    response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
+    response.headers["X-RateLimit-Remaining"] = str(remaining)
+    return response
+
+
+def _enforce_optional_api_key(request: Optional[Request], required_for_write: bool = False) -> None:
+    """
+    `BIST_API_KEY` ortam değişkeni tanımlıysa hassas / maliyetli uçlarda X-API-Key doğrular.
+    """
+    expected = os.environ.get("BIST_API_KEY", "").strip()
+    if not expected or request is None:
+        return
+    if not required_for_write:
+        return
+    req_key = (
+        request.headers.get("X-API-Key")
+        or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    )
+    if req_key != expected:
+        raise HTTPException(status_code=401, detail="Yetkisiz erişim: Geçersiz veya eksik X-API-Key.")
+
 
 report_generator = FundamentalReportGenerator()
 
 
-def get_all_reports() -> List[FundamentalReport]:
-    """Diskteki tüm *_latest.json raporlarını yükler."""
+def get_all_reports(force_reload: bool = False) -> List[FundamentalReport]:
+    """Diskteki tüm *_latest.json raporlarını 60 sn TTL önbellekle yükler."""
+    now = time.monotonic()
+    if (
+        not force_reload
+        and _REPORTS_CACHE["dir"] == REPORTS_DIR
+        and (now - _REPORTS_CACHE["ts"]) < _REPORTS_CACHE_TTL_SEC
+        and _REPORTS_CACHE["data"]
+    ):
+        return list(_REPORTS_CACHE["data"])
+
     reports: List[FundamentalReport] = []
     if not REPORTS_DIR.exists():
         return reports
@@ -52,12 +142,27 @@ def get_all_reports() -> List[FundamentalReport]:
             reports.append(FundamentalReport.load_from_file(p))
         except Exception:
             continue
+    _REPORTS_CACHE["ts"] = now
+    _REPORTS_CACHE["dir"] = REPORTS_DIR
+    _REPORTS_CACHE["data"] = list(reports)
     return reports
 
 
 @app.get("/health", tags=["Status"])
-def health_check() -> Dict[str, str]:
-    return {"status": "ok", "service": "BIST-Fundamental-RAG-API"}
+def health_check() -> Dict[str, Any]:
+    return {"status": "ok", "service": "BIST-Fundamental-RAG-API", "version": "2.1.0"}
+
+
+@app.get("/metrics", response_class=PlainTextResponse, tags=["Observability"])
+def prometheus_metrics() -> str:
+    """Prometheus uyumlu canlı LLMOps & API telemetri metriklerini döner."""
+    return render_prometheus_metrics()
+
+
+@app.get("/api/v1/observability/summary", tags=["Observability"])
+def observability_summary() -> Dict[str, Any]:
+    """Son telemetri, gecikme (P95/Avg), cache hit ve feedback özetini JSON döner."""
+    return get_telemetry_summary()
 
 
 @app.get("/api/v1/tickers", tags=["Tickers"])
@@ -79,6 +184,7 @@ def list_supported_tickers() -> Dict[str, Any]:
 )
 def get_fundamental_analysis(
     ticker: str,
+    request: Request,
     force_refresh: bool = Query(
         default=False, 
         description="Önbellekteki rapor yerine yeniden RAG analizi üretmeye zorla"
@@ -88,6 +194,8 @@ def get_fundamental_analysis(
     Belirtilen BIST hissesi için KAP ve finansal rapor özetini,
     duygu skorunu (sentiment_score) ve temel göstergeleri döner.
     """
+    if force_refresh:
+        _enforce_optional_api_key(request, required_for_write=True)
     ticker_clean = ticker.upper().strip()
     try:
         report = report_generator.generate_report(ticker=ticker_clean, force_refresh=force_refresh)
@@ -399,29 +507,92 @@ def get_multiyear_trend_analysis(
     return tool_get_multiyear_trend(ticker=ticker, start_year=start_year, end_year=end_year)
 
 
+class FeedbackRequest(BaseModel):
+    """Kullanıcı yanıt değerlendirmesi (DPO Data Flywheel)."""
+    trace_id: str = Field(..., description="İlgili analist yanıtının Trace ID değeri")
+    rating: int = Field(..., description="+1 (Yararlı) veya -1 (Hatalı)")
+    question: str = Field(default="", description="Kullanıcı sorusu")
+    answer: str = Field(default="", description="Model yanıtı")
+    comment: str = Field(default="", description="Opsiyonel analist notu")
+    provider: str = Field(default="mg-llm", description="Model sağlayıcısı")
+    model: str = Field(default="mg-llm-bist-analyst", description="Model adı")
+
+
+@app.post(
+    "/api/v1/feedback",
+    tags=["Observability"]
+)
+def submit_user_feedback(req: FeedbackRequest) -> Dict[str, Any]:
+    """Kullanıcı 👍/👎 geri bildirimini DPO eğitim havuzuna kaydeder."""
+    saved = record_user_feedback(
+        trace_id=req.trace_id,
+        rating=req.rating,
+        question=req.question,
+        answer=req.answer,
+        comment=req.comment,
+        provider=req.provider,
+        model=req.model,
+    )
+    return {"saved": saved, "trace_id": req.trace_id, "rating": 1 if req.rating > 0 else -1}
+
+
 @app.post(
     "/api/v1/ask",
     tags=["RAG & Hybrid Analyst Q&A"]
 )
-def ask_financial_analyst(req: AskRequest) -> Dict[str, Any]:
+def ask_financial_analyst(req: AskRequest, request: Request) -> Dict[str, Any]:
     """
-    Hibrit RAG (FAISS + BM25 + Aynı Sayfa Tablo Birleştirme) ve Deterministik Finansal Motoru
+    Hibrit RAG (FAISS + BM25 + Aynı Sayfa Tablo Birleştirme), Guardrails ve Deterministik Finansal Motoru
     kullanarak doğal dildeki soruları kaynak kanıtlarıyla yanıtlar.
     """
+    _enforce_optional_api_key(request, required_for_write=True)
+    trace_id = request.headers.get("X-Trace-Id") or generate_trace_id()
+    t0 = time.perf_counter()
+
+    # 1. Girdi Güvenlik Kontrolü (Prompt Injection / Token Injection Guardrail)
+    in_verdict = validate_user_input(req.question)
+    if not in_verdict.allowed:
+        record_inference_event(
+            trace_id=trace_id,
+            event_type="api_ask_blocked",
+            provider=req.provider,
+            model="guardrail",
+            total_latency_ms=(time.perf_counter() - t0) * 1000.0,
+            input_chars=len(req.question or ""),
+            status="blocked",
+            error_type="guardrail_violation",
+        )
+        raise HTTPException(status_code=400, detail=in_verdict.blocked_reason)
+
     from src.rag.engine import FinancialRAGEngine
     engine = FinancialRAGEngine(
         provider=req.provider,
         base_url=req.base_url,
     )
     res = engine.answer_query(
-        question=req.question,
+        question=in_verdict.sanitized_text,
         company_filter=req.company_filter,
         year_filter=req.year_filter,
     )
+    # 2. Çıktı SPK Uyumluluk & Risk Kontrolü
+    out_verdict = validate_financial_output(res.get("answer", ""))
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    record_inference_event(
+        trace_id=trace_id,
+        event_type="api_ask",
+        provider=req.provider,
+        model=req.provider,
+        total_latency_ms=elapsed_ms,
+        input_chars=len(in_verdict.sanitized_text),
+        output_chars=len(out_verdict.sanitized_text),
+        status="ok",
+    )
     return {
-        "question": req.question,
-        "answer": res.get("answer", ""),
+        "trace_id": trace_id,
+        "question": in_verdict.sanitized_text,
+        "answer": out_verdict.sanitized_text,
         "guard_result": res.get("guard_result", {}),
+        "guardrail_warnings": in_verdict.warnings + out_verdict.warnings,
         "sources": [
             {
                 "company": d.metadata.get("company"),

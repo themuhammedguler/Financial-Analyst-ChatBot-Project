@@ -1,4 +1,4 @@
-name: BIST Financial Analyst CI
+name: BIST Financial Analyst MLOps CI/CD
 
 on:
   push:
@@ -7,10 +7,39 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
-  test:
-    name: Test Suite (Python ${{ matrix.python-version }})
+  lint-and-security:
+    name: Static Quality & Security (Ruff + Bandit)
     runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Lint & SAST Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff bandit
+
+      - name: Ruff Syntax & Critical Bug Check
+        run: ruff check src/ tests/ scripts/eval_regression_gate.py --select E9,F63,F7,F82
+
+      - name: Bandit SAST Security Scan (High Severity Gate)
+        run: bandit -r src/ -lll -q
+
+  test-and-eval-gate:
+    name: Test Suite & Golden Eval Gate (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    needs: lint-and-security
     strategy:
       fail-fast: false
       matrix:
@@ -32,16 +61,22 @@ jobs:
           pip install -r requirements.txt
           pip install pytest httpx
 
-      - name: Run Integration & Feature Tests
+      - name: Run Full Pytest Suite
         env:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY || 'dummy_test_key_for_ci' }}
         run: |
           pytest -v tests/
 
-  docker-build:
-    name: Docker Build Verification
+      - name: Run Golden Financial Regression Eval Gate
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY || 'dummy_test_key_for_ci' }}
+        run: |
+          python scripts/eval_regression_gate.py --min-score 0.85
+
+  docker-build-and-publish:
+    name: Multi-Stage Non-Root Docker Build & GHCR Publish
     runs-on: ubuntu-latest
-    needs: test
+    needs: test-and-eval-gate
 
     steps:
       - name: Checkout Repository
@@ -50,6 +85,22 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Docker Image
-        run: |
-          docker build . --file Dockerfile --tag bist-financial-chatbot:latest
+      - name: Login to GitHub Container Registry (Main Push Only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build (and Push on Main) Multi-Stage Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/bist-financial-chatbot:latest
+            ghcr.io/${{ github.repository_owner }}/bist-financial-chatbot:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

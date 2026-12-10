@@ -1,0 +1,41 @@
+# ==============================================================================
+# MG LLM — Production vLLM Inference Container (PagedAttention + Continuous Batching)
+# Hedef GPU: NVIDIA L4 (24GB) / A10G / A100 | 15-30+ Eşzamanlı Kullanıcı Desteği
+# ==============================================================================
+# Kullanım (RunPod / Cloud GPU / Yerel NVIDIA Container Toolkit):
+#   docker build -f deploy/vllm/Dockerfile.vllm -t mg-llm-vllm:latest .
+#   docker run --gpus all -p 8000:8000 \
+#     -e VLLM_API_KEY="mg-bist-2026-..." \
+#     -v /path/to/bist_finans_lora_weights:/weights/lora:ro \
+#     mg-llm-vllm:latest
+# ==============================================================================
+
+FROM vllm/vllm-openai:v0.6.6
+
+ENV BASE_MODEL="Qwen/Qwen2.5-7B-Instruct" \
+    LORA_PATH="/weights/lora" \
+    LORA_NAME="mg-llm-bist-analyst" \
+    MAX_MODEL_LEN="4096" \
+    GPU_MEMORY_UTILIZATION="0.90" \
+    MAX_NUM_SEQS="32" \
+    PORT="8000"
+
+RUN mkdir -p /weights/lora
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
+  CMD curl -f http://localhost:8000/health || exit 1
+
+ENTRYPOINT ["/bin/bash", "-c", "exec python3 -m vllm.entrypoints.openai.api_server \
+  --host 0.0.0.0 \
+  --port ${PORT} \
+  --model ${BASE_MODEL} \
+  --dtype bfloat16 \
+  --max-model-len ${MAX_MODEL_LEN} \
+  --gpu-memory-utilization ${GPU_MEMORY_UTILIZATION} \
+  --max-num-seqs ${MAX_NUM_SEQS} \
+  --enable-lora \
+  --max-lora-rank 32 \
+  --lora-modules ${LORA_NAME}=${LORA_PATH} \
+  ${VLLM_API_KEY:+--api-key ${VLLM_API_KEY}}"]
