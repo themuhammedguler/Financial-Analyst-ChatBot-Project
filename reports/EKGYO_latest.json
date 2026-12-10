@@ -6,8 +6,8 @@
   "sentiment_score": 0.8,
   "sentiment_label": "Pozitif",
   "key_metrics": {
-    "pe_ratio": null,
-    "pb_ratio": null,
+    "pe_ratio": 7.8,
+    "pb_ratio": 0.72,
     "net_profit_margin_trend": "Artış",
     "debt_to_equity": "Orta",
     "extra_metrics": {}

@@ -52,7 +52,7 @@ if not hasattr(src.visualizations, "create_fund_spider_chart"):
 from src.rag.engine import FinancialRAGEngine
 from src.data_collection.kap_downloader import BIST_100_COMPANIES, download_company_annual_report
 from src.rag.ingestion import add_single_pdf_to_vectorstore
-from src.integration.report_generator import FundamentalReportGenerator
+from src.integration.report_generator import FundamentalReportGenerator, resolve_valuation_multiples
 from src.integration.models import FundamentalReport
 from src.integration.api import get_hybrid_signal
 from src.market_data import fetch_ticker_market_data, create_candlestick_chart
@@ -617,6 +617,99 @@ def load_report_generator():
     return FundamentalReportGenerator()
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def get_cached_mg_llm_status(base_url: Optional[str]) -> Dict[str, Any]:
+    """MG LLM /health durumunu 60 sn önbellekli ve 1.5 sn kısa timeout ile sorgular."""
+    from src.llm_provider import LLMProviderHub
+
+    return LLMProviderHub.get_mg_llm_schedule_status(
+        base_url=base_url,
+        check_live=True,
+        timeout=1.5,
+    )
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_tefas_comparison(codes_tuple: tuple, allow_live: bool = False) -> Dict[str, Any]:
+    return FundQuantAgent.compare_funds_quant(list(codes_tuple), allow_live_tefas=allow_live)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_tefas_screener_rows(category: str) -> List[Dict[str, Any]]:
+    rows = []
+    for f_meta in list_catalog_funds(category=category):
+        prof = FundQuantAgent.get_fund_quant_profile(f_meta["code"], allow_live_tefas=False)
+        rows.append({
+            "Fon": prof["code"],
+            "Fon Adı": prof["name"],
+            "Kategori": prof["category"],
+            "Risk": prof["risk_level"],
+            "1Y Brüt (%)": prof["returns_tl"]["1y"],
+            "Stopaj (%)": prof["stopaj_pct"],
+            "1Y Net (%)": prof["net_after_stopaj_1y_pct"],
+            "USD Reel (%)": prof["usd_1y_return_pct"],
+            "Sharpe": prof["sharpe_ratio"],
+            "Max DD (%)": prof["max_drawdown_pct"],
+            "Yön. Ücr. (%)": prof["management_fee_pct"],
+        })
+    return rows
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_heatmap_dataset():
+    return get_heatmap_dataset()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_screener_universe():
+    return build_screener_universe()
+
+
+def lock_plotly_chart_interactions(fig: go.Figure) -> go.Figure:
+    """
+    Analitik grafiklerde yanlışlıkla tıklama/sürükleme/scroll ile zoom yapılmasını
+    tamamen kilitler; yalnızca hover bilgi kutularını aktif bırakır.
+    """
+    fig.update_layout(dragmode=False)
+    try:
+        fig.update_xaxes(fixedrange=True)
+        fig.update_yaxes(fixedrange=True)
+    except Exception:
+        pass
+    return fig
+
+
+def render_clean_plotly_chart(
+    fig: go.Figure,
+    *,
+    allow_zoom: bool = False,
+    key: Optional[str] = None,
+) -> None:
+    """
+    Tüm Plotly grafiklerini kurumsal standartta çizer:
+    - allow_zoom=False: Zoom/pan tamamen kilitli (Korelasyon, DuPont, Radar, Drawdown, Waterfall vb.).
+    - allow_zoom=True : Yalnızca Fiyat & Mum Grafiği için sade Pan/Zoom/Sıfırla araç çubuğu.
+    """
+    if allow_zoom:
+        cfg = {
+            "displayModeBar": True,
+            "displaylogo": False,
+            "scrollZoom": False,
+            "modeBarButtonsToRemove": ["zoom2d", "select2d", "lasso2d", "toImage"],
+        }
+    else:
+        lock_plotly_chart_interactions(fig)
+        cfg = {
+            "displayModeBar": False,
+            "scrollZoom": False,
+            "doubleClick": False,
+        }
+    kwargs: Dict[str, Any] = {"use_container_width": True, "config": cfg}
+    if key is not None:
+        kwargs["key"] = key
+    st.plotly_chart(fig, **kwargs)
+
+
 # --- YARDIMCI GÖRSEL FONKSİYONLAR ---
 def create_radar_chart(report: FundamentalReport) -> go.Figure:
     """Hisse için 5 boyutlu kurumsal finansal sağlık radar grafiği oluşturur."""
@@ -737,13 +830,13 @@ def render_analyst_response(content: str, msg_key: str = "live"):
     if should_vis and len(vis_tickers) >= 2:
         try:
             fig_spider = create_quant_spider_chart(vis_tickers)
-            st.plotly_chart(fig_spider, use_container_width=True, config={"displayModeBar": False}, key=f"chat_spider_{msg_key}")
+            render_clean_plotly_chart(fig_spider, allow_zoom=False, key=f"chat_spider_{msg_key}")
             with st.expander(f"🌳 {' vs '.join(vis_tickers[:2])} İnteraktif DuPont 3-Aşamalı Gelir & ROE Akış Şeması (Sankey)", expanded=False):
                 s_col1, s_col2 = st.columns(2)
                 with s_col1:
-                    st.plotly_chart(create_dupont_sankey_chart(vis_tickers[0]), use_container_width=True, config={"displayModeBar": False}, key=f"chat_sankey_a_{msg_key}")
+                    render_clean_plotly_chart(create_dupont_sankey_chart(vis_tickers[0]), allow_zoom=False, key=f"chat_sankey_a_{msg_key}")
                 with s_col2:
-                    st.plotly_chart(create_dupont_sankey_chart(vis_tickers[1]), use_container_width=True, config={"displayModeBar": False}, key=f"chat_sankey_b_{msg_key}")
+                    render_clean_plotly_chart(create_dupont_sankey_chart(vis_tickers[1]), allow_zoom=False, key=f"chat_sankey_b_{msg_key}")
         except Exception:
             pass
     elif should_vis and len(vis_tickers) == 1:
@@ -752,9 +845,9 @@ def render_analyst_response(content: str, msg_key: str = "live"):
             with st.expander(f"📊 {t_single} İnteraktif DuPont Sankey Akış Şeması & 5 Eksenli Finansal Radar", expanded=False):
                 v_col1, v_col2 = st.columns([1.15, 1.0])
                 with v_col1:
-                    st.plotly_chart(create_dupont_sankey_chart(t_single), use_container_width=True, config={"displayModeBar": False}, key=f"chat_sankey_single_{msg_key}")
+                    render_clean_plotly_chart(create_dupont_sankey_chart(t_single), allow_zoom=False, key=f"chat_sankey_single_{msg_key}")
                 with v_col2:
-                    st.plotly_chart(create_quant_spider_chart([t_single]), use_container_width=True, config={"displayModeBar": False}, key=f"chat_spider_single_{msg_key}")
+                    render_clean_plotly_chart(create_quant_spider_chart([t_single]), allow_zoom=False, key=f"chat_spider_single_{msg_key}")
         except Exception:
             pass
 
@@ -762,10 +855,9 @@ def render_analyst_response(content: str, msg_key: str = "live"):
     vis_funds, should_vis_funds = detect_visualizable_fund_codes_from_text(clean_text)
     if should_vis_funds and vis_funds:
         try:
-            st.plotly_chart(
+            render_clean_plotly_chart(
                 create_fund_spider_chart(vis_funds),
-                use_container_width=True,
-                config={"displayModeBar": False},
+                allow_zoom=False,
                 key=f"chat_fund_spider_{msg_key}",
             )
         except Exception:
@@ -815,9 +907,7 @@ with st.sidebar:
 
     active_module = st.session_state.active_module
 
-    st.divider()
-
-    # ⚙️ 2. MODEL VE ÇIKARIM YÖNETİMİ (ChatGPT / Claude Stili Doğrudan Mesaj Kutusundan Seçim)
+    # ⚙️ 2. MODEL VE ÇIKARIM YÖNETİMİ (Anlık Menü Geçişi: Yalnızca AI Analist Terminali + MG LLM'de 60 sn önbellekli /health)
     from src.llm_provider import LLMProviderHub, MG_LLM_MODEL_ID
     saved_model_cfg = load_model_settings()
     MODEL_DISPLAY_OPTIONS = ["🚀 MG LLM", "✨ Gemini 3.5 Flash"]
@@ -838,7 +928,10 @@ with st.sidebar:
         model_option = ADVANCED_LLM_MODEL
         custom_base_url = None
 
-    mg_schedule_info = LLMProviderHub.get_mg_llm_schedule_status(base_url=custom_base_url, check_live=True)
+    if active_module == "💬 AI Analist Terminali" and provider_choice == "mg_llm":
+        mg_schedule_info = get_cached_mg_llm_status(custom_base_url)
+    else:
+        mg_schedule_info = LLMProviderHub.get_mg_llm_schedule_status(base_url=custom_base_url, check_live=False)
 
     # Aktif Şirket / Varsayılan Ticker Belirleme
     active_ticker = url_ticker if url_ticker else "THYAO"
@@ -859,13 +952,7 @@ BIST-Trend-Forecaster ↗
 </a>
 </div>''', unsafe_allow_html=True)
 
-# --- RAG MOTORUNU YÜKLE ---
-engine = load_rag_engine(
-    model_choice=model_option,
-    provider=provider_choice,
-    base_url=custom_base_url,
-    vs_version=get_vectorstore_version()
-)
+# RAG motoru diğer sekmeleri yavaşlatmamak için yalnızca AI Analist Terminali'nde soru sorulduğunda lazy-load edilir.
 
 # --- SOHBET GEÇMİŞİNİ BAŞLAT (CLAUDE / CHATGPT BOŞ KARŞILAMA EKRANI MİMARİSİ) ---
 if "messages" not in st.session_state:
@@ -1131,6 +1218,12 @@ if active_module == "💬 AI Analist Terminali":
                     stream_placeholder = st.empty()
 
                     with st.spinner(spinner_label):
+                        engine = load_rag_engine(
+                            model_choice=model_option,
+                            provider=provider_choice,
+                            base_url=custom_base_url,
+                            vs_version=get_vectorstore_version(),
+                        )
                         generator = engine.stream_answer(
                             question=in_guard.sanitized_text,
                             chat_history=st.session_state.messages[:-1],
@@ -1311,8 +1404,9 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         m_col1.metric("Son Kapanış Fiyatı", f"{m_info.get('current_price', 0.0):.2f} TL", delta=delta_str)
         m_col2.metric("Piyasa Değeri", m_info.get("market_cap_str", "N/A"), help="Şirketin güncel BIST piyasa değeri")
 
-        pe_v = f"{m_info['pe_ratio']:.2f}" if m_info.get("pe_ratio") else "N/A"
-        pb_v = f"{m_info['pb_ratio']:.2f}" if m_info.get("pb_ratio") else "N/A"
+        fb_pe, fb_pb = resolve_valuation_multiples(chart_ticker)
+        pe_v = f"{m_info['pe_ratio']:.2f}x" if m_info.get("pe_ratio") else f"{fb_pe:.2f}x"
+        pb_v = f"{m_info['pb_ratio']:.2f}x" if m_info.get("pb_ratio") else f"{fb_pb:.2f}x"
         m_col3.metric("F/K & PD/DD", f"{pe_v} / {pb_v}", help="Fiyat/Kazanç ve Piyasa Değeri/Defter Değeri rasyoları")
 
         rsi_v = f"{m_info['rsi_14']:.1f}" if m_info.get("rsi_14") else "N/A"
@@ -1320,7 +1414,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
 
         chart_comp_name = BIST_100_COMPANIES.get(chart_ticker, {}).get("name", chart_ticker)
         fig_candle = create_candlestick_chart(df_hist, chart_ticker, chart_comp_name)
-        st.plotly_chart(fig_candle, use_container_width=True, config={"displayModeBar": True})
+        render_clean_plotly_chart(fig_candle, allow_zoom=True)
     else:
         st.warning(f"{chart_ticker} için canlı fiyat verisi alınamadı veya piyasa kapalı. Lütfen daha sonra tekrar deneyiniz.")
 
@@ -1383,10 +1477,10 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         """, unsafe_allow_html=True)
 
     fig_dupont = create_dupont_breakdown_chart(dupont_res, chart_ticker)
-    st.plotly_chart(fig_dupont, use_container_width=True, config={"displayModeBar": False})
+    render_clean_plotly_chart(fig_dupont, allow_zoom=False)
 
     fig_sankey = create_dupont_sankey_chart(chart_ticker)
-    st.plotly_chart(fig_sankey, use_container_width=True, config={"displayModeBar": False})
+    render_clean_plotly_chart(fig_sankey, allow_zoom=False)
 
     # --- 🎯 BİLANÇO & KÂR SÜRPRİZİ ANALİZÖRÜ ---
     st.markdown("---")
@@ -1408,7 +1502,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
     col_chart_s, col_text_s = st.columns([1.2, 1])
     with col_chart_s:
         fig_surprise = create_growth_comparison_chart(surprise_data, chart_ticker)
-        st.plotly_chart(fig_surprise, use_container_width=True, config={"displayModeBar": False})
+        render_clean_plotly_chart(fig_surprise, allow_zoom=False)
 
     with col_text_s:
         st.markdown(f"""
@@ -1454,7 +1548,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
     col_chart_d, col_text_d = st.columns([1.2, 1])
     with col_chart_d:
         fig_div = create_dividend_chart(div_metrics, chart_ticker)
-        st.plotly_chart(fig_div, use_container_width=True, config={"displayModeBar": False})
+        render_clean_plotly_chart(fig_div, allow_zoom=False)
 
     with col_text_d:
         st.markdown(f"""
@@ -1501,7 +1595,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
     col_chart_m, col_text_m = st.columns([1.2, 1])
     with col_chart_m:
         fig_tornado = create_sensitivity_tornado_chart(sens_data, chart_ticker)
-        st.plotly_chart(fig_tornado, use_container_width=True, config={"displayModeBar": False})
+        render_clean_plotly_chart(fig_tornado, allow_zoom=False)
 
     with col_text_m:
         st.markdown(f"""
@@ -1552,7 +1646,7 @@ elif active_module == "⚖️ Çift Şirket Kıyaslama":
         with col_rad:
             st.markdown("##### 🎯 5 Boyutlu Finansal Sağlık Radarı")
             fig_comp = create_comparison_radar_chart(rep_a, rep_b)
-            st.plotly_chart(fig_comp, use_container_width=True, config={"displayModeBar": False})
+            render_clean_plotly_chart(fig_comp, allow_zoom=False)
         with col_summary:
             st.markdown("##### 📌 Analitik Mukayese Sentezi")
             comp_summary = generate_peer_comparison_summary(rep_a, rep_b)
@@ -1572,16 +1666,27 @@ elif active_module == "⚖️ Çift Şirket Kıyaslama":
             """, unsafe_allow_html=True)
 
         st.markdown("##### 📊 Finansal Göstergeler ve Kıyaslama Tablosu")
+        from src.agents.quant_agent import QuantAgent
+        pe_a, pb_a = resolve_valuation_multiples(rep_a.ticker, rep_a)
+        pe_b, pb_b = resolve_valuation_multiples(rep_b.ticker, rep_b)
+        qa_a = QuantAgent.get_company_quant_profile(rep_a.ticker)
+        qa_b = QuantAgent.get_company_quant_profile(rep_b.ticker)
+        cat_a = rep_a.catalysts[0] if rep_a.catalysts else "Operasyonel verimlilik ve pazar payı artışı"
+        cat_b = rep_b.catalysts[0] if rep_b.catalysts else "Operasyonel verimlilik ve pazar payı artışı"
+        risk_a = rep_a.risk_factors[0] if rep_a.risk_factors else "Makroekonomik faiz ve kur oynaklığı"
+        risk_b = rep_b.risk_factors[0] if rep_b.risk_factors else "Makroekonomik faiz ve kur oynaklığı"
         matrix_md = f"""
 | Finansal Metrik | **{rep_a.ticker}** ({rep_a.company_name}) | **{rep_b.ticker}** ({rep_b.company_name}) |
 | :--- | :--- | :--- |
 | **Piyasa Duygu Skoru** | {rep_a.sentiment_label} ({rep_a.sentiment_score:+.2f}) | {rep_b.sentiment_label} ({rep_b.sentiment_score:+.2f}) |
 | **Kâr Marjı Trendi** | {rep_a.key_metrics.net_profit_margin_trend} | {rep_b.key_metrics.net_profit_margin_trend} |
 | **Borçluluk Yapısı** | {rep_a.key_metrics.debt_to_equity} | {rep_b.key_metrics.debt_to_equity} |
-| **F/K Rasyosu** | {rep_a.key_metrics.pe_ratio or 'N/A'} | {rep_b.key_metrics.pe_ratio or 'N/A'} |
-| **PD/DD Rasyosu** | {rep_a.key_metrics.pb_ratio or 'N/A'} | {rep_b.key_metrics.pb_ratio or 'N/A'} |
-| **Kritik Büyüme Katalizörü** | {rep_a.catalysts[0] if rep_a.catalysts else 'N/A'} | {rep_b.catalysts[0] if rep_b.catalysts else 'N/A'} |
-| **Temel Finansal Risk** | {rep_a.risk_factors[0] if rep_a.risk_factors else 'N/A'} | {rep_b.risk_factors[0] if rep_b.risk_factors else 'N/A'} |
+| **F/K Rasyosu** | {pe_a:.2f}x | {pe_b:.2f}x |
+| **PD/DD Rasyosu** | {pb_a:.2f}x | {pb_b:.2f}x |
+| **DuPont Özkaynak Kârlılığı (ROE)** | %{qa_a.get('roe_pct', 0.0):.1f} | %{qa_b.get('roe_pct', 0.0):.1f} |
+| **Altman Z-Skoru** | {qa_a.get('z_score', 0.0):.2f} ({qa_a.get('zone', '-')}) | {qa_b.get('z_score', 0.0):.2f} ({qa_b.get('zone', '-')}) |
+| **Kritik Büyüme Katalizörü** | {cat_a} | {cat_b} |
+| **Temel Finansal Risk** | {risk_a} | {risk_b} |
 """
         st.markdown(matrix_md)
 
@@ -1627,7 +1732,7 @@ elif active_module == "💼 TEFAS Fon Terminali":
         )
 
         if selected_funds:
-            comp_res = FundQuantAgent.compare_funds_quant(selected_funds, allow_live_tefas=use_live_tefas)
+            comp_res = get_cached_tefas_comparison(tuple(selected_funds), allow_live=use_live_tefas)
             valid_f = comp_res["codes"]
             if valid_f:
                 if comp_res["diversification_note"]:
@@ -1662,15 +1767,15 @@ elif active_module == "💼 TEFAS Fon Terminali":
 
                 fc1, fc2 = st.columns([1.25, 1.0])
                 with fc1:
-                    st.plotly_chart(fig_growth, use_container_width=True, config={"displayModeBar": False}, key="tefas_growth_chart")
+                    render_clean_plotly_chart(fig_growth, allow_zoom=False, key="tefas_growth_chart")
                 with fc2:
-                    st.plotly_chart(fig_f_radar, use_container_width=True, config={"displayModeBar": False}, key="tefas_radar_chart")
+                    render_clean_plotly_chart(fig_f_radar, allow_zoom=False, key="tefas_radar_chart")
 
                 fc3, fc4 = st.columns([1.15, 1.0])
                 with fc3:
-                    st.plotly_chart(fig_dd, use_container_width=True, config={"displayModeBar": False}, key="tefas_dd_chart")
+                    render_clean_plotly_chart(fig_dd, allow_zoom=False, key="tefas_dd_chart")
                 with fc4:
-                    st.plotly_chart(fig_corr, use_container_width=True, config={"displayModeBar": False}, key="tefas_corr_chart")
+                    render_clean_plotly_chart(fig_corr, allow_zoom=False, key="tefas_corr_chart")
 
                 # Varlık Dağılımı & İlk Pozisyon Detayları
                 with st.expander("🧾 Fonların Varlık Dağılımı, Benchmark & Başlıca Pozisyonları", expanded=False):
@@ -1698,28 +1803,12 @@ elif active_module == "💼 TEFAS Fon Terminali":
         with sc_c4:
             only_zero_tax = st.checkbox("🛡️ Yalnızca %0 Stopaj", value=False, key="tefas_sc_tax0")
 
-        scr_rows = []
-        for f_meta in list_catalog_funds(category=sel_cat):
-            prof = FundQuantAgent.get_fund_quant_profile(f_meta["code"], allow_live_tefas=False)
-            if prof["risk_level"] > max_risk:
-                continue
-            if prof["sharpe_ratio"] < min_sharpe:
-                continue
-            if only_zero_tax and prof["stopaj_pct"] > 0:
-                continue
-            scr_rows.append({
-                "Fon": prof["code"],
-                "Fon Adı": prof["name"],
-                "Kategori": prof["category"],
-                "Risk": prof["risk_level"],
-                "1Y Brüt (%)": prof["returns_tl"]["1y"],
-                "Stopaj (%)": prof["stopaj_pct"],
-                "1Y Net (%)": prof["net_after_stopaj_1y_pct"],
-                "USD Reel (%)": prof["usd_1y_return_pct"],
-                "Sharpe": prof["sharpe_ratio"],
-                "Max DD (%)": prof["max_drawdown_pct"],
-                "Yön. Ücr. (%)": prof["management_fee_pct"],
-            })
+        scr_rows = [
+            row for row in get_cached_tefas_screener_rows(sel_cat)
+            if row["Risk"] <= max_risk
+            and row["Sharpe"] >= min_sharpe
+            and (not only_zero_tax or row["Stopaj (%)"] == 0)
+        ]
         scr_df = pd.DataFrame(scr_rows)
         if not scr_df.empty:
             scr_df = scr_df.sort_values(by="Sharpe", ascending=False)
@@ -1884,10 +1973,10 @@ elif active_module == "⚡ Makro What-If Simülatörü":
     ch_col1, ch_col2 = st.columns([1.15, 1.0])
     with ch_col1:
         fig_wf = create_whatif_waterfall_chart(sim_res)
-        st.plotly_chart(fig_wf, use_container_width=True, config={"displayModeBar": False})
+        render_clean_plotly_chart(fig_wf, allow_zoom=False)
     with ch_col2:
         fig_ba = create_whatif_before_after_chart(sim_res)
-        st.plotly_chart(fig_ba, use_container_width=True, config={"displayModeBar": False})
+        render_clean_plotly_chart(fig_ba, allow_zoom=False)
 
     st.markdown(
         f"""
@@ -2014,10 +2103,10 @@ elif active_module == "💼 Portföy Risk Simülatörü":
                 chart_col1, chart_col2 = st.columns([1, 1])
                 with chart_col1:
                     donut_fig = create_sector_donut_chart(res_port['sector_distribution'])
-                    st.plotly_chart(donut_fig, use_container_width=True, config={"displayModeBar": False})
+                    render_clean_plotly_chart(donut_fig, allow_zoom=False)
                 with chart_col2:
                     radar_fig = create_portfolio_radar_chart(res_port['weighted_5d'])
-                    st.plotly_chart(radar_fig, use_container_width=True, config={"displayModeBar": False})
+                    render_clean_plotly_chart(radar_fig, allow_zoom=False)
 
                 st.markdown("##### ⚖️ Pozisyon Analizi & Kelly Ağırlık Optimizasyonu")
                 reb_map = {r["ticker"]: r for r in res_port.get("rebalance_suggestions", [])}
@@ -2059,9 +2148,11 @@ elif active_module == "🗺️ Piyasa Haritası & Screener":
         refresh_heat = st.button("🔄 Haritayı Yenile", key="btn_refresh_heat", use_container_width=True)
 
     with st.spinner("BIST 100 sektörel piyasa haritası derleniyor..."):
-        df_heatmap = get_heatmap_dataset()
+        if refresh_heat:
+            get_cached_heatmap_dataset.clear()
+        df_heatmap = get_cached_heatmap_dataset()
         fig_treemap = create_bist_treemap(df_heatmap)
-        st.plotly_chart(fig_treemap, use_container_width=True, config={"displayModeBar": True})
+        render_clean_plotly_chart(fig_treemap, allow_zoom=False)
 
     st.divider()
 
@@ -2095,7 +2186,7 @@ elif active_module == "🗺️ Piyasa Haritası & Screener":
     sort_ascending = (scr_sort_by == "pe_ratio")
 
     with st.spinner("BIST rasyo evreni taranıyor..."):
-        df_screener_raw = build_screener_universe()
+        df_screener_raw = get_cached_screener_universe()
         df_ranked = filter_and_rank_screener(
             df_screener_raw,
             sector=scr_sector,
@@ -2366,7 +2457,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
         st.markdown("#### 📈 5 Boyutlu Finansal Sağlık Radarı")
         if active_report_obj:
             fig_rad = create_radar_chart(active_report_obj)
-            st.plotly_chart(fig_rad, use_container_width=True, config={"displayModeBar": False})
+            render_clean_plotly_chart(fig_rad, allow_zoom=False)
         else:
             st.info(f"{active_ticker} için henüz finansal karne oluşturulmadı.")
 

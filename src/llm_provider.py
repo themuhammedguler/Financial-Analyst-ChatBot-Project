@@ -113,10 +113,11 @@ class LLMProviderHub:
         base_url: Optional[str] = None,
         check_live: bool = False,
         current_hour_override: Optional[int] = None,
+        timeout: float = 1.5,
     ) -> Dict[str, Any]:
         """
         MG LLM Laptop -> Colab köprü sunucusunun aktif çalışma saatleri (12:00 - 20:00 TRT)
-        ve canlı bağlantı durumunu kontrol eder.
+        ve canlı bağlantı durumunu tek hızlı /health isteğiyle (UI kilitlenmeden) kontrol eder.
         """
         trt_tz = timezone(timedelta(hours=3))
         now_trt = datetime.now(trt_tz)
@@ -129,17 +130,15 @@ class LLMProviderHub:
         is_online = False
         ping_msg = ""
         if check_live:
-            # Önce hızlı /health uç noktasını (1.8 sn timeout) kontrol et, olmazsa /v1/models dene
+            # Yalnızca tek bir hızlı /health kontrolü yap (kapalıysa çift timeout ile arayüzü kilitleme)
             try:
                 base_root = endpoint[:-3] if endpoint.endswith("/v1") else endpoint.rstrip("/")
-                h_resp = requests.get(f"{base_root}/health", timeout=1.8)
+                h_resp = requests.get(f"{base_root}/health", timeout=max(0.5, float(timeout)))
                 if h_resp.status_code == 200:
                     is_online = True
                     ping_msg = "MG LLM Canlı Sunucu Aktif"
-            except Exception:
-                pass
-            if not is_online:
-                is_online, ping_msg = LLMProviderHub.test_connection(PROVIDER_MG_LLM, base_url=endpoint)
+            except Exception as exc:
+                ping_msg = f"Gateway yanıt vermedi ({type(exc).__name__})"
 
         if is_online:
             status_badge = "🟢 MG LLM Aktif"

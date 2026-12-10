@@ -207,31 +207,43 @@ def create_candlestick_chart(
         row=2, col=1
     )
 
-    # Düzen ve Kurumsal Dark Tema
+    # Düzen ve Kurumsal Dark Tema (Başlık, Range Butonları, Alt Lejant ve Araç Çubuğu Sıfır Çakışma)
     fig.update_layout(
         title=dict(
             text=f"<b>{company_name} ({ticker})</b> Fiyat & Hacim Grafiği",
-            font=dict(size=15, color="#F8FAFC", family="Inter, sans-serif")
+            font=dict(size=15, color="#F8FAFC", family="Inter, sans-serif"),
+            x=0.01,
+            xanchor="left",
+            y=0.98,
+            yanchor="top",
         ),
         paper_bgcolor="#080C14",
         plot_bgcolor="#0D1422",
         font=dict(color="#94A3B8"),
+        dragmode="pan",
         showlegend=True,
         legend=dict(
             orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1,
-            font=dict(size=11, color="#CBD5E1")
+            yanchor="top",
+            y=-0.14,
+            xanchor="center",
+            x=0.5,
+            bgcolor="rgba(13, 20, 34, 0.85)",
+            bordercolor="#1E293B",
+            borderwidth=1,
+            font=dict(size=11, color="#CBD5E1"),
         ),
-        margin=dict(l=40, r=40, t=50, b=30),
-        height=520,
+        margin=dict(l=45, r=55, t=105, b=72),
+        height=560,
         xaxis=dict(
             gridcolor="rgba(30, 41, 59, 0.6)",
             showgrid=True,
             rangeslider=dict(visible=False),
             rangeselector=dict(
+                x=0.0,
+                xanchor="left",
+                y=1.03,
+                yanchor="bottom",
                 buttons=[
                     dict(count=1, label="1 Ay", step="month", stepmode="backward"),
                     dict(count=3, label="3 Ay", step="month", stepmode="backward"),
@@ -241,7 +253,7 @@ def create_candlestick_chart(
                 ],
                 bgcolor="#1E293B",
                 activecolor="#2563EB",
-                font=dict(color="#F8FAFC", size=10)
+                font=dict(color="#F8FAFC", size=10.5)
             )
         ),
         xaxis2=dict(

@@ -85,10 +85,22 @@ class FinancialRAGEngine:
         self._bm25_retriever = None
         self._load_vectorstore()
 
+    # Sağlayıcılar (mg_llm <-> gemini) arası geçişte FAISS/BM25 indeksini sıfırdan
+    # yüklememek için dosya değiştirme zamanına (mtime) bağlı süreç-içi paylaşılan önbellek
+    _SHARED_INDEX_CACHE: Dict[str, Any] = {}
+
     def _load_vectorstore(self):
-        """FAISS vektör veritabanını ve BM25 seyrek indeksini yükler."""
-        if os.path.exists(os.path.join(self.vectorstore_path, "index.faiss")):
+        """FAISS vektör veritabanını ve BM25 seyrek indeksini paylaşılan önbellekle yükler."""
+        idx_file = os.path.join(self.vectorstore_path, "index.faiss")
+        if os.path.exists(idx_file):
             try:
+                mtime = os.path.getmtime(idx_file)
+                cache_key = f"{os.path.abspath(self.vectorstore_path)}::{mtime}"
+                cached = FinancialRAGEngine._SHARED_INDEX_CACHE.get(cache_key)
+                if cached is not None:
+                    self._vector_db, self._bm25_retriever = cached
+                    return
+
                 self._vector_db = FAISS.load_local(
                     self.vectorstore_path,
                     self.embeddings,
@@ -100,6 +112,7 @@ class FinancialRAGEngine:
                     self._bm25_retriever = BM25Retriever.from_documents(all_docs)
                     self._bm25_retriever.k = TOP_K_RETRIEVAL * 2
                     print(f"[RAGEngine] Hibrit Arama Aktif: {len(all_docs)} parça FAISS ve BM25 ile indekslendi.")
+                FinancialRAGEngine._SHARED_INDEX_CACHE[cache_key] = (self._vector_db, self._bm25_retriever)
             except Exception as e:
                 print(f"[RAGEngine] Vektör veritabanı yüklenemedi: {e}")
                 self._vector_db = None

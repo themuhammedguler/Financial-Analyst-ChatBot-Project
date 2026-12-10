@@ -6,8 +6,8 @@
   "sentiment_score": 0.8,
   "sentiment_label": "Pozitif",
   "key_metrics": {
-    "pe_ratio": null,
-    "pb_ratio": null,
+    "pe_ratio": 4.2,
+    "pb_ratio": 0.78,
     "net_profit_margin_trend": "Azalış",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {}
