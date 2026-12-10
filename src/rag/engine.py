@@ -144,14 +144,36 @@ class FinancialRAGEngine:
             max_retries=max_retries,
         )
 
+    @staticmethod
+    def _norm_tr(text: str) -> str:
+        """Türkçe 'İ' birleşik nokta sorununu gidererek karşılaştırma için metni normalize eder."""
+        return (text or "").replace("İ", "i").lower().strip()
+
+    @classmethod
+    def _doc_matches_company(cls, doc_company: str, target_company: str) -> bool:
+        """Doküman metadata şirket adını hedef şirket veya alias'larıyla eşleştirir."""
+        if not doc_company or not target_company:
+            return False
+        dc = cls._norm_tr(doc_company)
+        tc = cls._norm_tr(target_company)
+        if dc == tc:
+            return True
+        aliases = [cls._norm_tr(a) for a in COMPANIES.get(target_company, [])]
+        if dc in aliases:
+            return True
+        # "Ereğli" <-> "Ereğli Demir Çelik" veya "THY" <-> "Türk Hava Yolları" uyumu
+        if len(dc) >= 3 and (dc in tc or tc in dc):
+            return True
+        return any(len(a) >= 3 and (dc == a or dc in a) for a in aliases)
+
     def detect_filters(self, query: str) -> Dict[str, Any]:
         """Kullanıcının sorgusundan şirket(ler) ve yıl filtresini otomatik tespit eder."""
-        query_lower = query.lower()
+        query_lower = self._norm_tr(query)
         detected_companies = []
         detected_year = None
 
         for comp, aliases in COMPANIES.items():
-            if any(alias in query_lower for alias in aliases):
+            if any(self._norm_tr(alias) in query_lower for alias in aliases):
                 if comp not in detected_companies:
                     detected_companies.append(comp)
 
@@ -300,36 +322,68 @@ class FinancialRAGEngine:
             peer_docs = []
             per_comp_k = max(2, top_k // 2)
             for c_name in auto_filters["companies"][:2]:
-                c_matches = [d for d in combined_docs if d.metadata.get("company") == c_name]
+                c_matches = [d for d in combined_docs if self._doc_matches_company(d.metadata.get("company", ""), c_name)]
                 if not c_matches:
                     try:
-                        c_matches = self._vector_db.similarity_search(f"{c_name} {query}", k=per_comp_k)
+                        raw_c = self._vector_db.similarity_search(f"{c_name} {query}", k=per_comp_k * 3)
+                        c_matches = [d for d in raw_c if self._doc_matches_company(d.metadata.get("company", ""), c_name)]
                     except Exception:
                         c_matches = []
                 peer_docs.extend(c_matches[:per_comp_k])
 
-            if len(peer_docs) >= 2:
-                remaining = [d for d in combined_docs if d not in peer_docs]
-                return peer_docs + remaining[:max(0, top_k - len(peer_docs))]
+            # Sadece kıyaslanan şirketlere ait gerçek dokümanları döndür (alakasız şirket PDF'lerini karıştırma)
+            return self._stitch_same_page_chunks(peer_docs)
 
-        # 5. Metadata Filtresini Uygula
+        # 5. Metadata Filtresini Uygula (Sıkı Şirket İzolasyonu)
         if filter_dict:
-            filtered_docs = []
-            for doc in combined_docs:
-                matches = True
-                for fk, fv in filter_dict.items():
-                    if doc.metadata.get(fk) != fv:
-                        matches = False
-                        break
-                if matches:
-                    filtered_docs.append(doc)
+            target_comp = filter_dict.get("company")
+            target_year = filter_dict.get("year")
 
-            if len(filtered_docs) >= 2:
+            def _matches_filters(doc: Document, check_year: bool = True) -> bool:
+                if target_comp and not self._doc_matches_company(doc.metadata.get("company", ""), target_comp):
+                    return False
+                if check_year and target_year is not None and doc.metadata.get("year") != target_year:
+                    return False
+                return True
+
+            filtered_docs = [doc for doc in combined_docs if _matches_filters(doc, check_year=True)]
+
+            # Eğer hedef şirket global top-K içinde çıkmadıysa, docstore'da gerçekten var mı kontrol et
+            # (Örn: Tüpraş gibi az parçalı şirketleri kaçırma; Aselsan gibi hiç PDF'i olmayanlara da başka şirket PDF'i ekleme!)
+            if target_comp and len(filtered_docs) < 2:
+                try:
+                    all_store_docs = list(self._vector_db.docstore._dict.values())
+                    comp_pool = [d for d in all_store_docs if _matches_filters(d, check_year=True)]
+                    if not comp_pool and target_year is not None:
+                        comp_pool = [d for d in all_store_docs if _matches_filters(d, check_year=False)]
+                    if comp_pool:
+                        q_tokens = {w for w in re.findall(r"[a-zçğıöşü0-9]+", self._norm_tr(expanded_query)) if len(w) > 2}
+                        scored_pool = sorted(
+                            comp_pool,
+                            key=lambda d: sum(1 for tok in q_tokens if tok in self._norm_tr(d.page_content)),
+                            reverse=True,
+                        )
+                        existing_keys = {
+                            (d.metadata.get("file_name"), d.metadata.get("page"), d.page_content[:50])
+                            for d in filtered_docs
+                        }
+                        for cand in scored_pool:
+                            ck = (cand.metadata.get("file_name"), cand.metadata.get("page"), cand.page_content[:50])
+                            if ck not in existing_keys:
+                                filtered_docs.append(cand)
+                                existing_keys.add(ck)
+                            if len(filtered_docs) >= top_k:
+                                break
+                except Exception:
+                    pass
+
+            if filtered_docs:
                 return self._stitch_same_page_chunks(filtered_docs[:top_k])
-            elif filtered_docs:
-                # Eşleşenleri en başa koy, kalanı havuzdan tamamla
-                merged_filtered = filtered_docs + [d for d in combined_docs if d not in filtered_docs][:top_k - len(filtered_docs)]
-                return self._stitch_same_page_chunks(merged_filtered)
+
+            # Belirli bir şirket sorulduysa ve o şirketin vektör tabanında hiç PDF'i yoksa
+            # alakasız başka şirketlerin (Akbank/Ereğli/THY) raporlarını kaynak diye döndürme!
+            if target_comp:
+                return []
 
         final_docs = combined_docs[:top_k] if combined_docs else dense_docs[:top_k]
         return self._stitch_same_page_chunks(final_docs)
@@ -390,7 +444,7 @@ class FinancialRAGEngine:
         referanslarını çalıştırarak modele kesin sayısal dayanak üretir.
         """
         import json
-        from src.config import TICKER_TO_COMPANY, get_ticker_for_company, DATA_DIR
+        from src.config import TICKER_TO_COMPANY, get_ticker_for_company, DATA_DIR, REPORTS_DIR
         from src.tools.financial_tools import (
             tool_calculate_dupont,
             tool_calculate_altman_z,
@@ -404,26 +458,14 @@ class FinancialRAGEngine:
         from src.fund_data import detect_fund_codes_from_text
         from src.agents.fund_agent import FundQuantAgent
 
-        q_lower = question.lower()
+        q_lower = self._norm_tr(question)
         detected_funds = detect_fund_codes_from_text(question)
-
-        is_analytic_query = bool(detected_funds) or any(
-            kw in q_lower
-            for kw in (
-                "dupont", "z-skor", "z skoru", "altman", "dcf", "indirgenmiş", "adil değer",
-                "değerleme", "kelly", "portföy", "tahsis", "makro", "duyarlılık", "şok",
-                "döviz", "kur", "faiz", "petrol", "enflasyon", "kıyas", "karşılaştır",
-                "roe", "kaldıraç", "iflas", "temettü", "rasyo", "performans", "görünüm",
-                "risk", "borç", "kârlılı", "karlılı", "marj", "trend", "evrim", "projeksiyon",
-                "2020-2026", "2025", "2026", "yıllara göre", "fon", "tefas", "sharpe", "stopaj",
-            )
-        )
 
         detected_tickers: List[str] = []
 
         # 1. Doğrudan ticker veya şirket adı eşleşmesi
         for ticker, comp_name in TICKER_TO_COMPANY.items():
-            if re.search(rf"\b{re.escape(ticker.lower())}\b", q_lower) or comp_name.lower() in q_lower:
+            if re.search(rf"\b{re.escape(ticker.lower())}\b", q_lower) or self._norm_tr(comp_name) in q_lower:
                 if ticker not in detected_tickers:
                     detected_tickers.append(ticker)
 
@@ -432,6 +474,19 @@ class FinancialRAGEngine:
             t_sym = get_ticker_for_company(comp_name)
             if t_sym and t_sym != "BIST" and t_sym not in detected_tickers:
                 detected_tickers.append(t_sym)
+
+        is_analytic_query = bool(detected_funds) or bool(detected_tickers) or any(
+            kw in q_lower
+            for kw in (
+                "dupont", "z-skor", "z skoru", "altman", "dcf", "indirgenmiş", "adil değer",
+                "değerleme", "kelly", "portföy", "tahsis", "makro", "duyarlılık", "şok",
+                "döviz", "kur", "faiz", "petrol", "enflasyon", "kıyas", "karşılaştır",
+                "roe", "kaldıraç", "iflas", "temettü", "rasyo", "performans", "görünüm",
+                "risk", "borç", "kârlılı", "karlılı", "marj", "trend", "evrim", "projeksiyon",
+                "2020-2026", "2025", "2026", "yıllara göre", "fon", "tefas", "sharpe", "stopaj",
+                "yorum", "analiz", "incele", "değerlendir", "hisse", "nasıl",
+            )
+        )
 
         if not is_analytic_query:
             return ""
@@ -444,43 +499,94 @@ class FinancialRAGEngine:
             if fund_md:
                 blocks.append(fund_md)
 
-        # 2. Doğrulanmış BIST Eğitim Veri Kümesinden (finetune_bist_dataset.jsonl) Tam Referans Eşleşmesi
+        # 2. Doğrulanmış BIST Eğitim Veri Kümesinden (finetune_bist_dataset.jsonl) Spesifik Referans Eşleşmesi
+        # Genel "hisse hakkında yorum yap" gibi sorularda alakasız uzmanlık satırının eşleşmemesi için
+        # sadece spesifik analitik terim içeren sorgularda referans araması yap.
+        _generic_stop = {
+            "hisse", "hissesi", "hakkında", "yorum", "yap", "analiz", "incele",
+            "değerlendir", "nasıl", "nedir", "için", "ile", "bir", "veya", "olan",
+            "göre", "bana", "ver", "şirket", "şirketi", "hisseleri",
+        }
         dataset_path = DATA_DIR / "finetune_bist_dataset.jsonl"
+        best_row = None
         if dataset_path.exists():
             try:
-                best_row = None
                 best_score = 0
-                q_words = {w for w in re.findall(r"[a-zçğıöşü0-9]+", q_lower) if len(w) > 2}
-                with open(dataset_path, "r", encoding="utf-8") as f:
-                    for line in f:
-                        if not line.strip():
-                            continue
-                        row = json.loads(line)
-                        inp = (row.get("input") or "").lower()
-                        if not inp:
-                            continue
-                        if len(detected_tickers) >= 3:
-                            if not all(t.lower() in inp for t in detected_tickers[:3]):
+                q_words = {
+                    w for w in re.findall(r"[a-zçğıöşü0-9]+", q_lower)
+                    if len(w) > 2 and w not in _generic_stop
+                }
+                # Yalnızca şirket adının ötesinde en az 1 spesifik finansal terim varsa referans eşleştir
+                ticker_words = {t.lower() for t in detected_tickers}
+                for c_name in auto_f.get("companies", []):
+                    ticker_words.update(re.findall(r"[a-zçğıöşü0-9]+", self._norm_tr(c_name)))
+                non_ticker_q_words = q_words - ticker_words
+                if len(non_ticker_q_words) >= 1:
+                    with open(dataset_path, "r", encoding="utf-8") as f:
+                        for line in f:
+                            if not line.strip():
                                 continue
-                        elif len(detected_tickers) >= 2:
-                            if not all(t.lower() in inp for t in detected_tickers[:2]):
+                            row = json.loads(line)
+                            inp = self._norm_tr(row.get("input") or "")
+                            if not inp:
                                 continue
-                        elif detected_tickers and not any(t.lower() in inp for t in detected_tickers):
-                            continue
-                        inp_words = {w for w in re.findall(r"[a-zçğıöşü0-9]+", inp) if len(w) > 2}
-                        overlap = len(q_words & inp_words)
-                        if overlap > best_score and overlap >= 2:
-                            best_score = overlap
-                            best_row = row
+                            if len(detected_tickers) >= 3:
+                                if not all(t.lower() in inp for t in detected_tickers[:3]):
+                                    continue
+                            elif len(detected_tickers) >= 2:
+                                if not all(t.lower() in inp for t in detected_tickers[:2]):
+                                    continue
+                            elif detected_tickers and not any(t.lower() in inp for t in detected_tickers):
+                                continue
+                            inp_words = {
+                                w for w in re.findall(r"[a-zçğıöşü0-9]+", inp)
+                                if len(w) > 2 and w not in _generic_stop
+                            }
+                            overlap = len(q_words & inp_words)
+                            non_ticker_overlap = len(non_ticker_q_words & inp_words)
+                            if overlap > best_score and overlap >= 2 and non_ticker_overlap >= 1:
+                                best_score = overlap
+                                best_row = row
                 if best_row:
                     full_out = best_row.get("output", "").strip()
                     blocks.append(f"--- [DOĞRULANMIŞ BIST ANALİST REFERANSI] ---\n{full_out}")
             except Exception:
                 pass
 
-        # 3. Deterministik Finansal Araç Hesaplamaları
+        # 3. Deterministik Finansal Araç Hesaplamaları + Doğrulanmış Temel Araştırma Raporu (BIST 100)
         if detected_tickers:
             primary = detected_tickers[0]
+            # 3A. reports/{TICKER}_latest.json varsa doğrulanmış temel analiz verisini bağlama ekle
+            try:
+                report_file = REPORTS_DIR / f"{primary}_latest.json"
+                if report_file.exists():
+                    with open(report_file, "r", encoding="utf-8") as rf:
+                        rep = json.load(rf)
+                    km = rep.get("key_metrics", {}) or {}
+                    pe_val = km.get("pe_ratio")
+                    pb_val = km.get("pb_ratio")
+                    rep_lines = [
+                        f"--- [DOĞRULANMIŞ TEMEL ARAŞTIRMA RAPORU ({primary} — {rep.get('company_name', primary)})] ---",
+                        f"• Rapor Tarihi: {rep.get('report_date', '-')} | Piyasa Duygu Skoru: {rep.get('sentiment_label', 'Nötr')} ({rep.get('sentiment_score', 0.0):+.2f})",
+                        f"• Değerleme Rasyoları: F/K = {pe_val if pe_val is not None else 'N/A'} | PD/DD = {pb_val if pb_val is not None else 'N/A'} | Kâr Marjı Trendi: {km.get('net_profit_margin_trend', '-')} | Borçluluk: {km.get('debt_to_equity', '-')}",
+                    ]
+                    if rep.get("fundamental_summary"):
+                        rep_lines.append(f"• Temel Analiz Özeti: {rep['fundamental_summary']}")
+                    cats = rep.get("catalysts") or []
+                    if cats:
+                        rep_lines.append("• Büyüme Katalizörleri: " + " | ".join(cats[:2]))
+                    risks = rep.get("risk_factors") or []
+                    if risks:
+                        rep_lines.append("• Temel Risk Faktörleri: " + " | ".join(risks[:2]))
+                    discs = rep.get("recent_disclosures") or []
+                    if discs:
+                        disc_strs = [f"[{d.get('Tarih', '')}] {d.get('Başlık', '')}" for d in discs[:2] if d.get("Başlık")]
+                        if disc_strs:
+                            rep_lines.append("• Son KAP Bildirimleri: " + " ; ".join(disc_strs))
+                    blocks.append("\n".join(rep_lines))
+            except Exception:
+                pass
+
             try:
                 if len(detected_tickers) >= 2 and any(k in q_lower for k in ("kıyas", "karşılaştır", "vs", "hangisi")):
                     peer_res = tool_compare_peers(detected_tickers[0], detected_tickers[1])
@@ -611,8 +717,11 @@ class FinancialRAGEngine:
         if not answer_text:
             answer_text = "Finansal model şu anda yanıt üretemedi. Lütfen daha sonra tekrar deneyiniz."
 
-        # Hallucination Guard ile sayısal doğrulama yap
-        guard_result = self.guard.verify_claims(answer_text, docs)
+        # Hallucination Guard ile sayısal doğrulama yap (PDF dokümanları + doğrulanmış kantitatif/rapor bağlamı birlikte)
+        guard_docs = list(docs)
+        if analytic_ctx:
+            guard_docs.append(Document(page_content=analytic_ctx, metadata={"source": "Doğrulanmış Temel & Kantitatif Analiz"}))
+        guard_result = self.guard.verify_claims(answer_text, guard_docs)
 
         return {
             "answer": answer_text,
@@ -657,7 +766,10 @@ class FinancialRAGEngine:
             }
             return
 
-        yield {"type": "status", "message": f"📊 {len(docs)} ilgili finansal kaynak bulundu. Bilanço ve dipnotlar sentezleniyor..."}
+        if docs:
+            yield {"type": "status", "message": f"📊 {len(docs)} ilgili finansal kaynak bulundu. Bilanço ve dipnotlar sentezleniyor..."}
+        else:
+            yield {"type": "status", "message": "📊 Doğrulanmış temel araştırma verileri ve kantitatif rasyolar sentezleniyor..."}
 
         context_parts = []
         if analytic_ctx:
@@ -699,12 +811,30 @@ class FinancialRAGEngine:
                     compact_snippets.append(f"[{comp} {yr} Resmi Raporu - Sayfa {pg}]:\n{doc.page_content[:char_limit].strip()}")
             compact_ctx = "\n\n".join(compact_snippets)[:2500]
 
-            fmt_instruction = (
-                "Sen Borsa İstanbul kıdemli araştırma analistisin. Yanıtını kurumsal bir bülten kalitesinde oluştur:\n"
-                "1. Eğer iki şirket kıyaslanıyorsa (Örn: THYAO vs PGSUS), mutlaka finansal göstergeleri (ROE, Net Marj, Devir Hızı, Kaldıraç, Altman Z) Markdown Tablosu (Peer Matrix) halinde göster ve ardından Kalite Lideri ile Analist Değerlendirmesini yaz.\n"
-                "2. Eğer döviz/faiz/makro şok soruluyorsa (Örn: EREGL), Kur, Faiz ve Petrol etkilerini ayrı maddeler halinde ve Bileşik Etki & Dayanıklılık özetiyle sun.\n"
-                "3. Yalnızca bağlamdaki kesin verilere sadık kal."
+            is_peer_q = len(self._extract_detected_tickers(question)) >= 2 and any(
+                k in self._norm_tr(question) for k in ("kıyas", "karşılaştır", "vs", "hangisi", "matris", "fark")
             )
+            is_macro_q = any(
+                k in self._norm_tr(question) for k in ("makro", "şok", "döviz", "kur", "faiz", "petrol", "duyarlılık")
+            )
+            if is_peer_q:
+                fmt_instruction = (
+                    "Sen Borsa İstanbul kıdemli araştırma analistisin. İki şirketi kıyaslarken mutlaka finansal göstergeleri "
+                    "(ROE, Net Marj, Devir Hızı, Kaldıraç, Altman Z) Markdown Tablosu (Peer Matrix) halinde göster, "
+                    "ardından Kalite Lideri ve Analist Değerlendirmesini yalnızca bağlamdaki kesin verilere dayanarak yaz."
+                )
+            elif is_macro_q:
+                fmt_instruction = (
+                    "Sen Borsa İstanbul kıdemli araştırma analistisin. Kur, Faiz ve Petrol şok etkilerini ayrı maddeler halinde "
+                    "ve Bileşik Etki & Dayanıklılık özetiyle yalnızca bağlamdaki kesin verilere dayanarak sun."
+                )
+            else:
+                fmt_instruction = (
+                    "Sen Borsa İstanbul kıdemli araştırma analistisin. Yalnızca sorulan tek şirket hakkında analiz yaz; "
+                    "soruda istenmeyen başka bir şirketle kıyaslama (Peer Matrix) veya bağlamda olmayan rakam ekleme. "
+                    "Bağlamdaki kesin verileri (F/K, PD/DD, DuPont ROE, Altman Z-Skoru, kârlılık trendi, katalizörler, riskler ve KAP gelişmeleri) "
+                    "kullanarak Yönetici Özeti, Temel Göstergeler ve Risk/Fırsat değerlendirmesi başlıklarıyla akıcı Türkçe yanıt ver."
+                )
 
             user_msg_text = (
                 f"Resmi Finansal Bağlam ve Hesaplamalar:\n{compact_ctx}\n\n"
@@ -793,6 +923,12 @@ class FinancialRAGEngine:
                         else:
                             ans = QuantAgent.ensure_think_block(ans, question, detected_tickers)
 
+                        # Temizlik sonrasında görünür gövde boş kaldıysa başarı sayma, yedek katmana düş
+                        visible_body = re.sub(r"<think>.*?</think>", "", ans or "", flags=re.DOTALL | re.IGNORECASE).strip()
+                        if not visible_body:
+                            last_error = "Model yanıtı temizlik sonrası boş kaldı"
+                            continue
+
                         # <think> adımlarını canlı akordeona gönder
                         t_match = re.search(r"<think>(.*?)</think>", ans, flags=re.DOTALL | re.IGNORECASE)
                         if t_match:
@@ -828,8 +964,11 @@ class FinancialRAGEngine:
             full_answer = err_msg
             yield {"type": "content", "content": err_msg}
 
-        # Hallucination Guard denetimi
-        guard_result = self.guard.verify_claims(full_answer, docs)
+        # Hallucination Guard denetimi (PDF dokümanları + doğrulanmış kantitatif/temel analiz bağlamı birlikte)
+        guard_docs = list(docs)
+        if analytic_ctx:
+            guard_docs.append(Document(page_content=analytic_ctx, metadata={"source": "Doğrulanmış Temel & Kantitatif Analiz"}))
+        guard_result = self.guard.verify_claims(full_answer, guard_docs)
 
         yield {
             "type": "done",
@@ -862,16 +1001,17 @@ class FinancialRAGEngine:
             second_think = re.search(r"<\s*think\b", rest, flags=re.IGNORECASE)
             if second_think:
                 rest = rest[: second_think.start()]
-            # Eğer <think> bloğu içinde Çince veya bozuk XML etiketi varsa <think> bloğunu temizle, ana cevabı koru
-            if re.search(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]", think_part) or re.search(r"<[a-z0-9_]{4,}>", think_part, flags=re.IGNORECASE):
+            # <think> etiketi dışındaki bozuk sözde-XML veya Çince karakter varsa yalnızca <think> bloğunu temizle
+            if re.search(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]", think_part) or re.search(r"<(?!/?think\b)[a-z0-9_]{4,}>", think_part, flags=re.IGNORECASE):
                 cleaned = rest.strip()
             else:
                 cleaned = think_part + rest
         elif cleaned.count("<think>") > 1:
-            cleaned = ""
+            # Kapanmamış çift <think> varsa etiketleri temizleyip anlamlı metni koru
+            cleaned = re.sub(r"</?think>", "", cleaned, flags=re.IGNORECASE).strip()
 
-        # 3. Bozuk sözde-XML etiketlerini (<thyao_2ucak_sayisi> vb.) temizle
-        cleaned = re.sub(r"</?[a-z0-9_]{4,}[^>]*>", "", cleaned, flags=re.IGNORECASE)
+        # 3. <think> dışındaki bozuk sözde-XML etiketlerini (<thyao_2ucak_sayisi> vb.) temizle
+        cleaned = re.sub(r"</?(?!think\b)[a-z0-9_]{4,}[^>]*>", "", cleaned, flags=re.IGNORECASE)
 
         # 4. Ana cevapta Çince (CJK) karakter veya İngilizce tekrar bloğu başlarsa o noktadan kes
         cjk_match = re.search(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]", cleaned)
@@ -1004,10 +1144,26 @@ class FinancialRAGEngine:
                     "- **Gelecek Dönem Uçak Sipariş Taahhütleri (2024–2045):** 288 adedi kesin ve 125 adedi opsiyonlu olmak üzere toplam **413 adet** yeni uçak alım taahhüdü bulunmaktadır."
                 )
 
+        def _format_analytic_fallback(ctx_text: str) -> str:
+            """Doğrulanmış temel rapor + deterministik DuPont/Altman bloğunu okunaklı kurumsal bültene dönüştürür."""
+            formatted = (
+                ctx_text
+                .replace("--- [DOĞRULANMIŞ TEMEL ARAŞTIRMA RAPORU (", "### 📊 Temel Araştırma Özeti (")
+                .replace("--- [DETERMİNİSTİK FİNANSAL HESAPLAMA (", "### 🧮 Kantitatif Finansal Analiz (")
+                .replace(")] ---", ")\n")
+                .replace("] ---", "\n")
+                .replace("• ", "- ")
+                .strip()
+            )
+            return formatted
+
         # 2. Analitik / Rasyo Sorularında Doğrulanmış BIST Analist Referansı ve Sayısal Sadakat (Numerical Fidelity) Kontrolü
         if analytic_ctx:
+            ans_body = re.sub(r"<think>.*?</think>", "", cleaned_ans or "", flags=re.DOTALL | re.IGNORECASE).strip()
             if "--- [DOĞRULANMIŞ BIST ANALİST REFERANSI] ---" in analytic_ctx:
                 ref_block = analytic_ctx.split("--- [DOĞRULANMIŞ BIST ANALİST REFERANSI] ---")[-1]
+                if "--- [DOĞRULANMIŞ TEMEL" in ref_block:
+                    ref_block = ref_block.split("--- [DOĞRULANMIŞ TEMEL")[0]
                 if "--- [DETERMİNİSTİK" in ref_block:
                     ref_block = ref_block.split("--- [DETERMİNİSTİK")[0]
                 ref_block = (
@@ -1018,21 +1174,40 @@ class FinancialRAGEngine:
                 )
                 ref_block = re.sub(r"^\s*[•●]\s+", "- ", ref_block, flags=re.MULTILINE)
                 ref_nums = re.findall(r"\d+\.\d+", ref_block)
-                ans_body = re.sub(r"<think>.*?</think>", "", cleaned_ans, flags=re.DOTALL | re.IGNORECASE).strip()
                 ans_nums = re.findall(r"\d+\.\d+", ans_body)
                 matched_nums = sum(1 for n in ref_nums[:4] if n in ans_body)
                 unverified_extra_nums = [n for n in ans_nums if n not in ref_block]
                 # Eğer model referans blokta olmayan çelişkili sayılar (%9.38, 0.14x, 9.08x, 0.86 vb.) uydurduysa veya eksikse referans bloğu dön
                 if (
-                    not cleaned_ans
+                    not ans_body
                     or len(ans_body) < 110
                     or "Colab Sunucu İçi Hata" in cleaned_ans
                     or (len(ref_nums) >= 2 and matched_nums < 2)
                     or (len(ref_nums) >= 1 and len(unverified_extra_nums) >= 2)
                 ):
                     return _finalize(ref_block)
-            elif not cleaned_ans or len(cleaned_ans) < 180 or "Colab Sunucu İçi Hata" in cleaned_ans:
-                return _finalize(analytic_ctx.replace("--- [DETERMİNİSTİK FİNANSAL HESAPLAMA", "**Deterministik Finansal Analiz").replace("] ---", ":**").strip())
+            else:
+                # Tek şirket analizinde model sorulmayan bir Peer Matrix / başka hisse uydurduysa,
+                # bağlamda olmayan 2+ ondalıklı sayı ürettiyse veya gövde çok kısaysa doğrulanmış veriyi dön
+                is_single_company_q = len(detected_tickers) == 1 and not any(
+                    k in q_lower for k in ("kıyas", "karşılaştır", "vs", "hangisi", "rakip")
+                )
+                hallucinated_peer = is_single_company_q and (
+                    "Peer Matrix" in ans_body
+                    or "Karşılaştırma" in ans_body
+                    or bool(re.search(r"\bvs\.?\s+[A-Z]{4,5}\b", ans_body))
+                )
+                ctx_corpus = analytic_ctx + "\n" + top_doc_text
+                ans_dec_nums = re.findall(r"\d+\.\d+", ans_body)
+                unverified_dec_nums = [n for n in ans_dec_nums if n not in ctx_corpus]
+                if (
+                    not ans_body
+                    or len(ans_body) < 120
+                    or hallucinated_peer
+                    or len(unverified_dec_nums) >= 2
+                    or "Colab Sunucu İçi Hata" in (cleaned_ans or "")
+                ):
+                    return _finalize(_format_analytic_fallback(analytic_ctx))
 
         # 3. Şirket Kıyaslama Sorularında Peer Matrix Tablosu Garantisi
         if any(k in q_lower for k in ("kıyas", "karşılaştır", "vs", "hangisi")) and "--- [DETERMİNİSTİK EŞLER ARASI KIYASLAMA" in analytic_ctx:
