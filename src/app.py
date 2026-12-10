@@ -36,6 +36,10 @@ import src.chat_export
 import src.llm_provider
 import src.rag.engine
 import src.visualizations
+import src.integration.report_generator
+import src.market_data
+import src.kap_feed
+import src.network
 
 # Streamlit Cloud canlı hot-reload sırasında bellekteki (sys.modules) eski modülleri otomatik tazele
 if not hasattr(src.export_report, "generate_executive_pdf_report"):
@@ -48,6 +52,10 @@ if not hasattr(src.rag.engine.FinancialRAGEngine, "_extract_detected_tickers"):
     importlib.reload(src.rag.engine)
 if not hasattr(src.visualizations, "create_fund_spider_chart"):
     importlib.reload(src.visualizations)
+if not hasattr(src.integration.report_generator, "resolve_valuation_multiples"):
+    importlib.reload(src.integration.report_generator)
+if not hasattr(src.network, "ExternalServiceCircuitBreaker"):
+    importlib.reload(src.network)
 
 from src.rag.engine import FinancialRAGEngine
 from src.data_collection.kap_downloader import BIST_100_COMPANIES, download_company_annual_report
