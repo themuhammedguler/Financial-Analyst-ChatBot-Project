@@ -321,3 +321,232 @@ def detect_visualizable_tickers_from_text(
         found = [fallback_ticker]
 
     return found[:4], len(found) >= 1
+
+
+# ==============================================================================
+# TEFAS YATIRIM FONLARI KURUMSAL GÖRSELLEŞTİRMELERİ
+# ==============================================================================
+
+def detect_visualizable_fund_codes_from_text(text: str) -> Tuple[List[str], bool]:
+    """Sohbet yanıtında TEFAS fon kodları (AFA, AFT, AFV, GRT vb.) geçiyorsa görselleştirme tetikler."""
+    if not text or len(text) < 40:
+        return [], False
+    from src.fund_data import detect_fund_codes_from_text
+
+    codes = detect_fund_codes_from_text(text)
+    return codes[:5], len(codes) >= 1
+
+
+_FUND_NEON_PALETTE = [
+    ("#38BDF8", "rgba(56, 189, 248, 0.22)"),
+    ("#A855F7", "rgba(168, 85, 247, 0.20)"),
+    ("#34D399", "rgba(52, 211, 153, 0.20)"),
+    ("#F59E0B", "rgba(245, 158, 11, 0.20)"),
+    ("#F43F5E", "rgba(244, 63, 94, 0.18)"),
+]
+
+
+def create_fund_spider_chart(fund_codes: List[str]) -> go.Figure:
+    """
+    1 veya daha fazla TEFAS fonunu 5 kurumsal eksende karşılaştıran Radar (Spider) Grafiği:
+      1. Net Getiri Gücü (Stopaj sonrası 1Y net)
+      2. Sharpe Verimliliği (Risk-ayarlı getiri)
+      3. Drawdown Dayanıklılığı (Maksimum düşüş koruması)
+      4. Maliyet & Vergi Avantajı (Yönetim ücreti + stopaj)
+      5. Çeşitlendirme Katkısı
+    """
+    from src.agents.fund_agent import FundQuantAgent
+
+    axes_labels = [
+        "Net Getiri Gücü",
+        "Sharpe Verimliliği",
+        "Drawdown Dayanıklılığı",
+        "Maliyet & Vergi Avantajı",
+        "Çeşitlendirme Katkısı",
+    ]
+    closed_axes = axes_labels + [axes_labels[0]]
+
+    fig = go.Figure()
+    valid_codes: List[str] = []
+
+    for idx, raw_code in enumerate(fund_codes[:5]):
+        code = str(raw_code).upper().strip()
+        if not code or code in valid_codes:
+            continue
+        try:
+            prof = FundQuantAgent.get_fund_quant_profile(code, allow_live_tefas=False)
+        except Exception:
+            continue
+        valid_codes.append(code)
+        scores = prof.get("radar_scores", {})
+        vals = [float(scores.get(ax, 50.0)) for ax in axes_labels]
+        closed_vals = vals + [vals[0]]
+
+        line_color, fill_color = _FUND_NEON_PALETTE[idx % len(_FUND_NEON_PALETTE)]
+        fig.add_trace(
+            go.Scatterpolar(
+                r=closed_vals,
+                theta=closed_axes,
+                fill="toself",
+                fillcolor=fill_color,
+                line=dict(color=line_color, width=2.6),
+                marker=dict(size=6, color=line_color),
+                name=f"{code} ({prof['category']})",
+                hovertemplate=(
+                    f"<b>{code} — {prof['name']}</b><br>"
+                    "%{theta}: <b>%{r:.1f} / 100</b><br>"
+                    f"1Y Net (Stopaj Sonrası): %{prof['net_after_stopaj_1y_pct']:.1f}<br>"
+                    f"Sharpe: {prof['sharpe_ratio']:.2f} | MDD: %{prof['max_drawdown_pct']:.1f}"
+                    "<extra></extra>"
+                ),
+            )
+        )
+
+    title_str = " vs ".join(valid_codes) if len(valid_codes) > 1 else (valid_codes[0] if valid_codes else "TEFAS")
+    fig.update_layout(
+        title=dict(
+            text=f"💼 <b>{title_str}</b> — 5 Eksenli Kurumsal TEFAS Fon Performans Radarı",
+            font=dict(size=14, color="#F8FAFC", family="Inter, sans-serif"),
+            x=0.02,
+        ),
+        polar=dict(
+            bgcolor="#0D1422",
+            radialaxis=dict(
+                visible=True,
+                range=[0, 100],
+                tickvals=[20, 40, 60, 80, 100],
+                tickfont=dict(color="#64748B", size=10),
+                gridcolor="#1E293B",
+                linecolor="#1E293B",
+            ),
+            angularaxis=dict(
+                tickfont=dict(color="#CBD5E1", size=11, family="Inter, sans-serif"),
+                gridcolor="#1E293B",
+                linecolor="#334155",
+            ),
+        ),
+        paper_bgcolor="#080C14",
+        plot_bgcolor="#080C14",
+        font=dict(color="#F8FAFC", family="Inter, sans-serif"),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=-0.22,
+            xanchor="center",
+            x=0.5,
+            font=dict(size=11, color="#E2E8F0"),
+            bgcolor="rgba(13, 20, 34, 0.85)",
+            bordercolor="#1E293B",
+            borderwidth=1,
+        ),
+        margin=dict(l=55, r=55, t=48, b=64),
+        height=430,
+    )
+    return fig
+
+
+def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.Figure, go.Figure]:
+    """
+    Seçilen TEFAS fonları için 3 kurumsal grafik üretir:
+      1. Baz 100 Normalize Kümülatif Getiri Eğrisi (1 Yıl)
+      2. Sualtı Maksimum Düşüş (Underwater Drawdown) Grafiği
+      3. Fonlar Arası Korelasyon Matrisi Isı Haritası (Heatmap)
+    """
+    from src.agents.fund_agent import FundQuantAgent
+
+    comp = FundQuantAgent.compare_funds_quant(fund_codes, allow_live_tefas=False)
+    valid = comp["codes"]
+
+    fig_growth = go.Figure()
+    fig_dd = go.Figure()
+
+    for idx, code in enumerate(valid):
+        prof = comp["profiles"][code]
+        series = prof.get("series", [])
+        if not series:
+            continue
+        dates = [p["date"] for p in series]
+        prices = [float(p["price"]) for p in series]
+        base_px = prices[0] if prices[0] > 0 else 1.0
+        norm_100 = [round((px / base_px) * 100.0, 2) for px in prices]
+
+        # Underwater Drawdown serisi (%)
+        peak = prices[0]
+        dd_series = []
+        for px in prices:
+            if px > peak:
+                peak = px
+            dd_series.append(round(((px - peak) / peak) * 100.0, 2))
+
+        line_color, fill_color = _FUND_NEON_PALETTE[idx % len(_FUND_NEON_PALETTE)]
+        fig_growth.add_trace(
+            go.Scatter(
+                x=dates,
+                y=norm_100,
+                mode="lines",
+                name=f"{code} (1Y: +%{prof['returns_tl']['1y']:.1f})",
+                line=dict(color=line_color, width=2.4),
+            )
+        )
+        fig_dd.add_trace(
+            go.Scatter(
+                x=dates,
+                y=dd_series,
+                mode="lines",
+                fill="tozeroy",
+                fillcolor=fill_color,
+                name=f"{code} (MDD: %{prof['max_drawdown_pct']:.1f})",
+                line=dict(color=line_color, width=1.8),
+            )
+        )
+
+    fig_growth.update_layout(
+        title=dict(text="📈 Baz 100 Kümülatif Getiri Kıyaslaması (TL)", font=dict(size=13, color="#F8FAFC")),
+        paper_bgcolor="#080C14",
+        plot_bgcolor="#0D1422",
+        font=dict(color="#E2E8F0", size=11),
+        xaxis=dict(gridcolor="#1E293B"),
+        yaxis=dict(title="Baz 100 Değer", gridcolor="#1E293B"),
+        legend=dict(orientation="h", y=-0.22, x=0.5, xanchor="center"),
+        margin=dict(l=45, r=20, t=42, b=55),
+        height=360,
+    )
+    fig_dd.update_layout(
+        title=dict(text="🌊 Sualtı Düşüş (Underwater Drawdown %) Analizi", font=dict(size=13, color="#F8FAFC")),
+        paper_bgcolor="#080C14",
+        plot_bgcolor="#0D1422",
+        font=dict(color="#E2E8F0", size=11),
+        xaxis=dict(gridcolor="#1E293B"),
+        yaxis=dict(title="Tepeden Düşüş (%)", gridcolor="#1E293B"),
+        legend=dict(orientation="h", y=-0.22, x=0.5, xanchor="center"),
+        margin=dict(l=45, r=20, t=42, b=55),
+        height=340,
+    )
+
+    # Korelasyon Matrisi Isı Haritası
+    corr_map = comp.get("correlation_matrix", {})
+    z_vals = [[corr_map.get(r, {}).get(c, 0.0) for c in valid] for r in valid]
+    text_vals = [[f"{val:.2f}" for val in row] for row in z_vals]
+    fig_corr = go.Figure(
+        data=go.Heatmap(
+            z=z_vals,
+            x=valid,
+            y=valid,
+            text=text_vals,
+            texttemplate="%{text}",
+            textfont=dict(color="#F8FAFC", size=12),
+            colorscale=[[0.0, "#0F766E"], [0.5, "#1E293B"], [0.8, "#F59E0B"], [1.0, "#EF4444"]],
+            zmin=-0.2,
+            zmax=1.0,
+            colorbar=dict(title="r", tickfont=dict(color="#CBD5E1")),
+        )
+    )
+    fig_corr.update_layout(
+        title=dict(text="🔥 Fonlar Arası Korelasyon & Örtüşme Matrisi (r ≥ 0.80 = Yüksek Örtüşme)", font=dict(size=13, color="#F8FAFC")),
+        paper_bgcolor="#080C14",
+        plot_bgcolor="#0D1422",
+        font=dict(color="#E2E8F0", size=11),
+        margin=dict(l=45, r=20, t=45, b=40),
+        height=340,
+    )
+    return fig_growth, fig_dd, fig_corr

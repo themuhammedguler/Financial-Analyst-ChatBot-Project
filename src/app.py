@@ -35,6 +35,7 @@ import src.export_report
 import src.chat_export
 import src.llm_provider
 import src.rag.engine
+import src.visualizations
 
 # Streamlit Cloud canlı hot-reload sırasında bellekteki (sys.modules) eski modülleri otomatik tazele
 if not hasattr(src.export_report, "generate_executive_pdf_report"):
@@ -45,6 +46,8 @@ if not hasattr(src.llm_provider, "MG_LLM_MODEL_ID") or not hasattr(src.llm_provi
     importlib.reload(src.llm_provider)
 if not hasattr(src.rag.engine.FinancialRAGEngine, "_extract_detected_tickers"):
     importlib.reload(src.rag.engine)
+if not hasattr(src.visualizations, "create_fund_spider_chart"):
+    importlib.reload(src.visualizations)
 
 from src.rag.engine import FinancialRAGEngine
 from src.data_collection.kap_downloader import BIST_100_COMPANIES, download_company_annual_report
@@ -78,7 +81,12 @@ from src.visualizations import (
     create_quant_spider_chart,
     create_dupont_sankey_chart,
     detect_visualizable_tickers_from_text,
+    create_fund_spider_chart,
+    create_fund_comparison_charts,
+    detect_visualizable_fund_codes_from_text,
 )
+from src.fund_data import TEFAS_FUND_CATALOG, get_fund_categories, list_catalog_funds
+from src.agents.fund_agent import FundQuantAgent
 from src.macro_simulator import (
     MACRO_REGIME_PRESETS,
     simulate_macro_shock,
@@ -750,6 +758,19 @@ def render_analyst_response(content: str, msg_key: str = "live"):
         except Exception:
             pass
 
+    # TEFAS Fon Analizlerinde Otomatik 5 Eksenli Fon Performans Radarı
+    vis_funds, should_vis_funds = detect_visualizable_fund_codes_from_text(clean_text)
+    if should_vis_funds and vis_funds:
+        try:
+            st.plotly_chart(
+                create_fund_spider_chart(vis_funds),
+                use_container_width=True,
+                config={"displayModeBar": False},
+                key=f"chat_fund_spider_{msg_key}",
+            )
+        except Exception:
+            pass
+
 
 # --- KENAR ÇUBUĞU (SIDEBAR) ---
 with st.sidebar:
@@ -767,6 +788,7 @@ with st.sidebar:
     # 🧭 1. ANA NAVİGASYON MENÜSÜ (Başlık ve Check/Daire Yok: Olduğumuz Menü Aydınlık, Diğerleri Karanlık)
     MENU_OPTIONS = [
         "💬 AI Analist Terminali",
+        "💼 TEFAS Fon Terminali",
         "📈 Fiyat & Mum Grafiği",
         "⚖️ Çift Şirket Kıyaslama",
         "⚡ Makro What-If Simülatörü",
@@ -1562,6 +1584,196 @@ elif active_module == "⚖️ Çift Şirket Kıyaslama":
 | **Temel Finansal Risk** | {rep_a.risk_factors[0] if rep_a.risk_factors else 'N/A'} | {rep_b.risk_factors[0] if rep_b.risk_factors else 'N/A'} |
 """
         st.markdown(matrix_md)
+
+
+# --- TEFAS YATIRIM FONLARI TERMİNALİ (AFA, AFT, AFV, GRT & TÜM TEFAS EVRENİ) ---
+elif active_module == "💼 TEFAS Fon Terminali":
+    st.markdown("### 💼 TEFAS Yatırım Fonları Kurumsal Analiz & Kıyaslama Terminali")
+    st.caption(
+        "AFA, AFT, AFV, GRT, YAY, MAC, IIH, PPN başta olmak üzere 42+ popüler fonun ve canlı TEFAS API üzerinden "
+        "tüm 1.500+ TEFAS fonunun Sharpe, Sortino, Max Drawdown, USD bazlı reel getiri, stopaj neti ve örtüşme analizi."
+    )
+
+    fund_tab1, fund_tab2, fund_tab3 = st.tabs([
+        "⚖️ Çoklu Fon Kıyaslama & Örtüşme",
+        "🔍 TEFAS Fon Tarayıcı & Canlı Sorgu",
+        "⚡ Stopaj & Fon Sepeti Makro What-If",
+    ])
+
+    all_catalog_codes = sorted(list(TEFAS_FUND_CATALOG.keys()))
+
+    with fund_tab1:
+        default_cmp = [c for c in ("AFA", "AFT", "AFV", "GRT") if c in all_catalog_codes]
+        selected_funds = st.multiselect(
+            "📊 Kıyaslanacak TEFAS Fonlarını Seçin (2–5 fon önerilir)",
+            options=all_catalog_codes,
+            default=default_cmp,
+            format_func=lambda c: f"{c} — {TEFAS_FUND_CATALOG[c]['name']} ({TEFAS_FUND_CATALOG[c]['category']})",
+            key="tefas_cmp_multiselect",
+        )
+        extra_code = st.text_input(
+            "➕ Katalog Dışı Herhangi Bir TEFAS Fon Kodu Ekle (Opsiyonel, örn: KYA, ZFB, GMR)",
+            value="",
+            max_chars=5,
+            key="tefas_extra_code_input",
+        ).upper().strip()
+        if extra_code and len(extra_code) == 3 and extra_code not in selected_funds:
+            selected_funds = list(selected_funds) + [extra_code]
+
+        use_live_tefas = st.checkbox(
+            "🌐 Canlı TEFAS API'den güncel fiyat serisini çek (Circuit Breaker + 24s SQLite önbellek korumalı)",
+            value=False,
+            key="tefas_live_toggle",
+        )
+
+        if selected_funds:
+            comp_res = FundQuantAgent.compare_funds_quant(selected_funds, allow_live_tefas=use_live_tefas)
+            valid_f = comp_res["codes"]
+            if valid_f:
+                if comp_res["diversification_note"]:
+                    st.info(f"💡 **Kurumsal Portföy Özeti:** {comp_res['diversification_note']}")
+                for warn in comp_res["overlap_warnings"]:
+                    st.warning(warn)
+
+                # Özet Metrik Tablosu
+                table_rows = []
+                for c in valid_f:
+                    p = comp_res["profiles"][c]
+                    table_rows.append({
+                        "Fon": c,
+                        "Kategori": p["category"],
+                        "Risk": f"{p['risk_level']}/7",
+                        "1A (%)": p["returns_tl"]["1m"],
+                        "YTD (%)": p["returns_tl"]["ytd"],
+                        "1Y Brüt (%)": p["returns_tl"]["1y"],
+                        "Stopaj (%)": p["stopaj_pct"],
+                        "1Y Net (%)": p["net_after_stopaj_1y_pct"],
+                        "1Y USD Reel (%)": p["usd_1y_return_pct"],
+                        "Volatilite (%)": p["volatility_pct"],
+                        "Sharpe": p["sharpe_ratio"],
+                        "Sortino": p["sortino_ratio"],
+                        "Max DD (%)": p["max_drawdown_pct"],
+                        "Yön. Ücr. (%)": p["management_fee_pct"],
+                    })
+                st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+
+                fig_growth, fig_dd, fig_corr = create_fund_comparison_charts(valid_f)
+                fig_f_radar = create_fund_spider_chart(valid_f)
+
+                fc1, fc2 = st.columns([1.25, 1.0])
+                with fc1:
+                    st.plotly_chart(fig_growth, use_container_width=True, config={"displayModeBar": False}, key="tefas_growth_chart")
+                with fc2:
+                    st.plotly_chart(fig_f_radar, use_container_width=True, config={"displayModeBar": False}, key="tefas_radar_chart")
+
+                fc3, fc4 = st.columns([1.15, 1.0])
+                with fc3:
+                    st.plotly_chart(fig_dd, use_container_width=True, config={"displayModeBar": False}, key="tefas_dd_chart")
+                with fc4:
+                    st.plotly_chart(fig_corr, use_container_width=True, config={"displayModeBar": False}, key="tefas_corr_chart")
+
+                # Varlık Dağılımı & İlk Pozisyon Detayları
+                with st.expander("🧾 Fonların Varlık Dağılımı, Benchmark & Başlıca Pozisyonları", expanded=False):
+                    for c in valid_f:
+                        p = comp_res["profiles"][c]
+                        alloc_s = " • ".join(f"{k}: **%{v:.1f}**" for k, v in p.get("allocation", {}).items())
+                        holds_s = ", ".join(p.get("top_holdings", []))
+                        st.markdown(
+                            f"**{c} — {p['name']}** (`{p['founder']}` | Kaynak: `{p['data_source']}`)  \n"
+                            f"• **Benchmark:** {p['benchmark']} (Alfa: `{p['alpha_pct']:+.1f}%`, Beta: `{p['beta']:.2f}`)  \n"
+                            f"• **Varlık Dağılımı:** {alloc_s}  \n"
+                            f"• **Başlıca Varlıklar:** `{holds_s}`"
+                        )
+            else:
+                st.error("Seçilen fon kodları için veri getirilemedi.")
+
+    with fund_tab2:
+        sc_c1, sc_c2, sc_c3, sc_c4 = st.columns([1.4, 1.0, 1.0, 1.0])
+        with sc_c1:
+            sel_cat = st.selectbox("📂 Fon Kategorisi", options=get_fund_categories(), key="tefas_sc_cat")
+        with sc_c2:
+            max_risk = st.slider("⚠️ Maks. Risk Seviyesi", 1, 7, 7, key="tefas_sc_risk")
+        with sc_c3:
+            min_sharpe = st.number_input("⭐ Min. Sharpe", value=-1.0, step=0.1, key="tefas_sc_sharpe")
+        with sc_c4:
+            only_zero_tax = st.checkbox("🛡️ Yalnızca %0 Stopaj", value=False, key="tefas_sc_tax0")
+
+        scr_rows = []
+        for f_meta in list_catalog_funds(category=sel_cat):
+            prof = FundQuantAgent.get_fund_quant_profile(f_meta["code"], allow_live_tefas=False)
+            if prof["risk_level"] > max_risk:
+                continue
+            if prof["sharpe_ratio"] < min_sharpe:
+                continue
+            if only_zero_tax and prof["stopaj_pct"] > 0:
+                continue
+            scr_rows.append({
+                "Fon": prof["code"],
+                "Fon Adı": prof["name"],
+                "Kategori": prof["category"],
+                "Risk": prof["risk_level"],
+                "1Y Brüt (%)": prof["returns_tl"]["1y"],
+                "Stopaj (%)": prof["stopaj_pct"],
+                "1Y Net (%)": prof["net_after_stopaj_1y_pct"],
+                "USD Reel (%)": prof["usd_1y_return_pct"],
+                "Sharpe": prof["sharpe_ratio"],
+                "Max DD (%)": prof["max_drawdown_pct"],
+                "Yön. Ücr. (%)": prof["management_fee_pct"],
+            })
+        scr_df = pd.DataFrame(scr_rows)
+        if not scr_df.empty:
+            scr_df = scr_df.sort_values(by="Sharpe", ascending=False)
+            st.caption(f"🎯 Filtreye uyan **{len(scr_df)} TEFAS fonu** (Sharpe oranına göre sıralı):")
+            st.dataframe(scr_df, use_container_width=True, hide_index=True)
+        else:
+            st.warning("Bu filtrelere uyan fon bulunamadı.")
+
+    with fund_tab3:
+        st.markdown("#### ⚡ Fon Sepeti Makro 'What-If' Stres Testi & Stopaj Net Getiri Hesaplayıcı")
+        w_col1, w_col2 = st.columns([1.1, 1.3])
+        with w_col1:
+            basket_funds = st.multiselect(
+                "🧺 Sepet Fonları",
+                options=all_catalog_codes,
+                default=[c for c in ("AFA", "AFT", "AFV", "GRT") if c in all_catalog_codes],
+                key="tefas_macro_basket",
+            )
+            init_cap = st.number_input("💰 Yatırım Tutarı (TL)", min_value=10_000.0, value=250_000.0, step=10_000.0, key="tefas_macro_cap")
+            custom_weights: Dict[str, float] = {}
+            for bf in basket_funds:
+                custom_weights[bf] = st.slider(
+                    f"Ağırlık — {bf} (%)",
+                    min_value=0,
+                    max_value=100,
+                    value=int(100 // max(len(basket_funds), 1)),
+                    key=f"tefas_w_{bf}",
+                )
+        with w_col2:
+            sh_usd = st.slider("💵 USD/TRY Değişimi (%)", -20, 50, 15, key="tefas_sh_usd")
+            sh_sp = st.slider("🇺🇸 S&P 500 / NASDAQ Değişimi (%)", -35, 40, -10, key="tefas_sh_sp")
+            sh_eu = st.slider("🇪🇺 Avrupa Borsaları Değişimi (%)", -30, 35, -5, key="tefas_sh_eu")
+            sh_gold = st.slider("🥇 Ons Altın Değişimi (%)", -25, 45, 15, key="tefas_sh_gold")
+            sh_bist = st.slider("🇹🇷 BIST-100 Değişimi (%)", -35, 50, 5, key="tefas_sh_bist")
+            sh_rate = st.slider("🏦 TCMB Faiz Değişimi (bps)", -1000, 1000, 0, step=100, key="tefas_sh_rate")
+
+        if custom_weights and sum(custom_weights.values()) > 0:
+            sim_out = FundQuantAgent.simulate_fund_portfolio_macro_shock(
+                custom_weights,
+                usd_change_pct=float(sh_usd),
+                sp500_change_pct=float(sh_sp),
+                eu_equity_change_pct=float(sh_eu),
+                gold_change_pct=float(sh_gold),
+                bist_change_pct=float(sh_bist),
+                rate_change_bps=float(sh_rate),
+                initial_capital_tl=float(init_cap),
+            )
+            m1, m2, m3 = st.columns(3)
+            m1.metric("📊 Sepet Toplam Etki", f"{sim_out['portfolio_impact_pct']:+.2f}%")
+            m2.metric("💵 Tahmini Kâr / Zarar", f"{sim_out['pnl_tl']:+,.0f} TL")
+            m3.metric("🏦 Senaryo Sonu Portföy", f"{sim_out['final_capital_tl']:,.0f} TL")
+
+            if sim_out["breakdown"]:
+                st.dataframe(pd.DataFrame(sim_out["breakdown"]), use_container_width=True, hide_index=True)
 
 
 # --- 3.5 SEKME: MAKRO 'WHAT-IF' ŞOK & BİLANÇO STRES TESTİ SİMÜLATÖRÜ ---

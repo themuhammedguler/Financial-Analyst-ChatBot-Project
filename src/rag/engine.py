@@ -385,8 +385,13 @@ class FinancialRAGEngine:
             tool_get_multiyear_trend,
         )
 
+        from src.fund_data import detect_fund_codes_from_text
+        from src.agents.fund_agent import FundQuantAgent
+
         q_lower = question.lower()
-        is_analytic_query = any(
+        detected_funds = detect_fund_codes_from_text(question)
+
+        is_analytic_query = bool(detected_funds) or any(
             kw in q_lower
             for kw in (
                 "dupont", "z-skor", "z skoru", "altman", "dcf", "indirgenmiş", "adil değer",
@@ -394,7 +399,7 @@ class FinancialRAGEngine:
                 "döviz", "kur", "faiz", "petrol", "enflasyon", "kıyas", "karşılaştır",
                 "roe", "kaldıraç", "iflas", "temettü", "rasyo", "performans", "görünüm",
                 "risk", "borç", "kârlılı", "karlılı", "marj", "trend", "evrim", "projeksiyon",
-                "2020-2026", "2025", "2026", "yıllara göre",
+                "2020-2026", "2025", "2026", "yıllara göre", "fon", "tefas", "sharpe", "stopaj",
             )
         )
 
@@ -416,6 +421,12 @@ class FinancialRAGEngine:
             return ""
 
         blocks: List[str] = []
+
+        # 1.5. TEFAS Yatırım Fonu Tespit Edildiyse Deterministik FundQuantAgent Bağlamını Ekle
+        if detected_funds:
+            fund_md = FundQuantAgent.build_fund_context_markdown(detected_funds)
+            if fund_md:
+                blocks.append(fund_md)
 
         # 2. Doğrulanmış BIST Eğitim Veri Kümesinden (finetune_bist_dataset.jsonl) Tam Referans Eşleşmesi
         dataset_path = DATA_DIR / "finetune_bist_dataset.jsonl"
@@ -528,7 +539,8 @@ class FinancialRAGEngine:
             year_filter=year_filter,
         )
 
-        if not docs:
+        analytic_ctx = self._build_verified_analytic_context(question)
+        if not docs and not analytic_ctx:
             return {
                 "answer": "İlgili şirket veya konuya ilişkin veri tabanında resmi rapor bulunamadı.",
                 "docs": [],
@@ -536,7 +548,6 @@ class FinancialRAGEngine:
             }
 
         context_parts = []
-        analytic_ctx = self._build_verified_analytic_context(question)
         if analytic_ctx:
             context_parts.append(analytic_ctx)
 
@@ -616,7 +627,8 @@ class FinancialRAGEngine:
             year_filter=year_filter,
         )
 
-        if not docs:
+        analytic_ctx = self._build_verified_analytic_context(question)
+        if not docs and not analytic_ctx:
             yield {
                 "type": "content",
                 "content": "Veritabanında ilgili soruya ilişkin herhangi bir finansal rapor veya doküman bulunamadı."
@@ -632,7 +644,6 @@ class FinancialRAGEngine:
         yield {"type": "status", "message": f"📊 {len(docs)} ilgili finansal kaynak bulundu. Bilanço ve dipnotlar sentezleniyor..."}
 
         context_parts = []
-        analytic_ctx = self._build_verified_analytic_context(question)
         if analytic_ctx:
             context_parts.append(analytic_ctx)
 

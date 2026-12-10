@@ -660,6 +660,88 @@ def ask_financial_analyst(req: AskRequest, request: Request) -> Dict[str, Any]:
     return payload
 
 
+@app.get(
+    "/api/v1/funds",
+    tags=["TEFAS Investment Funds"]
+)
+def list_tefas_funds(
+    category: Optional[str] = Query(default=None, description="Opsiyonel fon kategorisi filtresi"),
+    max_risk: int = Query(default=7, ge=1, le=7, description="Maksimum risk seviyesi (1-7)"),
+) -> Dict[str, Any]:
+    """Kurumsal katalogdaki TEFAS yatırım fonlarını listeler."""
+    from src.fund_data import list_catalog_funds
+
+    items = [f for f in list_catalog_funds(category=category) if int(f.get("risk_level", 7)) <= max_risk]
+    return {
+        "count": len(items),
+        "funds": [
+            {
+                "code": f["code"],
+                "name": f["name"],
+                "founder": f["founder"],
+                "category": f["category"],
+                "risk_level": f["risk_level"],
+                "management_fee_pct": f["management_fee_pct"],
+                "stopaj_pct": f["stopaj_pct"],
+                "return_1y_tl_pct": f["returns_tl"]["1y"],
+            }
+            for f in items
+        ],
+    }
+
+
+@app.get(
+    "/api/v1/funds/compare",
+    tags=["TEFAS Investment Funds"]
+)
+def compare_tefas_funds(
+    codes: str = Query(default="AFA,AFT,AFV,GRT", description="Virgülle ayrılmış TEFAS fon kodları"),
+    allow_live_tefas: bool = Query(default=False, description="Canlı TEFAS API sorgusuna izin ver"),
+) -> Dict[str, Any]:
+    """Birden fazla TEFAS fonunu Sharpe, Sortino, MDD, Korelasyon Matrisi ve Örtüşme açısından kıyaslar."""
+    from src.agents.fund_agent import FundQuantAgent
+
+    code_list = [c.strip().upper() for c in codes.split(",") if c.strip()]
+    if not code_list:
+        raise HTTPException(status_code=400, detail="En az bir TEFAS fon kodu belirtilmelidir.")
+    res = FundQuantAgent.compare_funds_quant(code_list, allow_live_tefas=allow_live_tefas)
+    # API yanıtını hafif tutmak için uzun günlük fiyat serilerini hariç tut
+    compact_profiles = {
+        k: {pk: pv for pk, pv in v.items() if pk != "series"}
+        for k, v in res["profiles"].items()
+    }
+    return {
+        "codes": res["codes"],
+        "profiles": compact_profiles,
+        "correlation_matrix": res["correlation_matrix"],
+        "overlap_warnings": res["overlap_warnings"],
+        "diversification_note": res["diversification_note"],
+    }
+
+
+@app.get(
+    "/api/v1/funds/{code}",
+    tags=["TEFAS Investment Funds"]
+)
+def get_tefas_fund_profile(
+    code: str,
+    custom_stopaj_pct: Optional[float] = Query(default=None, ge=0.0, le=50.0, description="Özel stopaj oranı (%)"),
+    allow_live_tefas: bool = Query(default=False, description="Canlı TEFAS API sorgusuna izin ver"),
+) -> Dict[str, Any]:
+    """Belirtilen TEFAS fon kodu için deterministik risk/getiri, USD reel getiri ve stopaj neti profili döner."""
+    from src.agents.fund_agent import FundQuantAgent
+
+    try:
+        prof = FundQuantAgent.get_fund_quant_profile(
+            code.upper().strip(),
+            custom_stopaj_pct=custom_stopaj_pct,
+            allow_live_tefas=allow_live_tefas,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return {k: v for k, v in prof.items() if k != "series"}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("src.integration.api:app", host="0.0.0.0", port=8000, reload=True)
