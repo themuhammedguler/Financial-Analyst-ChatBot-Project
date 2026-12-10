@@ -46,7 +46,7 @@ if not hasattr(src.export_report, "generate_executive_pdf_report") or not hasatt
     importlib.reload(src.export_report)
 if not hasattr(src.chat_export, "export_chat_history_pdf"):
     importlib.reload(src.chat_export)
-if not hasattr(src.llm_provider, "MG_LLM_MODEL_ID") or not hasattr(src.llm_provider.LLMProviderHub, "get_mg_llm_schedule_status"):
+if not hasattr(src.llm_provider, "MG_LLM_OFFLINE_BADGE") or not hasattr(src.llm_provider.LLMProviderHub, "get_mg_llm_schedule_status"):
     importlib.reload(src.llm_provider)
 if not hasattr(src.rag.engine.FinancialRAGEngine, "_extract_detected_tickers"):
     importlib.reload(src.rag.engine)
@@ -1026,7 +1026,7 @@ if active_module == "💬 AI Analist Terminali":
 
         active_badge_cls = "model-pill-mg" if provider_choice == "mg_llm" else "model-pill-gemini"
         active_badge_txt = (
-            f"🚀 {mg_schedule_info['status_badge']}"
+            mg_schedule_info["status_badge"]
             if provider_choice == "mg_llm"
             else "✨ Aktif Model: Gemini 3.5 Flash"
         )

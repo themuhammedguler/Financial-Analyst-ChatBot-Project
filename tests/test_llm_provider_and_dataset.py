@@ -42,6 +42,7 @@ def test_llm_provider_mg_llm_and_schedule():
     st_off = LLMProviderHub.get_mg_llm_schedule_status(check_live=False, current_hour_override=23)
     assert st_off["is_within_schedule"] is False
     assert st_off["mode"] == "off_hours_quant"
+    assert st_off["status_badge"] == "🔴 MG LLM Aktif Değil"
 
 
 def test_mg_llm_laptop_gateway_endpoints():

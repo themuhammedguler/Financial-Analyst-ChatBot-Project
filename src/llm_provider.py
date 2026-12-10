@@ -58,6 +58,7 @@ DEFAULT_LAPTOP_GATEWAY_URL = os.getenv("MG_LLM_GATEWAY_URL", "https://mg-llm.tai
 DEFAULT_COLAB_URL = os.getenv("COLAB_API_URL", DEFAULT_LAPTOP_GATEWAY_URL)
 DEFAULT_LOCAL_MODEL = "qwen2.5:7b"
 MG_LLM_MODEL_ID = "mg-llm-bist-analyst"
+MG_LLM_OFFLINE_BADGE = "🔴 MG LLM Aktif Değil"
 
 # MG LLM Laptop Sunucusu Aktif Çalışma Saatleri (Türkiye Saati UTC+3: Varsayılan 12:00 - 20:00)
 MG_LLM_ACTIVE_START_HOUR = int(os.getenv("MG_LLM_START_HOUR", "12"))
@@ -144,10 +145,10 @@ class LLMProviderHub:
             status_badge = "🟢 MG LLM Aktif"
             mode = "live_gateway"
         elif is_within_schedule:
-            status_badge = f"⚡ MG LLM Aktif Saat Dilimi ({window_str})"
+            status_badge = MG_LLM_OFFLINE_BADGE
             mode = "scheduled_window"
         else:
-            status_badge = f"🌙 MG LLM Mesai Dışı ({window_str} • Yerel Quant Aktif)"
+            status_badge = MG_LLM_OFFLINE_BADGE
             mode = "off_hours_quant"
 
         return {
