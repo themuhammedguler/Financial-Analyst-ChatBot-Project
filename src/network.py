@@ -143,6 +143,7 @@ class ExternalServiceCircuitBreaker:
 # Paylaşılan dış servis devre kesicileri
 MARKET_DATA_BREAKER = ExternalServiceCircuitBreaker("yfinance_market", failure_threshold=3, recovery_timeout=60.0)
 TEFAS_API_BREAKER = ExternalServiceCircuitBreaker("tefas_api", failure_threshold=3, recovery_timeout=120.0)
+KAP_API_BREAKER = ExternalServiceCircuitBreaker("kap_official_api", failure_threshold=3, recovery_timeout=90.0, default_ttl=300.0)
 
 # Modül import edildiğinde otomatik SSL düzeltmesini çalıştır
 ensure_ascii_ca_bundle()

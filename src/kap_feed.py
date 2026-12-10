@@ -7,13 +7,280 @@ filtreleyerek anlık yapay zeka duygu analizi (Pozitif / Nötr / Riskli) ile sun
 
 from __future__ import annotations
 
+import json
 import logging
+import sqlite3
+import threading
+import time
 from datetime import datetime, timedelta
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 
-from src.config import TICKER_TO_COMPANY
+import requests
+
+from src.config import ROOT_DIR, TICKER_TO_COMPANY
+from src.network import KAP_API_BREAKER
 
 logger = logging.getLogger(__name__)
+
+KAP_LIVE_API_URL = "https://www.kap.org.tr/tr/api/disclosure/list/main"
+KAP_LIVE_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+    "Content-Type": "application/json",
+    "Accept": "application/json, text/plain, */*",
+    "Origin": "https://www.kap.org.tr",
+    "Referer": "https://www.kap.org.tr/tr",
+}
+
+KAP_CACHE_DB = ROOT_DIR / "user_data" / "kap_cache.db"
+_KAP_DB_LOCK = threading.RLock()
+
+
+def _get_kap_cache_conn() -> sqlite3.Connection:
+    KAP_CACHE_DB.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(KAP_CACHE_DB), timeout=10.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA busy_timeout=5000;")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS kap_snapshots (
+            cache_key TEXT PRIMARY KEY,
+            fetched_at REAL NOT NULL,
+            payload_json TEXT NOT NULL
+        )
+        """
+    )
+    conn.commit()
+    return conn
+
+
+def _read_kap_sqlite_cache(cache_key: str, max_age_sec: Optional[float] = 300.0) -> Optional[Tuple[List[Dict[str, Any]], float]]:
+    try:
+        with _KAP_DB_LOCK:
+            conn = _get_kap_cache_conn()
+            try:
+                row = conn.execute(
+                    "SELECT fetched_at, payload_json FROM kap_snapshots WHERE cache_key = ?",
+                    (cache_key,),
+                ).fetchone()
+                if not row:
+                    return None
+                age = time.time() - float(row["fetched_at"])
+                if max_age_sec is None or age <= max_age_sec:
+                    return json.loads(row["payload_json"]), float(row["fetched_at"])
+            finally:
+                conn.close()
+    except Exception:
+        return None
+    return None
+
+
+def _write_kap_sqlite_cache(cache_key: str, items: List[Dict[str, Any]]) -> None:
+    try:
+        with _KAP_DB_LOCK:
+            conn = _get_kap_cache_conn()
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO kap_snapshots (cache_key, fetched_at, payload_json)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(cache_key) DO UPDATE SET
+                        fetched_at = excluded.fetched_at,
+                        payload_json = excluded.payload_json
+                    """,
+                    (cache_key, time.time(), json.dumps(items, ensure_ascii=False)),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+    except Exception as exc:
+        logger.debug("KAP SQLite önbelleği yazılamadı: %s", exc)
+
+
+def _render_sentiment_badge(sentiment: str) -> str:
+    if sentiment == "Pozitif":
+        return '<span style="background: rgba(16, 185, 129, 0.18); color: #10B981; border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">🟢 POZİTİF</span>'
+    if sentiment == "Riskli":
+        return '<span style="background: rgba(239, 68, 68, 0.18); color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">🔴 RİSKLİ</span>'
+    return '<span style="background: rgba(245, 158, 11, 0.18); color: #F59E0B; border: 1px solid rgba(245, 158, 11, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">🟡 NÖTR</span>'
+
+
+def _tr_lower(text: str) -> str:
+    """Türkçe İ/I harflerini Python combining-dot bozulması olmadan küçük harfe çevirir."""
+    return (text or "").replace("İ", "i").replace("I", "ı").lower()
+
+
+def classify_kap_disclosure(
+    title: str,
+    summary: str = "",
+    disclosure_class: str = "ODA",
+    member_type: str = "IGS",
+) -> Tuple[str, str, float]:
+    """
+    Canlı KAP bildiriminin başlık, özet ve sınıfından deterministik olarak:
+      (kurumsal_kategori, duygu_etiketi, duygu_skoru)
+    üretir.
+    """
+    text = _tr_lower(f"{title or ''} {summary or ''}")
+    d_cls = (disclosure_class or "").upper()
+
+    # 1. Kategori tespiti
+    if member_type == "YF" or "spk bülteni" in text or "yatırım fon" in text or "portföy dağılım" in text:
+        category = "SPK / Fon Bildirimi"
+    elif d_cls == "FR" or any(k in text for k in ("finansal rapor", "finansal tablo", "faaliyet raporu", "konsolide")):
+        category = "Finansal Rapor"
+    elif any(k in text for k in ("yeni iş ilişkisi", "ihale", "sözleşme", "sipariş", "anlaşma")):
+        category = "Yeni İş İlişkisi"
+    elif any(k in text for k in ("kâr payı", "kar payı", "temettü", "bedelsiz")):
+        category = "Temettü & Kâr Payı"
+    elif any(k in text for k in ("geri alım", "pay alım", "pay satım", "ortaklık yapısı")):
+        category = "Pay Alım / Geri Alım"
+    elif any(k in text for k in ("yatırım", "kapasite", "teşvik", "çed", "tesis", "fabrika", "ges", "res")):
+        category = "Yatırım & Kapasite"
+    elif any(k in text for k in ("tahvil", "bono", "ihraç", "borçlanma", "kredi", "sermaye piyasası aracı", "sendikasyon")):
+        category = "Finansman & İhraç"
+    elif any(k in text for k in ("trafik", "yolcu", "üretim", "satış hacmi", "bakım", "derecelendirme")):
+        category = "Operasyonel Veri"
+    else:
+        category = "Özel Durum Açıklaması"
+
+    # 2. Finansal Duygu & Skorlama
+    risk_keywords = (
+        "idari para cezası", "para cezası", "dava", "üretim dur", "faaliyet dur",
+        "kredi notu düş", "negatif görünüm", "borç yapılandırma", "iflas", "konkordato",
+        "sermaye azaltım", "zarar", "grev", "yangın", "iptal edildi", "fesih", "haciz",
+        "tedbir", "devre kesici", "brüt takas",
+    )
+    pos_keywords = (
+        "yeni iş ilişkisi", "sözleşme imzalan", "ihale kazan", "sipariş", "temettü",
+        "kâr payı dağıtım", "kar payı dağıtım", "geri alım", "teşvik belgesi",
+        "kapasite artış", "çed olumlu", "kredi notu art", "pozitif görünüm",
+        "yeşil tahvil", "bedelsiz sermaye", "derecelendirme notu", "kurumsal yönetim",
+    )
+
+    if any(k in text for k in risk_keywords):
+        return category, "Riskli", -0.68
+    if any(k in text for k in pos_keywords):
+        return category, "Pozitif", 0.72
+    return category, "Nötr", 0.12
+
+
+def parse_kap_api_item(raw_item: Dict[str, Any], member_type: str = "IGS", source: str = "kap_live") -> Optional[Dict[str, Any]]:
+    """Resmi KAP Next.js API yanıtındaki tek bir kaydı standart kart sözlüğüne dönüştürür."""
+    basic = raw_item.get("disclosureBasic") if isinstance(raw_item, dict) else None
+    if not isinstance(basic, dict):
+        return None
+
+    disc_index = basic.get("disclosureIndex")
+    if not disc_index:
+        return None
+
+    raw_stock = (basic.get("stockCode") or "").strip()
+    # Bazı bildirimlerde virgüllü çoklu kod gelir (örn: "THYAO, TAVHL") -> ilk kodu ana ticker al
+    primary_ticker = raw_stock.split(",")[0].strip().upper() if raw_stock else ("SPK/YF" if member_type == "YF" else "KAP")
+    company_title = (basic.get("companyTitle") or "").strip()
+    comp_name = TICKER_TO_COMPANY.get(primary_ticker, company_title or primary_ticker)
+
+    title = (basic.get("title") or "KAP Bildirimi").strip()
+    summary = (basic.get("summary") or "").strip()
+    if not summary or summary.lower() == title.lower():
+        summary = f"{company_title or comp_name} tarafından yayımlanan resmi {basic.get('disclosureClass') or 'KAP'} bildirimi."
+
+    publish_date = (basic.get("publishDate") or "").strip()
+    category, sentiment, score = classify_kap_disclosure(
+        title=title,
+        summary=summary,
+        disclosure_class=str(basic.get("disclosureClass") or "ODA"),
+        member_type=member_type,
+    )
+
+    return {
+        "id": str(disc_index),
+        "ticker": primary_ticker,
+        "all_tickers": [t.strip().upper() for t in raw_stock.split(",") if t.strip()],
+        "company_name": comp_name,
+        "title": title,
+        "category": category,
+        "disclosure_class": str(basic.get("disclosureClass") or "ODA"),
+        "summary": summary,
+        "sentiment": sentiment,
+        "sentiment_score": score,
+        "badge_html": _render_sentiment_badge(sentiment),
+        "time_str": publish_date or datetime.now().strftime("%d.%m.%Y %H:%M"),
+        "kap_url": f"https://www.kap.org.tr/tr/Bildirim/{disc_index}",
+        "source": source,
+    }
+
+
+def _fetch_kap_raw_from_api(days_back: int = 7, member_type: str = "IGS") -> List[Dict[str, Any]]:
+    end_dt = datetime.now()
+    start_dt = end_dt - timedelta(days=max(1, min(int(days_back), 30)))
+    payload = {
+        "fromDate": start_dt.strftime("%d.%m.%Y"),
+        "toDate": end_dt.strftime("%d.%m.%Y"),
+        "memberTypes": [member_type],
+    }
+    resp = requests.post(KAP_LIVE_API_URL, headers=KAP_LIVE_HEADERS, json=payload, timeout=8)
+    resp.raise_for_status()
+    raw_list = resp.json()
+    if not isinstance(raw_list, list):
+        raise ValueError("KAP API beklenmeyen yanıt formatı döndürdü.")
+
+    parsed: List[Dict[str, Any]] = []
+    for raw in raw_list:
+        item = parse_kap_api_item(raw, member_type=member_type, source="kap_live")
+        if item is not None:
+            parsed.append(item)
+    return parsed
+
+
+def fetch_live_kap_disclosures(
+    days_back: int = 7,
+    member_type: str = "IGS",
+    force_refresh: bool = False,
+) -> Tuple[List[Dict[str, Any]], str]:
+    """
+    Resmi KAP API'den canlı bildirimleri çeker; Circuit Breaker + SQLite WAL önbelleğiyle
+    ağ kesintilerine karşı %100 dayanıklı çalışır.
+
+    Returns:
+        (items, source_tag) -> source_tag: 'kap_live' | 'kap_sqlite_cache' | 'fallback_archive'
+    """
+    cache_key = f"kap:{member_type}:{int(days_back)}"
+
+    if not force_refresh:
+        fresh = _read_kap_sqlite_cache(cache_key, max_age_sec=300.0)
+        if fresh is not None:
+            items_cached, _ = fresh
+            for it in items_cached:
+                it["source"] = "kap_sqlite_cache"
+            return items_cached, "kap_sqlite_cache"
+
+    if force_refresh:
+        KAP_API_BREAKER.reset()
+
+    def _stale_or_empty() -> List[Dict[str, Any]]:
+        stale = _read_kap_sqlite_cache(cache_key, max_age_sec=None)
+        if stale is not None:
+            items_s, _ = stale
+            for it in items_s:
+                it["source"] = "kap_sqlite_cache"
+            return items_s
+        return []
+
+    items, src_tag = KAP_API_BREAKER.call_with_fallback(
+        cache_key=cache_key,
+        fetcher=lambda: _fetch_kap_raw_from_api(days_back=days_back, member_type=member_type),
+        fallback_fn=_stale_or_empty,
+        ttl_seconds=0.0 if force_refresh else 300.0,
+    )
+
+    if src_tag in ("live", "cache_fresh") and items:
+        _write_kap_sqlite_cache(cache_key, items)
+        return items, "kap_live"
+    if items:
+        return items, "kap_sqlite_cache"
+    return [], "fallback_archive"
 
 
 CURATED_DISCLOSURES_TEMPLATE: List[Dict[str, Any]] = [
@@ -155,45 +422,71 @@ def get_company_kap_url(ticker: str) -> str:
 def get_recent_kap_disclosures(
     ticker_filter: Optional[str] = None,
     category_filter: Optional[str] = None,
-    limit: int = 20
+    limit: int = 25,
+    scope: str = "BIST 100",
+    days_back: int = 7,
+    allow_live: bool = True,
+    force_refresh: bool = False,
 ) -> List[Dict[str, Any]]:
     """
-    KAP bildirim akışını filtreler ve analist arayüzü için biçimlendirir.
+    Canlı resmi KAP API bildirim akışını kapsam (BIST 100 / Tüm BIST / TEFAS Fon & SPK),
+    şirket ve kategoriye göre filtreleyerek analist arayüzü için döndürür.
+    Ağ erişimi kesilirse son SQLite canlı snapshot'ına, o da yoksa yedek arşive düşer.
     """
+    clean_ticker = (
+        ticker_filter.upper().replace(".IS", "").strip()
+        if ticker_filter and ticker_filter != "Tümü"
+        else None
+    )
+    is_fund_scope = "fon" in (scope or "").lower() or (scope or "").upper() == "YF"
+    member_type = "YF" if is_fund_scope else "IGS"
+    bist100_only = (scope == "BIST 100") and not is_fund_scope
+    bist100_set = set(TICKER_TO_COMPANY.keys())
+
+    # 1. Canlı KAP API (+ SQLite WAL önbellek) akışını dene
+    if allow_live:
+        live_items, _src = fetch_live_kap_disclosures(
+            days_back=days_back,
+            member_type=member_type,
+            force_refresh=force_refresh,
+        )
+        if live_items:
+            filtered: List[Dict[str, Any]] = []
+            for item in live_items:
+                item_tickers = item.get("all_tickers") or [item.get("ticker", "")]
+                if bist100_only and not clean_ticker:
+                    if not any(t in bist100_set for t in item_tickers):
+                        continue
+                if clean_ticker:
+                    if clean_ticker not in item_tickers and clean_ticker != item.get("ticker"):
+                        continue
+                if category_filter and category_filter != "Tümü":
+                    cat_l = category_filter.lower()
+                    if cat_l not in (item.get("category") or "").lower() and cat_l not in (item.get("title") or "").lower():
+                        continue
+                filtered.append(item)
+                if len(filtered) >= limit:
+                    break
+            return filtered
+
+    # 2. En son çare yedek arşiv (ağ tamamen kapalı ve SQLite boşsa)
     now = datetime.now()
     results = []
-
-    clean_ticker = ticker_filter.upper().replace(".IS", "").strip() if ticker_filter and ticker_filter != "Tümü" else None
-
     for item in CURATED_DISCLOSURES_TEMPLATE:
         item_ticker = item["ticker"]
-
-        # Ticker Filtresi
         if clean_ticker and item_ticker != clean_ticker:
             continue
-
-        # Kategori Filtresi
         if category_filter and category_filter != "Tümü":
             if category_filter.lower() not in item["category"].lower():
                 continue
 
-        # Gerçek KAP bildirim tarihi
         time_str = item.get("actual_date")
         if not time_str:
             pub_time = now - timedelta(hours=item.get("hours_ago", 1))
             time_str = pub_time.strftime("%d.%m.%Y %H:%M")
 
         comp_name = TICKER_TO_COMPANY.get(item_ticker, item_ticker)
-
-        # Rozet HTML'i
         sent = item["sentiment"]
-        if sent == "Pozitif":
-            badge_html = '<span style="background: rgba(16, 185, 129, 0.18); color: #10B981; border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">🟢 POZİTİF</span>'
-        elif sent == "Riskli":
-            badge_html = '<span style="background: rgba(239, 68, 68, 0.18); color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">🔴 RİSKLİ</span>'
-        else:
-            badge_html = '<span style="background: rgba(245, 158, 11, 0.18); color: #F59E0B; border: 1px solid rgba(245, 158, 11, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">🟡 NÖTR</span>'
-
         results.append({
             "id": item["id"],
             "ticker": item_ticker,
@@ -203,14 +496,13 @@ def get_recent_kap_disclosures(
             "summary": item["summary"],
             "sentiment": sent,
             "sentiment_score": item["sentiment_score"],
-            "badge_html": badge_html,
+            "badge_html": _render_sentiment_badge(sent),
             "time_str": time_str,
-            "kap_url": get_company_kap_url(item_ticker)
+            "kap_url": get_company_kap_url(item_ticker),
+            "source": "fallback_archive",
         })
-
         if len(results) >= limit:
             break
-
     return results
 
 

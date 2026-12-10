@@ -54,8 +54,10 @@ if not hasattr(src.visualizations, "create_fund_spider_chart"):
     importlib.reload(src.visualizations)
 if not hasattr(src.integration.report_generator, "resolve_valuation_multiples"):
     importlib.reload(src.integration.report_generator)
-if not hasattr(src.network, "ExternalServiceCircuitBreaker"):
+if not hasattr(src.network, "ExternalServiceCircuitBreaker") or not hasattr(src.network, "KAP_API_BREAKER"):
     importlib.reload(src.network)
+if not hasattr(src.kap_feed, "fetch_live_kap_disclosures"):
+    importlib.reload(src.kap_feed)
 
 from src.rag.engine import FinancialRAGEngine
 from src.data_collection.kap_downloader import BIST_100_COMPANIES, download_company_annual_report
@@ -671,6 +673,24 @@ def get_cached_heatmap_dataset():
 @st.cache_data(ttl=300, show_spinner=False)
 def get_cached_screener_universe():
     return build_screener_universe()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_kap_disclosures(
+    ticker_filter: str,
+    category_filter: str,
+    scope: str,
+    days_back: int,
+    limit: int = 30,
+) -> List[Dict[str, Any]]:
+    return get_recent_kap_disclosures(
+        ticker_filter=ticker_filter,
+        category_filter=category_filter,
+        scope=scope,
+        days_back=days_back,
+        limit=limit,
+        allow_live=True,
+    )
 
 
 def lock_plotly_chart_interactions(fig: go.Figure) -> go.Figure:
@@ -2232,33 +2252,107 @@ elif active_module == "🗺️ Piyasa Haritası & Screener":
 
 # --- 6. SEKME: CANLI KAP BİLDİRİMLERİ ---
 elif active_module == "📢 Canlı KAP Akışı & Radar":
-    st.markdown("### 📢 Canlı KAP Bildirimleri & Son Dakika Fırsat Radarı")
-    st.caption("Borsa İstanbul şirketlerinin Kamuyu Aydınlatma Platformu'nda (KAP) yayımlanan son dakika bildirimleri ve anlık yapay zeka duygu analizi.")
+    st.markdown("### 📢 Canlı KAP Bildirimleri & Fırsat Radarı")
+    st.caption("Kamuyu Aydınlatma Platformu (kap.org.tr) resmi API'sinden gerçek zamanlı şirket, özel durum (ÖDA), finansal rapor ve TEFAS fon bildirimleri.")
+
+    top_k1, top_k2, top_k3 = st.columns([1.4, 1.0, 0.8])
+    with top_k1:
+        kap_scope = st.radio(
+            "📡 Bildirim Kapsamı",
+            options=["BIST 100", "Tüm BIST (500+)", "💼 TEFAS Fon & SPK"],
+            horizontal=True,
+            key="kap_scope_radio",
+        )
+    with top_k2:
+        kap_days_label = st.selectbox(
+            "📅 Tarih Aralığı",
+            options=["Son 1 Gün", "Son 3 Gün", "Son 7 Gün", "Son 30 Gün"],
+            index=2,
+            key="kap_days_sel",
+        )
+        kap_days_map = {"Son 1 Gün": 1, "Son 3 Gün": 3, "Son 7 Gün": 7, "Son 30 Gün": 30}
+        kap_days_val = kap_days_map[kap_days_label]
+    with top_k3:
+        st.markdown("<div style='height: 26px;'></div>", unsafe_allow_html=True)
+        force_kap_refresh = st.button("🔄 Canlı Yenile", key="btn_kap_live_refresh", use_container_width=True)
 
     col_kf1, col_kf2 = st.columns([1, 1])
     with col_kf1:
-        kap_ticker_filter = st.selectbox(
-            "🔍 Şirket Filtrele",
-            options=["Tümü"] + sorted(list(BIST_100_COMPANIES.keys())),
-            index=0,
-            key="kap_filter_ticker"
-        )
+        if kap_scope == "BIST 100":
+            kap_ticker_filter = st.selectbox(
+                "🔍 Şirket Filtrele",
+                options=["Tümü"] + sorted(list(BIST_100_COMPANIES.keys())),
+                index=0,
+                key="kap_filter_ticker",
+            )
+        else:
+            kap_ticker_filter = st.text_input(
+                "🔍 Hisse / Fon Kodu Ara (Opsiyonel, örn: PGSUS, KCHOL, AFA)",
+                value="",
+                key="kap_filter_text_code",
+            ).upper().strip() or "Tümü"
     with col_kf2:
         kap_cat_filter = st.selectbox(
             "🏷️ Kategori",
-            options=["Tümü", "Yeni İş İlişkisi", "Temettü", "Operasyonel", "Yatırım", "Finansman"],
+            options=[
+                "Tümü",
+                "Yeni İş İlişkisi",
+                "Temettü",
+                "Finansal Rapor",
+                "Yatırım",
+                "Finansman",
+                "Pay Alım",
+                "Operasyonel",
+                "Özel Durum",
+                "SPK / Fon",
+            ],
             index=0,
-            key="kap_filter_cat"
+            key="kap_filter_cat",
         )
 
-    disclosures = get_recent_kap_disclosures(ticker_filter=kap_ticker_filter, category_filter=kap_cat_filter)
+    if force_kap_refresh:
+        get_cached_kap_disclosures.clear()
+        disclosures = get_recent_kap_disclosures(
+            ticker_filter=kap_ticker_filter,
+            category_filter=kap_cat_filter,
+            scope=kap_scope,
+            days_back=kap_days_val,
+            limit=30,
+            allow_live=True,
+            force_refresh=True,
+        )
+    else:
+        disclosures = get_cached_kap_disclosures(
+            ticker_filter=kap_ticker_filter,
+            category_filter=kap_cat_filter,
+            scope=kap_scope,
+            days_back=kap_days_val,
+            limit=30,
+        )
+
+    src_mode = disclosures[0].get("source", "kap_live") if disclosures else "kap_live"
+    if src_mode == "kap_live":
+        src_badge = "🟢 Canlı KAP API Bağlı"
+    elif src_mode == "kap_sqlite_cache":
+        src_badge = "🟢 Canlı KAP Önbellek (5 dk TTL)"
+    else:
+        src_badge = "🟡 Yedek Arşiv Modu (KAP API geçici erişilemedi)"
+
+    st.markdown(
+        f"<div style='font-size:0.78rem; color:#94A3B8; margin-bottom:10px;'>"
+        f"<b>{src_badge}</b> &nbsp;•&nbsp; Kapsam: <b>{kap_scope}</b> ({kap_days_label}) "
+        f"&nbsp;•&nbsp; Listelenen: <b>{len(disclosures)} bildirim</b>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
 
     if disclosures:
         for item in disclosures:
+            btn_label = f"📄 Bildirimi KAP'ta Aç (#{item['id']}) ↗" if "/Bildirim/" in item.get("kap_url", "") else f"🏢 {item['ticker']} Resmi KAP Bildirimleri ↗"
             st.markdown(f"""
             <div style="background: #0D1422; border: 1px solid #182236; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <span style="font-weight: 800; font-size: 0.95rem; color: #38BDF8;">{item['ticker']}</span>
                         <span style="color: #94A3B8; font-size: 0.82rem;">{item['company_name']}</span>
                         <span style="background: rgba(148, 163, 184, 0.1); color: #94A3B8; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem;">{item['category']}</span>
@@ -2275,12 +2369,12 @@ elif active_module == "📢 Canlı KAP Akışı & Radar":
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: #64748B;">
                     <span>📅 Bildirim Tarihi: {item['time_str']}</span>
-                    <a href="{item['kap_url']}" target="_blank" style="color: #38BDF8; text-decoration: none; font-weight: 600; background: rgba(56, 189, 248, 0.08); padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.25);">🏢 {item['ticker']} Resmi KAP Bildirimleri ↗</a>
+                    <a href="{item['kap_url']}" target="_blank" style="color: #38BDF8; text-decoration: none; font-weight: 600; background: rgba(56, 189, 248, 0.08); padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.25);">{btn_label}</a>
                 </div>
             </div>
             """, unsafe_allow_html=True)
     else:
-        st.info("Seçili filtrelere uygun KAP bildirimi bulunamadı.")
+        st.info("Seçili tarih aralığı ve filtrelere uygun KAP bildirimi bulunamadı. Tarih aralığını genişletebilir veya kapsamı 'Tüm BIST (500+)' yapabilirsiniz.")
 
 
 
