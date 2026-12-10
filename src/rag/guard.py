@@ -17,8 +17,15 @@ class HallucinationGuard:
     )
 
     def extract_numerical_claims(self, text: str) -> List[str]:
-        """Üretilen yanıttaki tüm sayısal ve oransal finansal iddiaları çıkarır."""
-        raw_matches = self.NUMBER_PATTERN.findall(text)
+        """Üretilen yanıttaki (görünür gövde) tüm sayısal ve oransal finansal iddiaları çıkarır."""
+        # <think>...</think> iç muhakeme bloğunu hariç tut; tarih/saat ve gösterge adlarını (RSI(14), SMA50/200, 52H) temizle
+        visible = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL | re.IGNORECASE)
+        visible = re.sub(r"https?://\S+", " ", visible)
+        visible = re.sub(r"\b20\d{2}-\d{2}-\d{2}\b", " ", visible)
+        visible = re.sub(r"\b\d{1,2}\.\d{1,2}\.20\d{2}\b", " ", visible)
+        visible = re.sub(r"\b\d{1,2}:\d{2}\b", " ", visible)
+        visible = re.sub(r"\b(?:RSI\s*\(?14\)?|SMA\s*(?:20|50|200)|52\s*[Hh](?:afta|aftalık)?)\b", " ", visible, flags=re.IGNORECASE)
+        raw_matches = self.NUMBER_PATTERN.findall(visible)
         cleaned = []
         for m in raw_matches:
             item = m.strip()
@@ -89,8 +96,16 @@ class HallucinationGuard:
         score = round(verified_count / total, 2) if total > 0 else 1.0
         is_safe = score >= 0.85
 
+        has_pdf_source = any(
+            str(d.metadata.get("file_name", "")).lower().endswith(".pdf")
+            for d in sources
+        )
+
         if score == 1.0:
-            badge = f"🛡️ %100 Resmi KAP Raporuyla Doğrulandı ({verified_count}/{total} Finansal Veri)"
+            if has_pdf_source:
+                badge = f"🛡️ %100 Resmi KAP Raporuyla Doğrulandı ({verified_count}/{total} Finansal Veri)"
+            else:
+                badge = f"🛡️ %100 Canlı Piyasa, KAP & Kantitatif Veriyle Doğrulandı ({verified_count}/{total} Finansal Veri)"
         elif score >= 0.80:
             badge = f"✓ Yüksek Güvenilirlik ({verified_count}/{total} Doğrulandı)"
         else:

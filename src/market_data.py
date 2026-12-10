@@ -70,8 +70,13 @@ def fetch_ticker_market_data(
             metrics["status"] = "no_data"
             return None, metrics
 
-        # İndeksi datetime formatına garanti et
+        # İndeksi datetime formatına garanti et ve boş/NaN kapanış satırlarını (seans öncesi/gece yarısı) temizle
         df.index = pd.to_datetime(df.index)
+        if "Close" in df.columns:
+            df = df.dropna(subset=["Close"])
+        if df.empty:
+            metrics["status"] = "no_data"
+            return None, metrics
 
         # Teknik göstergeler
         df["SMA20"] = df["Close"].rolling(window=20).mean()

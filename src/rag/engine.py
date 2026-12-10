@@ -1,7 +1,9 @@
 import logging
+import math
 import os
 import re
-from typing import List, Dict, Any, Optional, Generator
+import time
+from typing import List, Dict, Any, Optional, Generator, Tuple
 
 logger = logging.getLogger(__name__)
 from langchain_community.vectorstores import FAISS
@@ -91,6 +93,9 @@ class FinancialRAGEngine:
     # Sağlayıcılar (mg_llm <-> gemini) arası geçişte FAISS/BM25 indeksini sıfırdan
     # yüklememek için dosya değiştirme zamanına (mtime) bağlı süreç-içi paylaşılan önbellek
     _SHARED_INDEX_CACHE: Dict[str, Any] = {}
+    # Tekrar eden canlı piyasa + KAP çağrılarında gecikmeyi önlemek için 5 dakikalık TTL önbelleği
+    _LIVE_BUNDLE_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+    _LIVE_BUNDLE_TTL_SECONDS: float = 300.0
 
     def _load_vectorstore(self):
         """FAISS vektör veritabanını ve BM25 seyrek indeksini paylaşılan önbellekle yükler."""
@@ -437,6 +442,386 @@ class FinancialRAGEngine:
 
         return stitched_docs
 
+    def _collect_live_ticker_bundle(self, ticker: str) -> Dict[str, Any]:
+        """
+        Tek bir BIST 100 hissesi için tüm canlı ve deterministik veri kaynaklarını toplar:
+        1. Canlı Yahoo Finance piyasa verisi (Fiyat, %Değişim, 52H, Piyasa Değeri, F/K, PD/DD, RSI, SMA50/200)
+        2. Canlı kap.org.tr son bildirimleri (doğrudan tıklanabilir linkleriyle)
+        3. Deterministik DuPont 3-Aşamalı ROE ve Altman Z-Skoru
+        4. Doğrulanmış Temel Araştırma Raporu (reports/{TICKER}_latest.json)
+        5 dk süreç-içi TTL önbelleğiyle arayüzü yavaşlatmaz.
+        """
+        import json
+        from src.config import REPORTS_DIR, get_company_for_ticker
+        from src.tools.financial_tools import tool_calculate_dupont, tool_calculate_altman_z
+
+        sym = (ticker or "").upper().replace(".IS", "").strip()
+        if not sym:
+            return {}
+
+        now = time.time()
+        cached = FinancialRAGEngine._LIVE_BUNDLE_CACHE.get(sym)
+        if cached and (now - cached[0]) < FinancialRAGEngine._LIVE_BUNDLE_TTL_SECONDS:
+            return cached[1]
+
+        comp_name = get_company_for_ticker(sym) or sym
+        bundle: Dict[str, Any] = {
+            "ticker": sym,
+            "company_name": comp_name,
+            "market": {},
+            "kap_disclosures": [],
+            "dupont": {},
+            "altman": {},
+            "report": {},
+            "structured_sources": [],
+            "context_text": "",
+        }
+
+        structured_sources: List[Dict[str, str]] = []
+        ctx_sections: List[str] = []
+
+        # 1. Canlı Piyasa Verisi (Yahoo Finance)
+        try:
+            from src.market_data import fetch_ticker_market_data
+            _df, m_metrics = fetch_ticker_market_data(sym, period="6mo")
+            raw_price = m_metrics.get("current_price") if isinstance(m_metrics, dict) else None
+            if isinstance(m_metrics, dict) and isinstance(raw_price, (int, float)) and math.isfinite(float(raw_price)):
+                bundle["market"] = m_metrics
+                price = float(raw_price)
+                raw_chg = m_metrics.get("change_pct")
+                chg = float(raw_chg) if isinstance(raw_chg, (int, float)) and math.isfinite(float(raw_chg)) else 0.0
+                lo52 = m_metrics.get("fifty_two_week_low")
+                hi52 = m_metrics.get("fifty_two_week_high")
+                mcap = m_metrics.get("market_cap_str", "Veri Yok")
+                pe_live = m_metrics.get("pe_ratio")
+                pb_live = m_metrics.get("pb_ratio")
+                rsi = m_metrics.get("rsi_14")
+                sma50 = m_metrics.get("sma_50")
+                sma200 = m_metrics.get("sma_200")
+
+                mkt_lines = [
+                    f"--- [CANLI PİYASA VERİSİ ({sym}.IS — Yahoo Finance)] ---",
+                    f"• Güncel Fiyat: {price:.2f} TL (Günlük Değişim: %{chg:+.2f}) | Piyasa Değeri: {mcap}",
+                ]
+                if lo52 is not None and hi52 is not None:
+                    mkt_lines.append(f"• 52 Haftalık Aralık: {float(lo52):.2f} TL – {float(hi52):.2f} TL")
+                ratio_parts = []
+                if pe_live is not None:
+                    ratio_parts.append(f"Canlı F/K: {pe_live}")
+                if pb_live is not None:
+                    ratio_parts.append(f"Canlı PD/DD: {pb_live}")
+                if rsi is not None:
+                    ratio_parts.append(f"RSI(14): {float(rsi):.1f}")
+                if sma50 is not None:
+                    trend_50 = "Üzerinde" if price >= float(sma50) else "Altında"
+                    ratio_parts.append(f"SMA50: {float(sma50):.2f} TL ({trend_50})")
+                if sma200 is not None:
+                    trend_200 = "Üzerinde" if price >= float(sma200) else "Altında"
+                    ratio_parts.append(f"SMA200: {float(sma200):.2f} TL ({trend_200})")
+                if ratio_parts:
+                    mkt_lines.append("• Değerleme & Teknik: " + " | ".join(ratio_parts))
+                ctx_sections.append("\n".join(mkt_lines))
+
+                detail_bits = [f"Fiyat: {price:.2f} TL (%{chg:+.2f})"]
+                if pe_live is not None:
+                    detail_bits.append(f"F/K: {pe_live}")
+                if pb_live is not None:
+                    detail_bits.append(f"PD/DD: {pb_live}")
+                if rsi is not None:
+                    detail_bits.append(f"RSI(14): {float(rsi):.1f}")
+                structured_sources.append({
+                    "type": "market_data",
+                    "badge": "📈 Canlı Piyasa",
+                    "title": f"Yahoo Finance ({sym}.IS)",
+                    "detail": " | ".join(detail_bits),
+                    "url": f"https://finance.yahoo.com/quote/{sym}.IS",
+                })
+        except Exception as exc:
+            logger.debug(f"[RAGEngine] Canlı piyasa verisi çekilemedi ({sym}): {exc}")
+
+        # 2. Canlı KAP Bildirimleri (kap.org.tr API)
+        try:
+            from src.kap_feed import get_recent_kap_disclosures
+            kap_list = get_recent_kap_disclosures(ticker=sym, limit=3) or []
+            if kap_list:
+                bundle["kap_disclosures"] = kap_list
+                kap_lines = [f"--- [CANLI KAP BİLDİRİMLERİ ({sym} — kap.org.tr)] ---"]
+                for k_item in kap_list[:3]:
+                    dt = k_item.get("Tarih", "")
+                    cat = k_item.get("Kategori", "KAP")
+                    title = k_item.get("Başlık", "")
+                    imp = k_item.get("Etki", "Nötr")
+                    link = k_item.get("Link", "")
+                    if title:
+                        kap_lines.append(f"• [{dt}] ({cat} | {imp}) {title}")
+                        structured_sources.append({
+                            "type": "kap_live",
+                            "badge": "📰 Canlı KAP",
+                            "title": f"{sym} — {cat} ({dt})",
+                            "detail": title,
+                            "url": link,
+                        })
+                if len(kap_lines) > 1:
+                    ctx_sections.append("\n".join(kap_lines))
+        except Exception as exc:
+            logger.debug(f"[RAGEngine] Canlı KAP bildirimi çekilemedi ({sym}): {exc}")
+
+        # 3. Doğrulanmış Temel Araştırma Raporu (reports/{TICKER}_latest.json)
+        try:
+            report_file = REPORTS_DIR / f"{sym}_latest.json"
+            if report_file.exists():
+                with open(report_file, "r", encoding="utf-8") as rf:
+                    rep = json.load(rf)
+                bundle["report"] = rep
+                if rep.get("company_name"):
+                    bundle["company_name"] = rep["company_name"]
+                km = rep.get("key_metrics", {}) or {}
+                pe_rep = km.get("pe_ratio")
+                pb_rep = km.get("pb_ratio")
+                rep_lines = [
+                    f"--- [DOĞRULANMIŞ TEMEL ARAŞTIRMA RAPORU ({sym} — {bundle['company_name']})] ---",
+                    f"• Rapor Tarihi: {rep.get('report_date', '-')} | Piyasa Duygu Skoru: {rep.get('sentiment_label', 'Nötr')} ({rep.get('sentiment_score', 0.0):+.2f})",
+                    f"• Rapor Rasyoları: F/K = {pe_rep if pe_rep is not None else 'N/A'} | PD/DD = {pb_rep if pb_rep is not None else 'N/A'} | Kâr Marjı Trendi: {km.get('net_profit_margin_trend', '-')} | Borçluluk: {km.get('debt_to_equity', '-')}",
+                ]
+                if rep.get("fundamental_summary"):
+                    rep_lines.append(f"• Temel Analiz Özeti: {rep['fundamental_summary']}")
+                cats = rep.get("catalysts") or []
+                if cats:
+                    rep_lines.append("• Büyüme Katalizörleri: " + " | ".join(cats[:2]))
+                risks = rep.get("risk_factors") or []
+                if risks:
+                    rep_lines.append("• Temel Risk Faktörleri: " + " | ".join(risks[:2]))
+                ctx_sections.append("\n".join(rep_lines))
+                structured_sources.append({
+                    "type": "report",
+                    "badge": "📑 Temel Rapor",
+                    "title": f"{sym}_latest.json ({rep.get('report_date', '-')})",
+                    "detail": f"Duygu: {rep.get('sentiment_label', 'Nötr')} ({rep.get('sentiment_score', 0.0):+.2f}) | Kâr Marjı: {km.get('net_profit_margin_trend', '-')}",
+                    "url": "",
+                })
+        except Exception as exc:
+            logger.debug(f"[RAGEngine] Temel rapor okunamadı ({sym}): {exc}")
+
+        # 4. Deterministik DuPont & Altman Z-Skoru
+        try:
+            dup = tool_calculate_dupont(sym)
+            alt = tool_calculate_altman_z(sym)
+            bundle["dupont"] = dup
+            bundle["altman"] = alt
+            q_lines = [
+                f"--- [DETERMİNİSTİK FİNANSAL HESAPLAMA ({sym})] ---",
+                f"• DuPont 3-Aşamalı ROE: %{dup['roe_pct']} (Net Kâr Marjı: %{dup['net_profit_margin_pct']} × Aktif Devir Hızı: {dup['asset_turnover']}x × Finansal Kaldıraç: {dup['equity_multiplier']}x)",
+                f"• Ana Kârlılık Sürücüsü (Driver): {dup['driver']} — {dup['quality_assessment']}",
+                f"• Altman Z-Skoru: {alt['z_score']} ({alt['zone']}) — {alt['interpretation']}",
+            ]
+            ctx_sections.append("\n".join(q_lines))
+            structured_sources.append({
+                "type": "quant",
+                "badge": "🧮 Kantitatif Motor",
+                "title": f"DuPont & Altman Z ({sym})",
+                "detail": f"ROE: %{dup['roe_pct']} | Net Marj: %{dup['net_profit_margin_pct']} | Altman Z: {alt['z_score']} ({alt['zone']})",
+                "url": "",
+            })
+        except Exception as exc:
+            logger.debug(f"[RAGEngine] Quant hesaplama hatası ({sym}): {exc}")
+
+        bundle["structured_sources"] = structured_sources
+        bundle["context_text"] = "\n\n".join(ctx_sections)
+        FinancialRAGEngine._LIVE_BUNDLE_CACHE[sym] = (now, bundle)
+        return bundle
+
+    @staticmethod
+    def _build_verified_bulletin_header(bundle: Dict[str, Any]) -> str:
+        """
+        Tekil hisse yorumlarında yanıtın üstüne yerleştirilen %100 doğrulanmış
+        Canlı Piyasa & Temel Göstergeler Tablosu + Son Canlı KAP Bildirimleri bloğunu üretir.
+        """
+        if not bundle:
+            return ""
+
+        sym = bundle.get("ticker", "")
+        comp = bundle.get("company_name", sym)
+        mkt = bundle.get("market") or {}
+        rep = bundle.get("report") or {}
+        km = rep.get("key_metrics") or {}
+        dup = bundle.get("dupont") or {}
+        alt = bundle.get("altman") or {}
+        kaps = bundle.get("kap_disclosures") or []
+
+        # Canlı veriyi önceliklendir, eksikse doğrulanmış rapordan tamamla
+        pe_val = mkt.get("pe_ratio") if mkt.get("pe_ratio") is not None else km.get("pe_ratio")
+        pb_val = mkt.get("pb_ratio") if mkt.get("pb_ratio") is not None else km.get("pb_ratio")
+
+        rows = []
+        raw_p = mkt.get("current_price")
+        if isinstance(raw_p, (int, float)) and math.isfinite(float(raw_p)):
+            price = float(raw_p)
+            raw_c = mkt.get("change_pct")
+            chg = float(raw_c) if isinstance(raw_c, (int, float)) and math.isfinite(float(raw_c)) else 0.0
+            rows.append(f"| **Güncel Fiyat (Canlı)** | **{price:.2f} TL** (Günlük: **%{chg:+.2f}**) |")
+        if mkt.get("fifty_two_week_low") is not None and mkt.get("fifty_two_week_high") is not None:
+            rows.append(f"| **52 Haftalık Aralık** | {float(mkt['fifty_two_week_low']):.2f} TL – {float(mkt['fifty_two_week_high']):.2f} TL |")
+        if mkt.get("market_cap_str") and mkt.get("market_cap_str") != "Veri Yok":
+            rows.append(f"| **Piyasa Değeri** | {mkt['market_cap_str']} |")
+
+        fk_str = f"{pe_val}" if pe_val is not None else "N/A"
+        pddd_str = f"{pb_val}" if pb_val is not None else "N/A"
+        rows.append(f"| **Değerleme (F/K · PD/DD)** | F/K: **{fk_str}** · PD/DD: **{pddd_str}** |")
+
+        if mkt.get("rsi_14") is not None:
+            rsi_val = float(mkt["rsi_14"])
+            sma50 = mkt.get("sma_50")
+            sma_note = ""
+            if sma50 is not None and mkt.get("current_price") is not None:
+                pos = "SMA50 üzerinde" if float(mkt["current_price"]) >= float(sma50) else "SMA50 altında"
+                sma_note = f" · {pos} ({float(sma50):.2f} TL)"
+            rows.append(f"| **Teknik Görünüm (RSI 14)** | **{rsi_val:.1f}**{sma_note} |")
+
+        if dup:
+            rows.append(
+                f"| **DuPont Özkaynak Kârlılığı (ROE)** | **%{dup['roe_pct']}** "
+                f"(Net Marj: %{dup['net_profit_margin_pct']} × Devir: {dup['asset_turnover']}x × Kaldıraç: {dup['equity_multiplier']}x) |"
+            )
+        if alt:
+            rows.append(f"| **Altman Z-Skoru (Sağlamlık)** | **{alt['z_score']}** — {alt['zone']} |")
+        if rep.get("sentiment_label"):
+            rows.append(
+                f"| **Temel Araştırma Görünümü** | **{rep['sentiment_label']}** ({rep.get('sentiment_score', 0.0):+.2f}) · "
+                f"Marj Trendi: {km.get('net_profit_margin_trend', '-')} · Borçluluk: {km.get('debt_to_equity', '-')} |"
+            )
+
+        parts = [
+            f"### 📊 {sym} ({comp}) — Doğrulanmış Canlı Piyasa & Temel Göstergeler",
+            "| Finansal Gösterge | Güncel Değer |",
+            "| :--- | :--- |",
+            *rows,
+        ]
+
+        if kaps:
+            parts.append("")
+            parts.append("#### 📰 Son Canlı KAP Bildirimleri")
+            for k in kaps[:3]:
+                dt = k.get("Tarih", "")
+                cat = k.get("Kategori", "KAP")
+                title = k.get("Başlık", "")
+                link = k.get("Link", "")
+                imp = k.get("Etki", "Nötr")
+                if not title:
+                    continue
+                if link:
+                    parts.append(f"- **[{dt}]** ({cat} · *{imp}*) — [{title}]({link})")
+                else:
+                    parts.append(f"- **[{dt}]** ({cat} · *{imp}*) — {title}")
+
+        return "\n".join(parts)
+
+    @staticmethod
+    def _build_deterministic_commentary(bundle: Dict[str, Any]) -> str:
+        """MG LLM niteliksel yorumunda sayısal sapma olursa doğrulanmış kurumsal değerlendirme paragrafları üretir."""
+        sym = bundle.get("ticker", "")
+        comp = bundle.get("company_name", sym)
+        rep = bundle.get("report") or {}
+        dup = bundle.get("dupont") or {}
+        alt = bundle.get("altman") or {}
+        cats = rep.get("catalysts") or []
+        risks = rep.get("risk_factors") or []
+
+        lines = [f"### 🧠 {sym} Analist Değerlendirmesi & Stratejik Görünüm"]
+        if rep.get("fundamental_summary"):
+            lines.append(rep["fundamental_summary"])
+        if dup:
+            lines.append(
+                f"**Kârlılık Kalitesi:** {comp}, **%{dup['roe_pct']}** özkaynak kârlılığını ağırlıklı olarak "
+                f"**{dup['driver']}** ekseninde üretmektedir. {dup.get('quality_assessment', '')}"
+            )
+        if alt:
+            lines.append(
+                f"**Bilanço Dayanıklılığı:** Altman Z-Skoru **{alt['z_score']}** ({alt['zone']}) seviyesindedir. "
+                f"{alt.get('interpretation', '')}"
+            )
+        if cats:
+            lines.append("**Öne Çıkan Büyüme Katalizörleri:**")
+            for c in cats[:2]:
+                lines.append(f"- {c}")
+        if risks:
+            lines.append("**İzlenmesi Gereken Temel Riskler:**")
+            for r in risks[:2]:
+                lines.append(f"- {r}")
+        return "\n\n".join(lines)
+
+    def _should_use_hybrid_bulletin(
+        self,
+        question: str,
+        detected_tickers: List[str],
+        docs: List[Document],
+        analytic_ctx: str,
+    ) -> bool:
+        """Genel tekil hisse yorum/analiz sorularında Hibrit Kurumsal Bülten modunu etkinleştirir."""
+        if len(detected_tickers) != 1:
+            return False
+        q_lower = self._norm_tr(question)
+        # Karşılaştırma, makro şok, çoklu yıl tablo veya spesifik PDF dipnot/filo soruları kendi özel akışında kalır
+        if any(k in q_lower for k in ("kıyas", "karşılaştır", "vs", "hangisi", "rakip", "makro", "şok", "2020-2026", "çoklu yıl")):
+            return False
+        if docs and any(k in q_lower for k in ("uçak", "filo", "çalışan", "personel", "şube", "dipnot", "sayfa", "kapasite")):
+            return False
+        if "--- [DOĞRULANMIŞ BIST ANALİST REFERANSI] ---" in (analytic_ctx or ""):
+            return False
+        return True
+
+    def _compose_hybrid_bulletin(
+        self,
+        bundle: Dict[str, Any],
+        llm_raw_commentary: str,
+        question: str,
+    ) -> str:
+        """
+        Üstte %100 doğrulanmış canlı metrik tablosu + canlı KAP akışı,
+        altta MG LLM'in canlı niteliksel Analist Yorumunu birleştirir.
+        """
+        from src.agents.quant_agent import QuantAgent
+
+        sym = bundle.get("ticker", "")
+        header_md = self._build_verified_bulletin_header(bundle)
+        cleaned_llm = self._clean_local_llm_response(llm_raw_commentary or "")
+
+        # <think> bloğunu ayıkla (varsa modelinkini koru, yoksa deterministik QuantAgent üret)
+        think_match = re.search(r"<think>(.*?)</think>", cleaned_llm, flags=re.DOTALL | re.IGNORECASE)
+        llm_body = re.sub(r"<think>.*?</think>", "", cleaned_llm, flags=re.DOTALL | re.IGNORECASE).strip()
+
+        # MG LLM niteliksel yorumunun güvenilirliğini denetle
+        ctx_corpus = (bundle.get("context_text") or "") + "\n" + header_md
+        llm_dec_nums = re.findall(r"\d+\.\d+", llm_body)
+        unverified_nums = [n for n in llm_dec_nums if n not in ctx_corpus]
+        hallucinated_peer = (
+            "Peer Matrix" in llm_body
+            or "Karşılaştırma" in llm_body
+            or bool(re.search(r"\bvs\.?\s+[A-Z]{4,5}\b", llm_body))
+        )
+
+        if (
+            not llm_body
+            or len(llm_body) < 80
+            or hallucinated_peer
+            or len(unverified_nums) >= 2
+            or "Colab Sunucu İçi Hata" in llm_body
+        ):
+            commentary_md = self._build_deterministic_commentary(bundle)
+            think_block = QuantAgent.build_think_reasoning(question, [sym])
+        else:
+            # Modelin ürettiği akıcı yorumu koru ve kurumsal başlık altında sun
+            if not llm_body.startswith("#"):
+                commentary_md = f"### 🧠 {sym} Analist Değerlendirmesi & Stratejik Görünüm\n\n{llm_body}"
+            else:
+                commentary_md = llm_body
+            # Eğer modelin <think> bloğu temiz ve yeterince uzunsa onu koru, değilse doğrulanmış olanı ekle
+            if think_match and len(think_match.group(1).strip()) >= 25 and not re.search(r"\bvs\.?\s+[A-Z]{4,5}\b", think_match.group(1)):
+                think_block = f"<think>\n{think_match.group(1).strip()}\n</think>"
+            else:
+                think_block = QuantAgent.build_think_reasoning(question, [sym])
+
+        return f"{think_block}\n{header_md}\n\n{commentary_md}".strip()
+
     def _build_verified_analytic_context(self, question: str) -> str:
         """
         Soruda geçen BIST hisse(ler)i için deterministik finansal araçları (DuPont, Altman Z-Skoru,
@@ -553,40 +938,9 @@ class FinancialRAGEngine:
             except Exception:
                 pass
 
-        # 3. Deterministik Finansal Araç Hesaplamaları + Doğrulanmış Temel Araştırma Raporu (BIST 100)
+        # 3. Deterministik Finansal Araç Hesaplamaları + Canlı Piyasa/KAP + Temel Araştırma Raporu (BIST 100)
         if detected_tickers:
             primary = detected_tickers[0]
-            # 3A. reports/{TICKER}_latest.json varsa doğrulanmış temel analiz verisini bağlama ekle
-            try:
-                report_file = REPORTS_DIR / f"{primary}_latest.json"
-                if report_file.exists():
-                    with open(report_file, "r", encoding="utf-8") as rf:
-                        rep = json.load(rf)
-                    km = rep.get("key_metrics", {}) or {}
-                    pe_val = km.get("pe_ratio")
-                    pb_val = km.get("pb_ratio")
-                    rep_lines = [
-                        f"--- [DOĞRULANMIŞ TEMEL ARAŞTIRMA RAPORU ({primary} — {rep.get('company_name', primary)})] ---",
-                        f"• Rapor Tarihi: {rep.get('report_date', '-')} | Piyasa Duygu Skoru: {rep.get('sentiment_label', 'Nötr')} ({rep.get('sentiment_score', 0.0):+.2f})",
-                        f"• Değerleme Rasyoları: F/K = {pe_val if pe_val is not None else 'N/A'} | PD/DD = {pb_val if pb_val is not None else 'N/A'} | Kâr Marjı Trendi: {km.get('net_profit_margin_trend', '-')} | Borçluluk: {km.get('debt_to_equity', '-')}",
-                    ]
-                    if rep.get("fundamental_summary"):
-                        rep_lines.append(f"• Temel Analiz Özeti: {rep['fundamental_summary']}")
-                    cats = rep.get("catalysts") or []
-                    if cats:
-                        rep_lines.append("• Büyüme Katalizörleri: " + " | ".join(cats[:2]))
-                    risks = rep.get("risk_factors") or []
-                    if risks:
-                        rep_lines.append("• Temel Risk Faktörleri: " + " | ".join(risks[:2]))
-                    discs = rep.get("recent_disclosures") or []
-                    if discs:
-                        disc_strs = [f"[{d.get('Tarih', '')}] {d.get('Başlık', '')}" for d in discs[:2] if d.get("Başlık")]
-                        if disc_strs:
-                            rep_lines.append("• Son KAP Bildirimleri: " + " ; ".join(disc_strs))
-                    blocks.append("\n".join(rep_lines))
-            except Exception:
-                pass
-
             try:
                 if len(detected_tickers) >= 2 and any(k in q_lower for k in ("kıyas", "karşılaştır", "vs", "hangisi")):
                     peer_res = tool_compare_peers(detected_tickers[0], detected_tickers[1])
@@ -609,23 +963,19 @@ class FinancialRAGEngine:
                     else:
                         blocks.append(f"--- [DETERMİNİSTİK EŞLER ARASI KIYASLAMA ({ca['ticker']} vs {cb['ticker']})] ---\n{peer_md}")
                 else:
-                    dup = tool_calculate_dupont(primary)
-                    alt = tool_calculate_altman_z(primary)
-                    calc_lines = [
-                        f"--- [DETERMİNİSTİK FİNANSAL HESAPLAMA ({primary})] ---",
-                        f"• DuPont 3-Aşamalı ROE: %{dup['roe_pct']} (Net Kâr Marjı: %{dup['net_profit_margin_pct']} × Aktif Devir Hızı: {dup['asset_turnover']}x × Finansal Kaldıraç: {dup['equity_multiplier']}x)",
-                        f"• Ana Kârlılık Sürücüsü (Driver): {dup['driver']} — {dup['quality_assessment']}",
-                        f"• Altman Z-Skoru: {alt['z_score']} ({alt['zone']}) — {alt['interpretation']}",
-                    ]
+                    live_bundle = self._collect_live_ticker_bundle(primary)
+                    if live_bundle.get("context_text"):
+                        blocks.append(live_bundle["context_text"])
+                    extra_lines: List[str] = []
                     if any(k in q_lower for k in ("dcf", "indirgenmiş", "adil değer", "değerleme")):
                         dcf = tool_calculate_dcf(primary)
-                        calc_lines.append(f"• DCF Adil Şirket Değeri: {dcf['estimated_fair_value_million_tl']:,.1f} Milyon TL (WACC: %{dcf['assumptions']['discount_rate_pct']}, Terminal Büyüme: %{dcf['assumptions']['terminal_growth_pct']})")
+                        extra_lines.append(f"• DCF Adil Şirket Değeri: {dcf['estimated_fair_value_million_tl']:,.1f} Milyon TL (WACC: %{dcf['assumptions']['discount_rate_pct']}, Terminal Büyüme: %{dcf['assumptions']['terminal_growth_pct']})")
                     if any(k in q_lower for k in ("kelly", "portföy", "tahsis", "ağırlık", "yüzde kaç")):
                         kelly = tool_calculate_kelly_allocation(primary)
-                        calc_lines.append(f"• Kelly Kriteri Portföy Tahsisi: Önerilen Yarım-Kelly Payı %{kelly['recommended_portfolio_allocation_pct']} (Tam Kelly: %{kelly['full_kelly_pct']}) — {kelly['recommendation']}")
+                        extra_lines.append(f"• Kelly Kriteri Portföy Tahsisi: Önerilen Yarım-Kelly Payı %{kelly['recommended_portfolio_allocation_pct']} (Tam Kelly: %{kelly['full_kelly_pct']}) — {kelly['recommendation']}")
                     if any(k in q_lower for k in ("makro", "döviz", "kur", "faiz", "petrol", "şok", "duyarlılık")):
                         macro = tool_calculate_macro_sensitivity(primary)
-                        calc_lines.append(f"• Makro Duyarlılık: {json.dumps(macro, ensure_ascii=False)}")
+                        extra_lines.append(f"• Makro Duyarlılık: {json.dumps(macro, ensure_ascii=False)}")
                     if any(k in q_lower for k in ("trend", "evrim", "projeksiyon", "2020-2026", "2025", "2026", "yıllara göre", "çoklu yıl")):
                         tr = tool_get_multiyear_trend(primary, start_year=2020, end_year=2026)
                         rows_md = [
@@ -638,8 +988,9 @@ class FinancialRAGEngine:
                                 f"| **{r['year_label']}** | {r['status']} | {r['revenue_billion_tl']} | {r['net_profit_billion_tl']} | %{r['net_margin_pct']} | %{r['roe_pct']} | {r['debt_to_equity']}x |"
                             )
                         rows_md.append(f"• **2020–2026 Özet:** {tr['analyst_summary']}")
-                        calc_lines.append("\n".join(rows_md))
-                    blocks.append("\n".join(calc_lines))
+                        extra_lines.append("\n".join(rows_md))
+                    if extra_lines:
+                        blocks.append("\n".join(extra_lines))
             except Exception:
                 pass
 
@@ -752,7 +1103,14 @@ class FinancialRAGEngine:
             year_filter=year_filter,
         )
 
+        detected_tickers = self._extract_detected_tickers(question)
         analytic_ctx = self._build_verified_analytic_context(question)
+        live_bundle = self._collect_live_ticker_bundle(detected_tickers[0]) if len(detected_tickers) == 1 else {}
+        structured_sources = list(live_bundle.get("structured_sources") or [])
+        use_hybrid_bulletin = bool(live_bundle) and self._should_use_hybrid_bulletin(
+            question, detected_tickers, docs, analytic_ctx
+        )
+
         if not docs and not analytic_ctx:
             yield {
                 "type": "content",
@@ -761,6 +1119,8 @@ class FinancialRAGEngine:
             yield {
                 "type": "done",
                 "docs": [],
+                "structured_sources": [],
+                "detected_tickers": detected_tickers,
                 "rewritten_query": rewritten_query,
                 "guard_result": {"groundedness_score": 1.0, "is_safe": True}
             }
@@ -769,7 +1129,7 @@ class FinancialRAGEngine:
         if docs:
             yield {"type": "status", "message": f"📊 {len(docs)} ilgili finansal kaynak bulundu. Bilanço ve dipnotlar sentezleniyor..."}
         else:
-            yield {"type": "status", "message": "📊 Doğrulanmış temel araştırma verileri ve kantitatif rasyolar sentezleniyor..."}
+            yield {"type": "status", "message": "📊 Canlı piyasa verileri, son KAP bildirimleri ve kantitatif rasyolar sentezleniyor..."}
 
         context_parts = []
         if analytic_ctx:
@@ -828,6 +1188,13 @@ class FinancialRAGEngine:
                     "Sen Borsa İstanbul kıdemli araştırma analistisin. Kur, Faiz ve Petrol şok etkilerini ayrı maddeler halinde "
                     "ve Bileşik Etki & Dayanıklılık özetiyle yalnızca bağlamdaki kesin verilere dayanarak sun."
                 )
+            elif use_hybrid_bulletin:
+                fmt_instruction = (
+                    "Sen Borsa İstanbul kıdemli araştırma analistisin. Canlı piyasa tablosu ve KAP bildirimleri kullanıcıya "
+                    "ayrıca sunulacaktır; bu yüzden tabloyu tekrarlama ve başka hiçbir şirketle kıyaslama (Peer Matrix) yapma. "
+                    "Bağlamda olmayan yeni bir sayı uydurmadan, yalnızca verilen verilere dayanarak şirketin kârlılık kalitesini, "
+                    "değerleme görünümünü, büyüme katalizörlerini ve temel risklerini 2-3 akıcı Türkçe paragraf halinde değerlendir."
+                )
             else:
                 fmt_instruction = (
                     "Sen Borsa İstanbul kıdemli araştırma analistisin. Yalnızca sorulan tek şirket hakkında analiz yaz; "
@@ -865,7 +1232,6 @@ class FinancialRAGEngine:
         stream_success = False
         last_error = ""
         from src.agents.quant_agent import QuantAgent
-        detected_tickers = self._extract_detected_tickers(question)
 
         if self.provider not in ("colab", "mg_llm", "custom"):
             # Canlı <think> muhakeme adımlarını akordeona akıt
@@ -875,15 +1241,24 @@ class FinancialRAGEngine:
                 if t_line.strip():
                     yield {"type": "thought", "content": t_line.strip()}
 
+            bulletin_prefix = ""
+            if use_hybrid_bulletin and live_bundle:
+                bulletin_prefix = self._build_verified_bulletin_header(live_bundle) + f"\n\n### 🧠 {detected_tickers[0]} Analist Değerlendirmesi & Stratejik Görünüm\n\n"
+
             for model_to_use in models_to_try:
                 try:
                     llm = self.get_llm(model=model_to_use, streaming=True, max_retries=1)
                     full_answer = ""
+                    streamed_prefix = False
                     invoke_input = colab_messages if colab_messages else formatted_prompt
                     for chunk in llm.stream(invoke_input):
                         raw_c = chunk.content if hasattr(chunk, "content") else chunk
                         chunk_text = extract_text_from_content(raw_c)
                         if chunk_text:
+                            if bulletin_prefix and not streamed_prefix:
+                                full_answer += bulletin_prefix
+                                yield {"type": "content", "content": bulletin_prefix}
+                                streamed_prefix = True
                             full_answer += chunk_text
                             yield {"type": "content", "content": chunk_text}
                     if full_answer and full_answer.strip():
@@ -917,7 +1292,9 @@ class FinancialRAGEngine:
                             if not ans.endswith((".", "!", "?", "```", "---", "\n")):
                                 ans = ans.rstrip() + "..."
 
-                        if self.provider in ("colab", "mg_llm", "ollama", "custom"):
+                        if use_hybrid_bulletin and live_bundle:
+                            ans = self._compose_hybrid_bulletin(live_bundle, ans, question)
+                        elif self.provider in ("colab", "mg_llm", "ollama", "custom"):
                             ans = self._clean_local_llm_response(ans)
                             ans = self._ensure_institutional_quality_response(ans, question, docs, analytic_ctx)
                         else:
@@ -944,10 +1321,12 @@ class FinancialRAGEngine:
                     last_error = str(sync_e)
                     continue
 
-        # MG LLM (Laptop -> Colab) aktif saatler (12:00-20:00) dışında veya laptop kapalıyken
-        # kesintisiz olarak MG LLM Yerel Deterministik Quant & 18.1K Bilgi Tabanından yanıt üretir:
-        if not stream_success and self.provider in ("colab", "mg_llm", "custom"):
-            fallback_ans = self._ensure_institutional_quality_response("", question, docs, analytic_ctx)
+        # MG LLM (Laptop -> Colab) kapalıysa veya model boş döndüyse kesintisiz doğrulanmış yanıt üret
+        if not stream_success and (self.provider in ("colab", "mg_llm", "custom") or use_hybrid_bulletin):
+            if use_hybrid_bulletin and live_bundle:
+                fallback_ans = self._compose_hybrid_bulletin(live_bundle, "", question)
+            else:
+                fallback_ans = self._ensure_institutional_quality_response("", question, docs, analytic_ctx)
             if fallback_ans and fallback_ans.strip():
                 t_match = re.search(r"<think>(.*?)</think>", fallback_ans, flags=re.DOTALL | re.IGNORECASE)
                 if t_match:
@@ -964,15 +1343,21 @@ class FinancialRAGEngine:
             full_answer = err_msg
             yield {"type": "content", "content": err_msg}
 
-        # Hallucination Guard denetimi (PDF dokümanları + doğrulanmış kantitatif/temel analiz bağlamı birlikte)
+        # Hallucination Guard denetimi (PDF dokümanları + canlı piyasa/KAP/kantitatif bağlam birlikte)
         guard_docs = list(docs)
         if analytic_ctx:
             guard_docs.append(Document(page_content=analytic_ctx, metadata={"source": "Doğrulanmış Temel & Kantitatif Analiz"}))
+        if use_hybrid_bulletin and live_bundle:
+            header_snapshot = self._build_verified_bulletin_header(live_bundle)
+            if header_snapshot:
+                guard_docs.append(Document(page_content=header_snapshot, metadata={"source": "Canlı Piyasa & KAP Özeti"}))
         guard_result = self.guard.verify_claims(full_answer, guard_docs)
 
         yield {
             "type": "done",
             "docs": docs,
+            "structured_sources": structured_sources,
+            "detected_tickers": detected_tickers,
             "rewritten_query": rewritten_query,
             "guard_result": guard_result,
         }

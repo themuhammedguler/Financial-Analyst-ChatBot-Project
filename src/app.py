@@ -34,6 +34,7 @@ import importlib
 import src.export_report
 import src.chat_export
 import src.llm_provider
+import src.rag.guard
 import src.rag.engine
 import src.visualizations
 import src.integration.report_generator
@@ -41,21 +42,41 @@ import src.market_data
 import src.kap_feed
 import src.network
 
-# Streamlit Cloud canlı hot-reload sırasında bellekteki (sys.modules) eski modülleri otomatik tazele
-if not hasattr(src.export_report, "generate_executive_pdf_report") or not hasattr(src.export_report, "_normalize_hybrid_signal"):
-    importlib.reload(src.export_report)
-if not hasattr(src.chat_export, "export_chat_history_pdf"):
-    importlib.reload(src.chat_export)
-if not hasattr(src.llm_provider, "MG_LLM_OFFLINE_BADGE") or not hasattr(src.llm_provider.LLMProviderHub, "get_mg_llm_schedule_status"):
-    importlib.reload(src.llm_provider)
-if not hasattr(src.rag.engine.FinancialRAGEngine, "_extract_detected_tickers"):
+# Streamlit Cloud canlı hot-reload sırasında diskte değişen tüm iç modülleri mtime bazlı otomatik tazele
+def _reload_module_if_changed(mod) -> None:
+    try:
+        mod_file = getattr(mod, "__file__", None)
+        if not mod_file:
+            return
+        curr_mtime = os.path.getmtime(mod_file)
+        prev_mtime = getattr(mod, "__mg_loaded_mtime__", None)
+        if prev_mtime is not None and curr_mtime != prev_mtime:
+            mod = importlib.reload(mod)
+        setattr(mod, "__mg_loaded_mtime__", curr_mtime)
+    except Exception:
+        pass
+
+
+for _hot_mod in (
+    src.network,
+    src.market_data,
+    src.kap_feed,
+    src.llm_provider,
+    src.rag.guard,
+    src.rag.engine,
+    src.visualizations,
+    src.integration.report_generator,
+    src.export_report,
+    src.chat_export,
+):
+    _reload_module_if_changed(_hot_mod)
+
+# Ek geriye dönük sembol koruması (eski konteynerlerde ilk yükleme güvenliği)
+if not hasattr(src.rag.engine.FinancialRAGEngine, "_collect_live_ticker_bundle"):
+    importlib.reload(src.rag.guard)
     importlib.reload(src.rag.engine)
-if not hasattr(src.visualizations, "create_fund_spider_chart"):
-    importlib.reload(src.visualizations)
 if not hasattr(src.integration.report_generator, "resolve_valuation_multiples"):
     importlib.reload(src.integration.report_generator)
-if not hasattr(src.network, "ExternalServiceCircuitBreaker") or not hasattr(src.network, "KAP_API_BREAKER"):
-    importlib.reload(src.network)
 if not hasattr(src.kap_feed, "fetch_live_kap_disclosures"):
     importlib.reload(src.kap_feed)
 
@@ -603,9 +624,15 @@ st.markdown("""
 
 
 # --- ENGINE VE REPORT GENERATOR ÖNBELLEKLEME ---
-def get_vectorstore_version() -> float:
+def get_vectorstore_version() -> str:
+    """FAISS indeksi veya RAG motor/guard kodu değiştiğinde cache'i otomatik tazeleyen sürüm anahtarı."""
     idx_p = Path("vectorstore/db_faiss/index.faiss")
-    return (idx_p.stat().st_mtime if idx_p.exists() else 0.0) + 3.2
+    eng_p = project_root / "src" / "rag" / "engine.py"
+    grd_p = project_root / "src" / "rag" / "guard.py"
+    idx_m = idx_p.stat().st_mtime if idx_p.exists() else 0.0
+    eng_m = eng_p.stat().st_mtime if eng_p.exists() else 0.0
+    grd_m = grd_p.stat().st_mtime if grd_p.exists() else 0.0
+    return f"v4.0:{idx_m:.0f}:{eng_m:.0f}:{grd_m:.0f}"
 
 @st.cache_resource(show_spinner=False)
 def load_rag_engine(
@@ -613,7 +640,7 @@ def load_rag_engine(
     provider: str = "gemini",
     base_url: Optional[str] = None,
     api_key: Optional[str] = None,
-    vs_version: float = 0.0
+    vs_version: str = ""
 ):
     return FinancialRAGEngine(
         model_name=model_choice,
@@ -1147,23 +1174,47 @@ if active_module == "💬 AI Analist Terminali":
                     render_analyst_response(msg["content"], msg_key=f"hist_{m_idx}")
                 else:
                     st.markdown(msg["content"], unsafe_allow_html=True)
-                # Eğer kaydedilmiş kaynaklar varsa göster
-                if "sources" in msg and msg["sources"]:
-                    with st.expander("📌 Referans Alınan KAP Raporları & Sayfalar"):
-                        for s_idx, src in enumerate(msg["sources"]):
+                # Eğer kaydedilmiş PDF veya canlı hibrit kaynaklar varsa şeffaf şekilde göster
+                has_pdf_srcs = bool(msg.get("sources"))
+                has_live_srcs = bool(msg.get("structured_sources"))
+                if has_pdf_srcs or has_live_srcs:
+                    expander_title = (
+                        "📌 Referans Alınan KAP Raporları & Canlı Kaynaklar"
+                        if (has_pdf_srcs and has_live_srcs)
+                        else ("📌 Referans Alınan KAP Raporları & Sayfalar" if has_pdf_srcs else "📌 Kullanılan Canlı Veri Kaynakları")
+                    )
+                    with st.expander(expander_title):
+                        for s_idx, src in enumerate(msg.get("sources") or []):
                             comp_badge = get_company_badge(src.get("company", ""))
                             st.markdown(
                                 f"""<div class="source-box">
-                                <strong>Kaynak {s_idx+1}:</strong> {comp_badge} | <strong>Yıl:</strong> {src.get('year')} | 
+                                <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge} | <strong>Yıl:</strong> {src.get('year')} | 
                                 <strong>Dosya:</strong> <code>{src.get('file_name')}</code> | <strong>Sayfa:</strong> {src.get('page')}
                                 <br><br>
                                 <em>"{src.get('snippet')}..."</em>
                                 </div>""",
                                 unsafe_allow_html=True
                             )
+                        for l_src in (msg.get("structured_sources") or []):
+                            l_badge = l_src.get("badge", "📊 Veri Kaynağı")
+                            l_title = l_src.get("title", "")
+                            l_detail = l_src.get("detail", "")
+                            l_url = l_src.get("url", "")
+                            link_html = (
+                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
+                                if l_url else ""
+                            )
+                            st.markdown(
+                                f"""<div class="source-box">
+                                <strong>{l_badge}</strong> &nbsp;|&nbsp; <strong>{l_title}</strong>{link_html}
+                                <br><span style="color:#CBD5E1; font-size:0.84rem;">{l_detail}</span>
+                                </div>""",
+                                unsafe_allow_html=True
+                            )
                 # Asistan mesajı için 'Notlarıma Kaydet' ve 👍/👎 DPO Geri Bildirim butonları
                 if msg.get("role") == "assistant":
                     msg_trace_id = msg.get("trace_id") or f"hist-{m_idx}"
+                    msg_ticker = msg.get("ticker") or (active_ticker if active_ticker != "BIST" else "BIST")
                     prev_user_q = (
                         st.session_state.messages[m_idx - 1]["content"]
                         if m_idx > 0 and st.session_state.messages[m_idx - 1].get("role") == "user"
@@ -1174,11 +1225,11 @@ if active_module == "💬 AI Analist Terminali":
                         if st.button("💾 Notlarıma Kaydet", key=f"btn_save_note_{m_idx}", help="Bu analizi kalıcı not defterinize ekler"):
                             _, clean_note_text = parse_cot_response(msg["content"])
                             add_saved_note(
-                                ticker=active_ticker if active_ticker != "BIST" else "BIST",
-                                title=f"{active_ticker} Analist Değerlendirmesi",
+                                ticker=msg_ticker,
+                                title=f"{msg_ticker} Analist Değerlendirmesi",
                                 content=clean_note_text or msg["content"]
                             )
-                            st.toast("✅ Analist değerlendirmesi kalıcı not defterinize kaydedildi!")
+                            st.toast(f"✅ {msg_ticker} analist değerlendirmesi kalıcı not defterinize kaydedildi!")
                             st.rerun()
                     with fb_up_col:
                         if st.button("👍", key=f"btn_fb_up_{m_idx}", help="Yanıt faydalıydı (DPO eğitim havuzuna pozitif sinyal ekler)"):
@@ -1218,6 +1269,8 @@ if active_module == "💬 AI Analist Terminali":
                 )
                 full_response = ""
                 captured_docs = []
+                captured_structured_sources = []
+                captured_tickers = []
                 rewritten_q = prompt_to_process
                 captured_guard = {}
 
@@ -1270,6 +1323,8 @@ if active_module == "💬 AI Analist Terminali":
                                     stream_placeholder.markdown(preview_clean + "▌", unsafe_allow_html=True)
                             elif ev_type == "done":
                                 captured_docs = event.get("docs", [])
+                                captured_structured_sources = event.get("structured_sources", [])
+                                captured_tickers = event.get("detected_tickers", [])
                                 rewritten_q = event.get("rewritten_query", prompt_to_process)
                                 captured_guard = event.get("guard_result", {})
 
@@ -1289,7 +1344,7 @@ if active_module == "💬 AI Analist Terminali":
                         event_type="chat_inference",
                         provider=provider_choice,
                         model=active_chat_model_label,
-                        ticker=active_ticker,
+                        ticker=captured_tickers[0] if captured_tickers else active_ticker,
                         ttft_ms=live_ttft_ms,
                         total_latency_ms=(time.perf_counter() - live_t0) * 1000.0,
                         input_chars=len(in_guard.sanitized_text),
@@ -1306,7 +1361,7 @@ if active_module == "💬 AI Analist Terminali":
                     </div>
                     """, unsafe_allow_html=True)
 
-                detected_or_active_ticker = active_ticker
+                detected_or_active_ticker = captured_tickers[0] if captured_tickers else active_ticker
                 st.markdown(f"""
                 <div style="margin-top: 14px; padding: 10px 16px; background: #0E1626; border-radius: 8px; border: 1px solid #1E293B; display: inline-flex; align-items: center; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);">
                     <span style="font-size: 0.85rem; color: #E2E8F0;">📈 <strong>{detected_or_active_ticker}</strong> hissesinin teknik model tahminlerini görmek ister misiniz?</span>
@@ -1315,8 +1370,13 @@ if active_module == "💬 AI Analist Terminali":
                 """, unsafe_allow_html=True)
 
                 formatted_sources = []
-                if captured_docs:
-                    with st.expander("📌 Referans Alınan KAP Raporları & Sayfalar"):
+                if captured_docs or captured_structured_sources:
+                    live_exp_title = (
+                        "📌 Referans Alınan KAP Raporları & Canlı Kaynaklar"
+                        if (captured_docs and captured_structured_sources)
+                        else ("📌 Referans Alınan KAP Raporları & Sayfalar" if captured_docs else "📌 Kullanılan Canlı Veri Kaynakları")
+                    )
+                    with st.expander(live_exp_title):
                         for s_idx, doc in enumerate(captured_docs):
                             comp = doc.metadata.get("company", "Bilinmeyen")
                             yr = doc.metadata.get("year", "")
@@ -1335,10 +1395,26 @@ if active_module == "💬 AI Analist Terminali":
                             comp_badge = get_company_badge(comp)
                             st.markdown(
                                 f"""<div class="source-box">
-                                <strong>Kaynak {s_idx+1}:</strong> {comp_badge} | <strong>Yıl:</strong> {yr} | 
+                                <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge} | <strong>Yıl:</strong> {yr} | 
                                 <strong>Dosya:</strong> <code>{fname}</code> | <strong>Sayfa:</strong> {page}
                                 <br><br>
                                 <em>"{snippet}..."</em>
+                                </div>""",
+                                unsafe_allow_html=True
+                            )
+                        for l_src in captured_structured_sources:
+                            l_badge = l_src.get("badge", "📊 Veri Kaynağı")
+                            l_title = l_src.get("title", "")
+                            l_detail = l_src.get("detail", "")
+                            l_url = l_src.get("url", "")
+                            link_html = (
+                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
+                                if l_url else ""
+                            )
+                            st.markdown(
+                                f"""<div class="source-box">
+                                <strong>{l_badge}</strong> &nbsp;|&nbsp; <strong>{l_title}</strong>{link_html}
+                                <br><span style="color:#CBD5E1; font-size:0.84rem;">{l_detail}</span>
                                 </div>""",
                                 unsafe_allow_html=True
                             )
@@ -1347,6 +1423,8 @@ if active_module == "💬 AI Analist Terminali":
                     "role": "assistant",
                     "content": full_response,
                     "sources": formatted_sources,
+                    "structured_sources": captured_structured_sources,
+                    "ticker": detected_or_active_ticker,
                     "model_label": active_chat_model_label,
                     "trace_id": live_trace_id,
                 })
