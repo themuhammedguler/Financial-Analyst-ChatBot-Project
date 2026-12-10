@@ -42,7 +42,7 @@ import src.kap_feed
 import src.network
 
 # Streamlit Cloud canlı hot-reload sırasında bellekteki (sys.modules) eski modülleri otomatik tazele
-if not hasattr(src.export_report, "generate_executive_pdf_report"):
+if not hasattr(src.export_report, "generate_executive_pdf_report") or not hasattr(src.export_report, "_normalize_hybrid_signal"):
     importlib.reload(src.export_report)
 if not hasattr(src.chat_export, "export_chat_history_pdf"):
     importlib.reload(src.chat_export)

@@ -29,10 +29,26 @@ def get_base64_logo() -> str:
     return ""
 
 
+def _normalize_hybrid_signal(hybrid_signal: Any) -> Optional[Dict[str, Any]]:
+    """Hem dict hem Pydantic HybridSignalResponse nesnesini güvenle sözlüğe çevirir."""
+    if hybrid_signal is None:
+        return None
+    if isinstance(hybrid_signal, dict):
+        return hybrid_signal
+    if hasattr(hybrid_signal, "model_dump"):
+        return hybrid_signal.model_dump()
+    if hasattr(hybrid_signal, "dict"):
+        return hybrid_signal.dict()
+    return {
+        "decision": getattr(hybrid_signal, "decision", "TAVSİYE: TUT"),
+        "kelly_allocation_percent": getattr(hybrid_signal, "kelly_allocation_percent", 0.0),
+    }
+
+
 def generate_executive_html_report(
     report: FundamentalReport,
     market_data: Optional[Dict[str, Any]] = None,
-    hybrid_signal: Optional[Dict[str, Any]] = None
+    hybrid_signal: Optional[Any] = None
 ) -> str:
     """
     Şirket için tek tıkla indirilebilir, yazdırılabilir ve sunulabilir
@@ -60,9 +76,15 @@ def generate_executive_html_report(
     sentiment_color = "#10B981" if report.sentiment_score > 0.15 else ("#EF4444" if report.sentiment_score < -0.15 else "#F59E0B")
     sentiment_badge = f'<span style="background: {sentiment_color}22; color: {sentiment_color}; border: 1px solid {sentiment_color}; padding: 4px 12px; border-radius: 9999px; font-weight: 700; font-size: 0.85rem;">{report.sentiment_label.upper()} ({report.sentiment_score:+.2f})</span>'
 
-    # Hibrit Karar
-    decision_verdict = hybrid_signal.get("decision", "TAVSİYE: TUT") if hybrid_signal else "TAVSİYE: GÜÇLÜ ANALİZ"
-    kelly_str = f"%{hybrid_signal.get('kelly_pct', 0.0):.1f}" if hybrid_signal else "%12.5"
+    # Hibrit Karar (Hem dict hem Pydantic HybridSignalResponse tam uyumlu)
+    hs_dict = _normalize_hybrid_signal(hybrid_signal)
+    decision_verdict = hs_dict.get("decision", "TAVSİYE: TUT") if hs_dict else "TAVSİYE: GÜÇLÜ ANALİZ"
+    kelly_val = (
+        hs_dict.get("kelly_allocation_percent")
+        if hs_dict and hs_dict.get("kelly_allocation_percent") is not None
+        else (hs_dict.get("kelly_pct", 0.0) if hs_dict else 12.5)
+    )
+    kelly_str = f"%{float(kelly_val):.1f}"
 
     # Katalizörler HTML
     catalysts_html = "".join(f"<li style='margin-bottom: 6px;'>{c}</li>" for c in report.catalysts)

@@ -104,3 +104,16 @@ def test_app_py_has_no_global_eager_rag_load_or_double_sidebar_divider():
 
     # Global alanda koşulsuz load_rag_engine / check_live=True olmamalıdır
     assert "get_mg_llm_schedule_status(base_url=custom_base_url, check_live=True)" not in src
+
+
+def test_executive_html_report_accepts_pydantic_hybrid_signal():
+    from src.export_report import generate_executive_html_report
+    from src.integration.api import get_hybrid_signal
+
+    gen = FundamentalReportGenerator()
+    rep = gen.generate_report("THYAO")
+    hs = get_hybrid_signal(ticker="THYAO")
+    html = generate_executive_html_report(rep, market_data={"current_price": 300.0}, hybrid_signal=hs)
+    assert "<!DOCTYPE html>" in html
+    assert hs.decision in html
+    assert f"%{hs.kelly_allocation_percent:.1f}" in html
