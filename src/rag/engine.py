@@ -1,6 +1,9 @@
+import logging
 import os
 import re
 from typing import List, Dict, Any, Optional, Generator
+
+logger = logging.getLogger(__name__)
 from langchain_community.vectorstores import FAISS
 from langchain_community.retrievers import BM25Retriever
 from langchain_google_genai import ChatGoogleGenerativeAI
