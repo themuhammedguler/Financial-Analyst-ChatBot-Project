@@ -30,9 +30,10 @@ def validate_lora_directory(lora_dir: Path) -> tuple[bool, str]:
 
 
 def build_upload_commands(lora_dir: Path, volume_name: str = "mg-llm-weights", remote_subpath: str = "/lora") -> list[list[str]]:
+    modal_cmd = [sys.executable, "-m", "modal"]
     return [
-        ["modal", "volume", "create", volume_name],
-        ["modal", "volume", "put", volume_name, str(lora_dir), remote_subpath, "--force"],
+        [*modal_cmd, "volume", "create", volume_name],
+        [*modal_cmd, "volume", "put", volume_name, str(lora_dir), remote_subpath, "--force"],
     ]
 
 
@@ -53,7 +54,7 @@ def main() -> int:
 
     cmds = build_upload_commands(args.lora_dir, args.volume, args.remote_path)
     if args.deploy:
-        cmds.append(["modal", "deploy", "deploy/modal_vllm_server.py"])
+        cmds.append([sys.executable, "-m", "modal", "deploy", "deploy/modal_vllm_server.py"])
 
     if args.dry_run:
         print("\n🔎 Dry-Run Komut Planı:")
@@ -61,8 +62,10 @@ def main() -> int:
             print("  $", " ".join(c))
         return 0
 
-    if not shutil.which("modal"):
-        print("❌ 'modal' CLI kurulu değil. Önce çalıştırın: pip install modal && modal setup")
+    try:
+        __import__("modal")
+    except ImportError:
+        print("❌ 'modal' paketi kurulu değil. Önce çalıştırın: .\\venv\\Scripts\\python.exe -m pip install modal")
         return 2
 
     for idx, cmd in enumerate(cmds):
