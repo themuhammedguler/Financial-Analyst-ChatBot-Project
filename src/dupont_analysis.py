@@ -21,14 +21,13 @@ from src.config import REPORTS_DIR
 logger = logging.getLogger(__name__)
 
 
-def calculate_dupont_model(ticker: str) -> Dict[str, Any]:
+def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[str, Any]:
     """
     Belirtilen hisse için 3 aşamalı DuPont analizini hesaplar.
     ROE = Net Kâr Marjı × Aktif Devir Hızı × Finansal Kaldıraç
+    `use_live_yfinance=False` (Screener toplu 100 şirket taraması) modunda ağ bekletmesi
+    olmadan yerel rapor + finansal özdeşlik (ROE = PD/DD ÷ F/K) ile milisaniyede hesaplar.
     """
-    ensure_ascii_ca_bundle()
-    import yfinance as yf
-
     clean_sym = ticker.upper().replace(".IS", "").strip()
     norm_sym = f"{clean_sym}.IS"
 
@@ -45,68 +44,87 @@ def calculate_dupont_model(ticker: str) -> Dict[str, Any]:
         "source": "model_estimate"
     }
 
-    try:
-        t = yf.Ticker(norm_sym)
-        info = getattr(t, "info", {}) or {}
+    if use_live_yfinance:
+        try:
+            ensure_ascii_ca_bundle()
+            import yfinance as yf
+            t = yf.Ticker(norm_sym)
+            info = getattr(t, "info", {}) or {}
 
-        roe_raw = info.get("returnOnEquity")
-        roa_raw = info.get("returnOnAssets")
-        npm_raw = info.get("profitMargins")
+            roe_raw = info.get("returnOnEquity")
+            roa_raw = info.get("returnOnAssets")
+            npm_raw = info.get("profitMargins")
 
-        if roe_raw is not None and npm_raw is not None and npm_raw > 0:
-            npm_pct = float(npm_raw) * 100.0
-            roe_pct = float(roe_raw) * 100.0
-            roa_pct = (float(roa_raw) * 100.0) if roa_raw is not None else (roe_pct * 0.45)
+            if roe_raw is not None and npm_raw is not None and npm_raw > 0:
+                npm_pct = float(npm_raw) * 100.0
+                roe_pct = float(roe_raw) * 100.0
+                roa_pct = (float(roa_raw) * 100.0) if roa_raw is not None else (roe_pct * 0.45)
 
-            # Aktif Devir Hızı = ROA / Net Kâr Marjı
-            asset_turnover = round(roa_pct / npm_pct, 2) if npm_pct > 0 else 0.8
-            # Finansal Kaldıraç Çarpanı = ROE / ROA
-            equity_multiplier = round(roe_pct / roa_pct, 2) if roa_pct > 0 else 2.2
+                # Aktif Devir Hızı = ROA / Net Kâr Marjı
+                asset_turnover = round(roa_pct / npm_pct, 2) if npm_pct > 0 else 0.8
+                # Finansal Kaldıraç Çarpanı = ROE / ROA
+                equity_multiplier = round(roe_pct / roa_pct, 2) if roa_pct > 0 else 2.2
 
-            data["net_profit_margin_pct"] = round(npm_pct, 2)
-            data["asset_turnover"] = max(0.1, asset_turnover)
-            data["equity_multiplier"] = max(1.0, equity_multiplier)
-            data["roe_pct"] = round(roe_pct, 2)
-            data["roa_pct"] = round(roa_pct, 2)
-            data["source"] = "live_yfinance"
+                data["net_profit_margin_pct"] = round(npm_pct, 2)
+                data["asset_turnover"] = max(0.1, asset_turnover)
+                data["equity_multiplier"] = max(1.0, equity_multiplier)
+                data["roe_pct"] = round(roe_pct, 2)
+                data["roa_pct"] = round(roa_pct, 2)
+                data["source"] = "live_yfinance"
 
-            # İtici güç tespiti
-            if equity_multiplier > 3.5:
-                data["driver"] = "Yüksek Finansal Kaldıraç (Borç Riski)"
-                data["quality_assessment"] = "Özkaynak kârlılığı yüksek borçluluk ve finansal kaldıraç ile destekleniyor. Faiz riski yakından izlenmeli."
-            elif asset_turnover > 1.3:
-                data["driver"] = "Hızlı Varlık Devir Hızı (Operasyonel Hız)"
-                data["quality_assessment"] = "Şirket varlıklarını çok verimli bir şekilde ciroya dönüştürüyor; operasyonel hacim ana itici güç."
-            else:
-                data["driver"] = "Güçlü Net Kâr Marjı (Fiyatlama Gücü)"
-                data["quality_assessment"] = "Yüksek net kâr marjı şirketin güçlü pazar payı ve fiyatlama gücüne sahip olduğunu gösteriyor."
+                # İtici güç tespiti
+                if equity_multiplier > 3.5:
+                    data["driver"] = "Yüksek Finansal Kaldıraç (Borç Riski)"
+                    data["quality_assessment"] = "Özkaynak kârlılığı yüksek borçluluk ve finansal kaldıraç ile destekleniyor. Faiz riski yakından izlenmeli."
+                elif asset_turnover > 1.3:
+                    data["driver"] = "Hızlı Varlık Devir Hızı (Operasyonel Hız)"
+                    data["quality_assessment"] = "Şirket varlıklarını çok verimli bir şekilde ciroya dönüştürüyor; operasyonel hacim ana itici güç."
+                else:
+                    data["driver"] = "Güçlü Net Kâr Marjı (Fiyatlama Gücü)"
+                    data["quality_assessment"] = "Yüksek net kâr marjı şirketin güçlü pazar payı ve fiyatlama gücüne sahip olduğunu gösteriyor."
 
-            return data
+                return data
 
-    except Exception as e:
-        logger.debug(f"DuPont canlı hesaplama hatası ({ticker}): {e}")
+        except Exception as e:
+            logger.debug(f"DuPont canlı hesaplama hatası ({ticker}): {e}")
 
-    # Fallback: Yerel rapordan marj trendine göre tahmini değerler
+    # Hızlı yerel hesaplama: Yerel rapordan F/K & PD/DD özdeşliği (ROE = PD/DD ÷ F/K) ve marj trendi
     rep_file = REPORTS_DIR / f"{clean_sym}_latest.json"
     if rep_file.exists():
         try:
             rep = FundamentalReport.load_from_file(rep_file)
             trend = rep.key_metrics.net_profit_margin_trend.lower()
             debt = rep.key_metrics.debt_to_equity.lower()
+            pe_v = rep.key_metrics.pe_ratio
+            pb_v = rep.key_metrics.pb_ratio
 
             if "artış" in trend:
                 data["net_profit_margin_pct"] = 12.4
                 data["roe_pct"] = 22.5
             elif "azalış" in trend:
-                data["net_profit_margin_pct"] = 4.2
-                data["roe_pct"] = 8.5
+                data["net_profit_margin_pct"] = 5.2
+                data["roe_pct"] = 10.5
+
+            if isinstance(pe_v, (int, float)) and isinstance(pb_v, (int, float)) and pe_v > 0.5 and pb_v > 0:
+                implied_roe = round(min(75.0, max(3.0, (float(pb_v) / float(pe_v)) * 100.0)), 2)
+                data["roe_pct"] = implied_roe
 
             if "yüksek" in debt:
-                data["equity_multiplier"] = 3.6
+                data["equity_multiplier"] = 3.4
                 data["driver"] = "Finansal Kaldıraç Ağırlıklı"
-            else:
-                data["equity_multiplier"] = 1.8
+            elif "düşük" in debt:
+                data["equity_multiplier"] = 1.65
                 data["driver"] = "Özkaynak ve Marj Odaklı"
+            else:
+                data["equity_multiplier"] = 2.15
+                data["driver"] = "Dengeli Operasyonel Verimlilik"
+
+            data["roa_pct"] = round(data["roe_pct"] / max(1.1, data["equity_multiplier"]), 2)
+            data["net_profit_margin_pct"] = round(
+                min(40.0, max(2.0, data["roa_pct"] / max(0.35, data["asset_turnover"]))),
+                2,
+            )
+            data["source"] = "fundamental_report"
 
         except Exception:
             pass

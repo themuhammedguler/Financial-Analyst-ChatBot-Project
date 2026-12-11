@@ -52,8 +52,8 @@ def build_screener_universe() -> pd.DataFrame:
             except Exception:
                 pass
 
-        # 2. DuPont ve Altman Z-Skoru hesapla
-        dupont = calculate_dupont_model(ticker)
+        # 2. DuPont ve Altman Z-Skoru hesapla (100 şirketlik screener için seri 100 ağ çağrısı yapma — yerel raporla <0.1s!)
+        dupont = calculate_dupont_model(ticker, use_live_yfinance=False)
         altman = calculate_altman_z_score(ticker, dupont)
 
         roe = dupont.get("roe_pct", 15.0)

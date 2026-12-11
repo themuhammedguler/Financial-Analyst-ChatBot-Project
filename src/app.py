@@ -40,6 +40,9 @@ import src.rag.engine
 import src.visualizations
 import src.comparison
 import src.portfolio
+import src.dupont_analysis
+import src.market_heatmap
+import src.screener
 import src.integration.report_generator
 import src.market_data
 import src.kap_feed
@@ -71,6 +74,9 @@ for _hot_mod in (
     src.visualizations,
     src.comparison,
     src.portfolio,
+    src.dupont_analysis,
+    src.market_heatmap,
+    src.screener,
     src.integration.report_generator,
     src.export_report,
     src.chat_export,
@@ -703,12 +709,12 @@ def get_cached_tefas_screener_rows(category: str) -> List[Dict[str, Any]]:
     return rows
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def get_cached_heatmap_dataset():
     return get_heatmap_dataset()
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def get_cached_screener_universe():
     return build_screener_universe()
 

@@ -38,29 +38,43 @@ def get_heatmap_dataset() -> pd.DataFrame:
     
     rows: List[Dict[str, Any]] = []
 
-    # Canlı yfinance üzerinden anlık fiyat ve değişimleri çekmeye çalış
-    live_quotes = {}
+    # Canlı yfinance üzerinden tek toplu (batch) çağrı ile 33 lider hissenin anlık fiyat ve değişimini çek (~1 sn!)
+    live_quotes: Dict[str, Dict[str, Any]] = {}
     try:
+        import math
         import yfinance as yf
-        # En popüler 20 hisseyi hızlıca tara
-        top_tickers = list(DEFAULT_MARKET_CAPS.keys())[:20]
-        sym_str = " ".join([f"{sym}.IS" for sym in top_tickers])
-        tickers_obj = yf.Tickers(sym_str)
-        
-        for sym in top_tickers:
-            t = tickers_obj.tickers.get(f"{sym}.IS")
-            if t:
-                info = getattr(t, "fast_info", None) or getattr(t, "info", {}) or {}
-                last_p = getattr(info, "last_price", None) or info.get("regularMarketPrice")
-                prev_c = getattr(info, "previous_close", None) or info.get("regularMarketPreviousClose")
-                mcap = getattr(info, "market_cap", None) or info.get("marketCap")
-                
-                ch_pct = 0.0
-                if last_p and prev_c and prev_c > 0:
+        from src.market_data import BIST_PAID_IN_SHARES
+
+        top_tickers = list(DEFAULT_MARKET_CAPS.keys())
+        sym_list = [f"{sym}.IS" for sym in top_tickers]
+        batch_df = yf.download(
+            sym_list,
+            period="5d",
+            progress=False,
+            threads=True,
+            group_by="ticker",
+            auto_adjust=False,
+        )
+        if batch_df is not None and not batch_df.empty:
+            for sym in top_tickers:
+                full_sym = f"{sym}.IS"
+                try:
+                    sub = batch_df[full_sym] if isinstance(batch_df.columns, pd.MultiIndex) and full_sym in batch_df.columns.get_level_values(0) else None
+                    if sub is None or "Close" not in sub.columns:
+                        continue
+                    closes = sub["Close"].dropna()
+                    if closes.empty:
+                        continue
+                    last_p = float(closes.iloc[-1])
+                    prev_c = float(closes.iloc[-2]) if len(closes) > 1 else last_p
+                    if not (math.isfinite(last_p) and math.isfinite(prev_c) and prev_c > 0):
+                        continue
                     ch_pct = round(((last_p - prev_c) / prev_c) * 100.0, 2)
-                    
-                mcap_b = (float(mcap) / 1e9) if mcap else DEFAULT_MARKET_CAPS.get(sym, 50.0)
-                live_quotes[sym] = {"change_pct": ch_pct, "market_cap": round(mcap_b, 1), "price": last_p}
+                    shares = BIST_PAID_IN_SHARES.get(sym)
+                    mcap_b = (last_p * float(shares) / 1e9) if shares else DEFAULT_MARKET_CAPS.get(sym, 50.0)
+                    live_quotes[sym] = {"change_pct": ch_pct, "market_cap": round(mcap_b, 1), "price": round(last_p, 2)}
+                except Exception:
+                    continue
     except Exception as e:
         logger.warning(f"Heatmap canlı veri hatası (fallback devrede): {e}")
 
