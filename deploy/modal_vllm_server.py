@@ -29,7 +29,7 @@ APP_NAME = "mg-llm-bist-vllm"
 BASE_MODEL = os.environ.get("MG_LLM_BASE_MODEL", "Qwen/Qwen2.5-7B-Instruct")
 LORA_MOUNT_PATH = "/weights/lora"
 LORA_MODEL_NAME = "mg-llm-bist-analyst"
-SCALEDOWN_SECONDS = int(os.environ.get("MODAL_SCALEDOWN_SECONDS", "120"))
+SCALEDOWN_SECONDS = int(os.environ.get("MODAL_SCALEDOWN_SECONDS", "180"))
 
 
 def get_vllm_launch_command(port: int = 8000, lora_path: str = LORA_MOUNT_PATH) -> List[str]:
@@ -53,8 +53,8 @@ def get_vllm_launch_command(port: int = 8000, lora_path: str = LORA_MOUNT_PATH) 
         "--gpu-memory-utilization",
         "0.90",
         "--max-num-seqs",
-        "32",
-        "--enable-chunked-prefill",
+        "16",
+        "--enforce-eager",
         "--enable-lora",
         "--max-lora-rank",
         "32",
