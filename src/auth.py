@@ -105,6 +105,12 @@ def register_user(
 
     uname_low = uname.lower()
     admin_env = os.getenv("ADMIN_USERNAME", "").strip().lower()
+    if not admin_env:
+        try:
+            import streamlit as st
+            admin_env = str(st.secrets.get("ADMIN_USERNAME", "")).strip().lower()
+        except Exception:
+            admin_env = ""
     role = "admin" if (admin_env and uname_low == admin_env) else "user"
     uid = f"usr_{uuid.uuid4().hex[:12]}"
     now_iso = datetime.now(timezone.utc).isoformat()
