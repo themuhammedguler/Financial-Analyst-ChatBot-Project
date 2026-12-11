@@ -1,0 +1,177 @@
+"""BIST-Trend-Forecaster Çift Yönlü Canlı Sinyal Köprüsü (Plan 10).
+
+Özellikler:
+1. `FORECASTER_API_URL` tanımlıysa uzaktaki `BIST-Trend-Forecaster` ML servisinden
+   30 günlük yön, olasılık ve beklenen getiri tahminini çeker (15 dk önbellek).
+2. Uzak servis tanımlı değilse veya erişilemiyorsa yerleşik deterministik
+   **Teknik Momentum & Trend Motoru** (RSI-14, SMA50/SMA200 kesişimi, 20G trend)
+   üzerinden birebir aynı şemada sinyal üretir ve kaynağını şeffafça etiketler.
+3. Temel Araştırma Duygu Skoru + Teknik Olasılık + Yarım-Kelly Kriteri ile
+   **Birleşik Yatırım Komitesi Kararı** (`GÜÇLÜ AL`, `AL`, `TUT`, `DİKKAT / AZALT`) hesaplar.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import time
+from typing import Any, Dict, Optional
+
+import requests
+
+from src.config import REPORTS_DIR
+from src.integration.models import FundamentalReport
+from src.market_data import fetch_ticker_market_data
+
+logger = logging.getLogger(__name__)
+
+_BRIDGE_CACHE: Dict[str, tuple[float, Dict[str, Any]]] = {}
+_BRIDGE_TTL_SECONDS = 900.0  # 15 dk
+
+
+def _fetch_remote_forecaster(ticker: str, timeout: float = 3.5) -> Optional[Dict[str, Any]]:
+    base_url = os.getenv("FORECASTER_API_URL", "").strip().rstrip("/")
+    if not base_url:
+        return None
+    try:
+        resp = requests.get(f"{base_url}/api/v1/forecast/{ticker}", timeout=timeout)
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, dict) and ("direction" in data or "trend_label" in data or "up_probability" in data):
+                return data
+    except Exception as exc:
+        logger.debug("Forecaster uzak API yanıt vermedi (%s): %s", ticker, exc)
+    return None
+
+
+def get_bidirectional_forecaster_signal(
+    ticker: str,
+    market_info: Optional[Dict[str, Any]] = None,
+    fundamental_sentiment: Optional[float] = None,
+    use_live_network: bool = True,
+) -> Dict[str, Any]:
+    """
+    Şirket için birleşik **Temel × Teknik (BIST-Trend-Forecaster)** sinyal sözlüğü döner.
+    """
+    sym = (ticker or "").upper().replace(".IS", "").strip()
+    now = time.time()
+    cached = _BRIDGE_CACHE.get(sym)
+    if cached and (now - cached[0]) < _BRIDGE_TTL_SECONDS and market_info is None and fundamental_sentiment is None:
+        return cached[1]
+
+    # 1. Temel duygu skoru
+    fund_sent = fundamental_sentiment
+    if fund_sent is None:
+        rep_path = REPORTS_DIR / f"{sym}_latest.json"
+        if rep_path.exists():
+            try:
+                fund_sent = float(FundamentalReport.load_from_file(rep_path).sentiment_score)
+            except Exception:
+                fund_sent = 0.0
+        else:
+            fund_sent = 0.0
+
+    # 2. Uzak BIST-Trend-Forecaster API denemesi
+    remote = _fetch_remote_forecaster(sym) if use_live_network else None
+    if remote is not None:
+        up_prob = float(remote.get("up_probability", 0.55))
+        exp_ret = float(remote.get("expected_30d_return_pct", (up_prob - 0.5) * 20.0))
+        source_label = "BIST-Trend-Forecaster API (Canlı)"
+        tech_notes = str(remote.get("rationale") or "Uzak ML tahmin servisinden canlı alındı.")
+    else:
+        # 3. Yerleşik Deterministik Teknik Momentum & Trend Motoru
+        m = market_info
+        if m is None and use_live_network:
+            try:
+                _df, m = fetch_ticker_market_data(sym, period="6mo")
+            except Exception:
+                m = {}
+        m = m or {}
+
+        price = m.get("current_price")
+        sma50 = m.get("sma_50")
+        sma200 = m.get("sma_200")
+        rsi = m.get("rsi_14")
+        chg = float(m.get("change_pct") or 0.0)
+
+        score = 0.50
+        reasons = []
+        if isinstance(price, (int, float)) and isinstance(sma50, (int, float)) and sma50 > 0:
+            if price >= sma50:
+                score += 0.10
+                reasons.append("Fiyat SMA50 üzerinde")
+            else:
+                score -= 0.08
+                reasons.append("Fiyat SMA50 altında")
+        if isinstance(sma50, (int, float)) and isinstance(sma200, (int, float)) and sma200 > 0:
+            if sma50 >= sma200:
+                score += 0.08
+                reasons.append("Golden Cross (SMA50 > SMA200)")
+            else:
+                score -= 0.07
+                reasons.append("Death Cross eğilimi")
+        if isinstance(rsi, (int, float)):
+            r_val = float(rsi)
+            if r_val <= 35:
+                score += 0.07
+                reasons.append(f"RSI({r_val:.0f}) aşırı satım tepki bölgesi")
+            elif r_val >= 72:
+                score -= 0.07
+                reasons.append(f"RSI({r_val:.0f}) aşırı alım yorgunluğu")
+            else:
+                score += 0.03
+                reasons.append(f"RSI({r_val:.0f}) sağlıklı momentum")
+        if abs(chg) >= 3.0:
+            score += 0.03 if chg > 0 else -0.03
+
+        up_prob = max(0.15, min(0.88, score))
+        exp_ret = round((up_prob - 0.48) * 24.0, 1)
+        source_label = "Yerel Teknik Motor (SMA/RSI Fallback)"
+        tech_notes = " · ".join(reasons) if reasons else "Nötr teknik momentum profili."
+
+    if up_prob >= 0.62:
+        trend_label = "Yükseliş Eğilimli (Bullish)"
+    elif up_prob <= 0.42:
+        trend_label = "Düşüş / Zayıf Momentum (Bearish)"
+    else:
+        trend_label = "Yatay / Dengeli (Neutral)"
+
+    # 4. Temel × Teknik Birleşik Karar & Yarım-Kelly Pozisyon Ağırlığı
+    # Temel [-1, +1] -> [0, 1] ölçeğine çevir ve %55 Temel + %45 Teknik harmanla
+    fund_prob = (max(-1.0, min(1.0, float(fund_sent))) + 1.0) / 2.0
+    blended_p = 0.55 * fund_prob + 0.45 * up_prob
+
+    if blended_p >= 0.66:
+        decision = "GÜÇLÜ AL"
+        color = "#10B981"
+    elif blended_p >= 0.55:
+        decision = "AL / BİRİKTİR"
+        color = "#22C55E"
+    elif blended_p <= 0.40:
+        decision = "DİKKAT / AZALT"
+        color = "#EF4444"
+    else:
+        decision = "TUT / İZLE"
+        color = "#F59E0B"
+
+    # Yarım-Kelly (b = 1.65 ödül/risk oranı, max %20 tavan)
+    b_ratio = 1.65
+    raw_kelly = max(0.0, blended_p - ((1.0 - blended_p) / b_ratio))
+    kelly_pct = round(min(20.0, raw_kelly * 50.0), 1)
+
+    result = {
+        "ticker": sym,
+        "source": source_label,
+        "up_probability": round(up_prob, 3),
+        "confidence_pct": round(abs(up_prob - 0.5) * 200.0 * 0.5 + 50.0, 1),
+        "expected_30d_return_pct": round(exp_ret, 1),
+        "trend_label": trend_label,
+        "technical_notes": tech_notes,
+        "fundamental_sentiment": round(float(fund_sent), 2),
+        "blended_score_100": round(blended_p * 100.0, 1),
+        "combined_decision": decision,
+        "decision_color": color,
+        "kelly_pct": kelly_pct,
+    }
+    _BRIDGE_CACHE[sym] = (now, result)
+    return result

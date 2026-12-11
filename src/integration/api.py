@@ -742,6 +742,32 @@ def get_tefas_fund_profile(
     return {k: v for k, v in prof.items() if k != "series"}
 
 
+@app.get(
+    "/api/v1/financials/{ticker}",
+    tags=["KAP XBRL Financials"]
+)
+def get_kap_xbrl_financials(ticker: str) -> Dict[str, Any]:
+    """Plan 01/02: Şirketin 2024-2026 resmi KAP XBRL bilanço, gelir ve TTM finansallarını döner."""
+    from src.financials.kap_xbrl_extractor import get_company_period_history
+
+    sym = ticker.upper().replace(".IS", "").strip()
+    hist = get_company_period_history(sym)
+    if not hist:
+        raise HTTPException(status_code=404, detail=f"{sym} için KAP XBRL finansal verisi bulunamadı.")
+    return hist
+
+
+@app.get(
+    "/api/v1/forecaster-bridge/{ticker}",
+    tags=["Forecaster Bridge"]
+)
+def get_forecaster_bridge_signal(ticker: str) -> Dict[str, Any]:
+    """Plan 10: BIST-Trend-Forecaster çift yönlü Temel × Teknik birleşik sinyalini döner."""
+    from src.integration.forecaster_bridge import get_bidirectional_forecaster_signal
+
+    return get_bidirectional_forecaster_signal(ticker.upper().replace(".IS", "").strip())
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("src.integration.api:app", host="0.0.0.0", port=8000, reload=True)

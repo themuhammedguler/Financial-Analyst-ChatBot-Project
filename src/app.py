@@ -57,6 +57,9 @@ import src.observability.ops_analytics
 import src.rag.stream_utils
 import src.alerts.alert_engine
 import src.alerts.telegram_notifier
+import src.auth
+import src.committee_pdf
+import src.integration.forecaster_bridge
 
 # Streamlit Cloud canlı hot-reload sırasında diskte değişen tüm iç modülleri mtime bazlı otomatik tazele
 def _reload_module_if_changed(mod) -> None:
@@ -91,6 +94,9 @@ for _hot_mod in (
     src.rag.stream_utils,
     src.alerts.alert_engine,
     src.alerts.telegram_notifier,
+    src.auth,
+    src.committee_pdf,
+    src.integration.forecaster_bridge,
     src.visualizations,
     src.comparison,
     src.portfolio,
@@ -121,6 +127,14 @@ from src.integration.api import get_hybrid_signal
 from src.market_data import fetch_ticker_market_data, create_candlestick_chart
 from src.comparison import create_comparison_radar_chart, generate_peer_comparison_summary
 from src.export_report import generate_executive_html_report, generate_executive_pdf_report
+from src.committee_pdf import generate_committee_pdf_bytes, generate_committee_html_bulletin
+from src.integration.forecaster_bridge import get_bidirectional_forecaster_signal
+from src.auth import (
+    authenticate_user,
+    create_guest_session,
+    migrate_guest_data_to_user,
+    register_user,
+)
 from src.kap_feed import get_recent_kap_disclosures
 from src.portfolio import analyze_portfolio, create_sector_donut_chart, create_portfolio_radar_chart
 from src.macro_data import (
@@ -1010,6 +1024,37 @@ with st.sidebar:
         </div>
     </div>
     """, unsafe_allow_html=True)
+
+    # 👤 HAFİF DAHİLİ AUTH + TEK TIKLA MİSAFİR MODU (Plan 10)
+    if "auth_user" not in st.session_state:
+        st.session_state.auth_user = create_guest_session()
+    _curr_user = st.session_state.auth_user
+    _user_badge = f"👤 {_curr_user['username']}" if not _curr_user.get("is_guest") else "👤 Misafir Modu (Giriş Yap)"
+    with st.expander(_user_badge, expanded=False):
+        if _curr_user.get("is_guest"):
+            auth_mode = st.radio("İşlem", ["Giriş Yap", "Kayıt Ol"], horizontal=True, key="sb_auth_mode", label_visibility="collapsed")
+            with st.form("sb_auth_form", clear_on_submit=False):
+                u_in = st.text_input("Kullanıcı Adı", placeholder="ör. analist_mg", key="sb_auth_user")
+                p_in = st.text_input("Parola", type="password", placeholder="En az 6 karakter", key="sb_auth_pass")
+                if st.form_submit_button("🔓 Devam Et", use_container_width=True):
+                    guest_id = _curr_user.get("user_id", "")
+                    if auth_mode == "Giriş Yap":
+                        ok_a, msg_a, u_obj = authenticate_user(u_in, p_in)
+                    else:
+                        ok_a, msg_a, u_obj = register_user(u_in, p_in)
+                    if ok_a and u_obj:
+                        migrate_guest_data_to_user(guest_id, u_obj["user_id"])
+                        st.session_state.auth_user = u_obj
+                        st.toast(f"✅ Hoş geldin, {u_obj['username']}!")
+                        st.rerun()
+                    else:
+                        st.error(msg_a)
+            st.caption("Kayıt olmadan misafir olarak tüm özellikleri kullanmaya devam edebilirsiniz.")
+        else:
+            st.caption(f"Oturum: **{_curr_user['username']}** (`{_curr_user.get('role', 'user')}`)")
+            if st.button("🚪 Çıkış Yap (Misafir Moduna Dön)", use_container_width=True, key="sb_logout_btn"):
+                st.session_state.auth_user = create_guest_session()
+                st.rerun()
 
     # 🧭 1. ANA NAVİGASYON MENÜSÜ (Başlık ve Check/Daire Yok: Olduğumuz Menü Aydınlık, Diğerleri Karanlık)
     MENU_OPTIONS = [
@@ -3042,10 +3087,52 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
             </div>
             """, unsafe_allow_html=True)
             
-        # Antetli Kurumsal Araştırma Raporu (PDF & HTML)
+        # Antetli Kurumsal Araştırma Raporu (PDF & HTML) + 4 Sayfalık Yatırım Komitesi Bülteni & Forecaster Köprüsü (Plan 10)
         if active_report_obj:
             try:
-                _, m_quick = fetch_ticker_market_data(active_ticker, period="1mo")
+                _, m_quick = fetch_ticker_market_data(active_ticker, period="3mo")
+                fc_sig = get_bidirectional_forecaster_signal(
+                    active_ticker,
+                    market_info=m_quick,
+                    fundamental_sentiment=active_report_obj.sentiment_score,
+                )
+                st.markdown(
+                    f"""
+                    <div style="background:#0B1220; border:1px solid #1E293B; border-left:4px solid {fc_sig['decision_color']};
+                        border-radius:10px; padding:12px 14px; margin:10px 0;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-weight:700; color:#F8FAFC; font-size:0.9rem;">🔗 BIST-Trend-Forecaster × Temel Sinyal</span>
+                            <span style="color:{fc_sig['decision_color']}; font-weight:800; font-size:0.88rem;">{fc_sig['combined_decision']} (Kelly: %{fc_sig['kelly_pct']:.1f})</span>
+                        </div>
+                        <div style="font-size:0.79rem; color:#CBD5E1; margin-top:6px;">
+                            <b>Teknik Yön:</b> {fc_sig['trend_label']} · <b>30G Beklenti:</b> %{fc_sig['expected_30d_return_pct']:+.1f} · <b>Birleşik Skor:</b> {fc_sig['blended_score_100']:.1f}/100
+                        </div>
+                        <div style="font-size:0.75rem; color:#94A3B8; margin-top:4px;">
+                            {fc_sig['technical_notes']} · <i>Kaynak: {fc_sig['source']}</i>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                committee_pdf = generate_committee_pdf_bytes(active_report_obj, market_data=m_quick, forecaster_signal=fc_sig)
+                st.download_button(
+                    label=f"🏛️ {active_ticker} 4 Sayfalık Yatırım Komitesi PDF Bülteni (.pdf)",
+                    data=committee_pdf,
+                    file_name=f"{active_ticker}_4Sayfa_Yatirim_Komitesi_Bulteni.pdf",
+                    mime="application/pdf",
+                    use_container_width=True,
+                    help="Sayfa 1: Yönetici Özeti | Sayfa 2: 3 Dönemli KAP & DuPont | Sayfa 3: Makro Reel Getiri | Sayfa 4: Tez & Resmi KAP Kaynakları",
+                )
+                committee_html = generate_committee_html_bulletin(active_report_obj, market_data=m_quick, forecaster_signal=fc_sig)
+                st.download_button(
+                    label=f"🖨️ {active_ticker} 4 Sayfalık A4 Print-HTML Bülteni (.html)",
+                    data=committee_html,
+                    file_name=f"{active_ticker}_4Sayfa_Yatirim_Komitesi_Bulteni.html",
+                    mime="text/html",
+                    use_container_width=True,
+                )
+
                 exec_pdf = generate_executive_pdf_report(ticker=active_ticker)
                 st.download_button(
                     label=f"📑 {active_ticker} Antetli Kurumsal Araştırma Raporunu İndir (.pdf)",
