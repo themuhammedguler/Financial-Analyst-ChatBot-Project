@@ -1195,15 +1195,15 @@ if active_module == "💬 AI Analist Terminali":
                             comp_badge = get_company_badge(src.get("company", ""))
                             kap_lnk = src.get("kap_url", "")
                             kap_html = (
-                                f' &nbsp;·&nbsp; <a href="{kap_lnk}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">Resmi KAP PDF ↗</a>'
+                                f' &nbsp;<a href="{kap_lnk}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
                                 if kap_lnk else ""
                             )
                             meta_bits = [b for b in (src.get("period"), src.get("accounting_standard"), src.get("monetary_unit")) if b]
-                            meta_tag = f" &nbsp;|&nbsp; <span style='color:#94A3B8; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
+                            meta_tag = f" | <span style='color:#94A3B8; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
                             st.markdown(
                                 f"""<div class="source-box">
-                                <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge} | <strong>Yıl:</strong> {src.get('year')} | 
-                                <strong>Dosya:</strong> <code>{src.get('file_name')}</code> | <strong>Sayfa:</strong> {src.get('page')}{meta_tag}{kap_html}
+                                <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge}{kap_html}
+                                <br><code>{src.get('file_name')}</code> | <strong>Sayfa:</strong> {src.get('page')}{meta_tag}
                                 <br><br>
                                 <em>"{src.get('snippet')}..."</em>
                                 </div>""",
@@ -1416,15 +1416,15 @@ if active_module == "💬 AI Analist Terminali":
 
                             comp_badge = get_company_badge(comp)
                             kap_html = (
-                                f' &nbsp;·&nbsp; <a href="{kap_url}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">Resmi KAP PDF ↗</a>'
+                                f' &nbsp;<a href="{kap_url}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
                                 if kap_url else ""
                             )
                             meta_bits = [b for b in (period, std, unit) if b]
-                            meta_tag = f" &nbsp;|&nbsp; <span style='color:#94A3B8; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
+                            meta_tag = f" | <span style='color:#94A3B8; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
                             st.markdown(
                                 f"""<div class="source-box">
-                                <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge} | <strong>Yıl:</strong> {yr} | 
-                                <strong>Dosya:</strong> <code>{fname}</code> | <strong>Sayfa:</strong> {page}{meta_tag}{kap_html}
+                                <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge}{kap_html}
+                                <br><code>{fname}</code> | <strong>Sayfa:</strong> {page}{meta_tag}
                                 <br><br>
                                 <em>"{snippet}..."</em>
                                 </div>""",
