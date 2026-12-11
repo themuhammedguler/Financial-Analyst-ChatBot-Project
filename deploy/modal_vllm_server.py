@@ -34,8 +34,10 @@ SCALEDOWN_SECONDS = int(os.environ.get("MODAL_SCALEDOWN_SECONDS", "120"))
 
 def get_vllm_launch_command(port: int = 8000, lora_path: str = LORA_MOUNT_PATH) -> List[str]:
     """Modal veya herhangi bir GPU bulutunda kullanılacak standart vLLM komutunu üretir."""
+    import sys
+
     cmd = [
-        "python3",
+        sys.executable,
         "-m",
         "vllm.entrypoints.openai.api_server",
         "--host",
@@ -70,7 +72,12 @@ if modal is not None:
     weights_vol = modal.Volume.from_name("mg-llm-weights", create_if_missing=True)
     hf_cache_vol = modal.Volume.from_name("mg-llm-hf-cache", create_if_missing=True)
     vllm_image = (
-        modal.Image.from_registry("vllm/vllm-openai:v0.6.6", add_python="3.11")
+        modal.Image.debian_slim(python_version="3.12")
+        .pip_install(
+            "vllm==0.6.6.post1",
+            "hf-transfer>=0.1.8",
+            "huggingface-hub>=0.26.0",
+        )
         .env({"HF_HOME": "/hf_cache", "HF_HUB_ENABLE_HF_TRANSFER": "1"})
     )
 
@@ -86,5 +93,13 @@ if modal is not None:
     @modal.web_server(port=8000, startup_timeout=300)
     def serve():
         import subprocess
+        from pathlib import Path
 
-        subprocess.Popen(get_vllm_launch_command(port=8000))
+        # Volume içi LoRA dizinini doğrula (/weights/lora veya /weights/lora/bist_finans_lora_weights)
+        lora_dir = Path(LORA_MOUNT_PATH)
+        if not (lora_dir / "adapter_config.json").exists():
+            nested = next(lora_dir.rglob("adapter_config.json"), None)
+            if nested is not None:
+                lora_dir = nested.parent
+
+        subprocess.Popen(get_vllm_launch_command(port=8000, lora_path=str(lora_dir)))
