@@ -20,6 +20,7 @@ from src.dupont_analysis import calculate_dupont_model, calculate_altman_z_score
 from src.dividend_analysis import calculate_dividend_metrics
 from src.macro_sensitivity import analyze_macro_sensitivity
 from src.kap_feed import get_recent_kap_disclosures, get_company_kap_url
+from src.financials.kap_xbrl_extractor import get_company_latest_financials
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +72,21 @@ def tool_calculate_dcf(
     """
     sym = (ticker or "").upper().replace(".IS", "").strip()
 
-    # Eğer FCF verilmemişse DuPont ve temettü rasyolarından yaklaşık serbest nakit akışı türetilir
+    # Eğer FCF verilmemişse önce gerçek KAP XBRL Serbest Nakit Akışı / Net Kâr verisinden al
+    if base_fcf_million_tl is None or base_fcf_million_tl <= 0:
+        kap_snap = get_company_latest_financials(sym, min_confidence=0.65)
+        if kap_snap:
+            m = kap_snap.get("latest", {}).get("metrics_million_tl", {})
+            ann = float(kap_snap.get("latest", {}).get("annualize_factor", 1.0) or 1.0)
+            fcf_v = m.get("free_cash_flow")
+            ocf_v = m.get("operating_cash_flow")
+            ni_v = m.get("net_income")
+            if isinstance(fcf_v, (int, float)) and fcf_v > 0:
+                base_fcf_million_tl = round(float(fcf_v) * ann, 2)
+            elif isinstance(ocf_v, (int, float)) and ocf_v > 0:
+                base_fcf_million_tl = round(float(ocf_v) * ann * 0.65, 2)
+            elif isinstance(ni_v, (int, float)) and ni_v > 0:
+                base_fcf_million_tl = round(float(ni_v) * ann * 0.75, 2)
     if base_fcf_million_tl is None or base_fcf_million_tl <= 0:
         base_fcf_million_tl = 1500.0  # Milyon TL varsayılan taban
 

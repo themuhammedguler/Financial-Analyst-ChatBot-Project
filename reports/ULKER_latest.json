@@ -8,8 +8,8 @@
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Düşük/Yönetilebilir",
+    "net_profit_margin_trend": "Azalış",
+    "debt_to_equity": "Yüksek",
     "extra_metrics": {
       "sector": "Gıda Sanayi",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

@@ -17,6 +17,7 @@ import plotly.graph_objects as go
 from src.network import ensure_ascii_ca_bundle
 from src.integration.models import FundamentalReport
 from src.config import REPORTS_DIR
+from src.financials.kap_xbrl_extractor import get_company_latest_financials
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,54 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
         "quality_assessment": "Dengeli ve sürdürülebilir kârlılık yapısı.",
         "source": "model_estimate"
     }
+
+    # 0. ÖNCELİK 1: Gerçek Resmi KAP XBRL Finansal Master Verisi (Plan 01 — sıfır ağ gecikmesi!)
+    kap_snap = get_company_latest_financials(clean_sym, min_confidence=0.65)
+    if kap_snap:
+        latest_rec = kap_snap.get("latest", {})
+        ratios = latest_rec.get("ratios", {})
+        ttm = kap_snap.get("ttm") or {}
+        roe_k = ttm.get("roe_pct") if ttm.get("roe_pct") is not None else ratios.get("roe_pct")
+        roa_k = ttm.get("roa_pct") if ttm.get("roa_pct") is not None else ratios.get("roa_pct")
+        nm_k = ttm.get("net_margin_pct") if ttm.get("net_margin_pct") is not None else ratios.get("net_margin_pct")
+        at_k = ttm.get("asset_turnover") if ttm.get("asset_turnover") is not None else ratios.get("asset_turnover")
+        em_k = ratios.get("equity_multiplier")
+
+        if roe_k is not None and nm_k is not None:
+            em_val = float(em_k) if em_k is not None else (round(abs(roe_k / roa_k), 2) if roa_k else 2.0)
+            at_val = float(at_k) if at_k is not None else (round(abs(roa_k / nm_k), 2) if (roa_k and nm_k) else 0.75)
+            roa_val = float(roa_k) if roa_k is not None else round(float(roe_k) / max(1.0, em_val), 2)
+
+            data["net_profit_margin_pct"] = round(float(nm_k), 2)
+            data["asset_turnover"] = round(max(0.05, at_val), 2)
+            data["equity_multiplier"] = round(max(1.0, em_val), 2)
+            data["roe_pct"] = round(float(roe_k), 2)
+            data["roa_pct"] = round(roa_val, 2)
+            data["source"] = f"kap_xbrl_{kap_snap.get('latest_period', 'latest')}"
+            data["kap_period"] = kap_snap.get("latest_period")
+            data["accounting_standard"] = kap_snap.get("accounting_standard", "TMS29")
+            data["ebitda_margin_pct"] = ratios.get("ebitda_margin_pct")
+            data["net_debt_to_ebitda"] = ratios.get("net_debt_to_ebitda")
+            data["yoy_revenue_growth_pct"] = ratios.get("yoy_revenue_growth_pct")
+            data["yoy_net_income_growth_pct"] = ratios.get("yoy_net_income_growth_pct")
+
+            if data["accounting_standard"] == "BDDK":
+                data["driver"] = "Bankacılık Kaldıraç & Net Faiz Marjı (BDDK)"
+                data["quality_assessment"] = (
+                    f"BDDK standartlarına göre {data['kap_period']} resmi KAP verisi: "
+                    f"Özkaynak kârlılığı %{data['roe_pct']:.1f}, aktif/özkaynak çarpanı {data['equity_multiplier']:.1f}x."
+                )
+            elif data["equity_multiplier"] > 3.5:
+                data["driver"] = "Yüksek Finansal Kaldıraç (Borç Riski)"
+                data["quality_assessment"] = "Özkaynak kârlılığı yüksek borçluluk ve finansal kaldıraç ile destekleniyor. Faiz riski yakından izlenmeli."
+            elif data["asset_turnover"] > 1.3:
+                data["driver"] = "Hızlı Varlık Devir Hızı (Operasyonel Hız)"
+                data["quality_assessment"] = "Şirket varlıklarını çok verimli bir şekilde ciroya dönüştürüyor; operasyonel hacim ana itici güç."
+            else:
+                data["driver"] = "Güçlü Net Kâr Marjı (Fiyatlama Gücü)"
+                data["quality_assessment"] = "Yüksek net kâr marjı şirketin güçlü pazar payı ve fiyatlama gücüne sahip olduğunu gösteriyor."
+
+            return data
 
     if use_live_yfinance:
         try:
@@ -136,24 +185,51 @@ def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, A
     """
     Sanayi ve gelişmekte olan piyasalar için uyarlanmış Altman Z-Skorunu hesaplar.
     Z = 1.2*X1 + 1.4*X2 + 3.3*X3 + 0.6*X4 + 1.0*X5
+    Resmi KAP XBRL bilanço kalemleri mevcutsa gerçek X1..X5 bileşenleriyle hesaplar.
     """
     clean_sym = ticker.upper().replace(".IS", "").strip()
 
-    # DuPont ve piyasa çarpanlarına dayalı Z-skoru bileşen kestirimi
-    npm = dupont.get("net_profit_margin_pct", 8.0)
-    lev = dupont.get("equity_multiplier", 2.0)
-    turnover = dupont.get("asset_turnover", 0.9)
+    # Öncelik 1: Gerçek KAP XBRL bilanço kalemlerinden doğrudan X1..X5 hesabı
+    kap_snap = get_company_latest_financials(clean_sym, min_confidence=0.65)
+    real_components = False
+    x1 = x2 = x3 = x4 = x5 = None
+    is_bank = False
 
-    # 1. İşletme Sermayesi / Varlıklar (Likidite proxy)
-    x1 = max(0.05, min(0.40, 0.25 - (lev - 2.0) * 0.05))
-    # 2. Dağıtılmamış Kârlar / Varlıklar
-    x2 = max(0.05, min(0.50, npm * 0.025))
-    # 3. EBIT / Varlıklar (ROA ilişkisi)
-    x3 = max(0.02, min(0.35, dupont.get("roa_pct", 7.0) / 100.0 * 1.3))
-    # 4. Piyasa Değeri / Toplam Borçlar
-    x4 = max(0.3, min(3.5, 4.0 / max(1.1, lev)))
-    # 5. Satışlar / Varlıklar
-    x5 = turnover
+    if kap_snap:
+        is_bank = kap_snap.get("accounting_standard") == "BDDK"
+        m = kap_snap.get("latest", {}).get("metrics_million_tl", {})
+        ann = float(kap_snap.get("latest", {}).get("annualize_factor", 1.0) or 1.0)
+        ta = m.get("total_assets")
+        ca = m.get("current_assets")
+        stl = m.get("short_term_liabilities")
+        tl = m.get("total_liabilities")
+        eq = m.get("equity")
+        re_val = m.get("retained_earnings")
+        ebit = m.get("operating_profit")
+        rev = m.get("revenue")
+
+        if not is_bank and ta and ta > 0 and eq and eq > 0 and tl and tl > 0:
+            x1 = ((ca - stl) / ta) if (ca is not None and stl is not None) else max(-0.2, min(0.4, 0.20 - (ta / eq - 2.0) * 0.04))
+            x2 = (re_val / ta) if re_val is not None else max(0.0, min(0.5, (dupont.get("net_profit_margin_pct", 8.0)) * 0.02))
+            x3 = ((ebit * ann) / ta) if ebit is not None else max(-0.1, min(0.35, dupont.get("roa_pct", 7.0) / 100.0 * 1.25))
+            x4 = min(6.0, eq / tl)
+            x5 = min(4.0, (rev * ann) / ta) if (rev and rev > 0) else dupont.get("asset_turnover", 0.85)
+            # Aşırı uç değerleri makul finansal banda kırp
+            x1 = max(-0.5, min(0.8, x1))
+            x2 = max(-0.5, min(0.9, x2))
+            x3 = max(-0.5, min(0.8, x3))
+            real_components = True
+
+    if not real_components:
+        npm = dupont.get("net_profit_margin_pct", 8.0)
+        lev = dupont.get("equity_multiplier", 2.0)
+        turnover = dupont.get("asset_turnover", 0.9)
+
+        x1 = max(0.05, min(0.40, 0.25 - (lev - 2.0) * 0.05))
+        x2 = max(0.05, min(0.50, npm * 0.025))
+        x3 = max(0.02, min(0.35, dupont.get("roa_pct", 7.0) / 100.0 * 1.3))
+        x4 = max(0.3, min(3.5, 4.0 / max(1.1, lev)))
+        x5 = turnover
 
     z_score = round(1.2 * x1 + 1.4 * x2 + 3.3 * x3 + 0.6 * x4 + 1.0 * x5, 2)
 
@@ -173,6 +249,14 @@ def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, A
         badge_html = f'<span style="background:rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:3px 10px; border-radius:9999px; font-weight:700;">🔴 {zone}</span>'
         interpretation = "Yüksek borç yükü ve zayıf kârlılık marjı finansal kırılganlığı artırıyor."
 
+    bank_note = ""
+    if is_bank:
+        bank_note = (
+            "BDDK Bankacılık Notu: Bankalarda yüksek mevduat kaldıracı doğaldır; klasik sanayi "
+            "Altman Z-Skoru yerine BDDK Sermaye Yeterliliği ve ROE esas alınmalıdır."
+        )
+        interpretation = bank_note
+
     return {
         "ticker": clean_sym,
         "z_score": z_score,
@@ -180,6 +264,8 @@ def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, A
         "zone_color": zone_color,
         "badge_html": badge_html,
         "interpretation": interpretation,
+        "accounting_standard": "BDDK" if is_bank else (kap_snap.get("accounting_standard", "TMS29") if kap_snap else "TMS29"),
+        "bank_note": bank_note,
         "components": {
             "Likidite (X1)": round(x1, 3),
             "Kümülatif Kârlılık (X2)": round(x2, 3),

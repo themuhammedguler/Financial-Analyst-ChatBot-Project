@@ -8,8 +8,8 @@
   "key_metrics": {
     "pe_ratio": 4.2,
     "pb_ratio": 0.78,
-    "net_profit_margin_trend": "Azalış",
-    "debt_to_equity": "Düşük/Yönetilebilir",
+    "net_profit_margin_trend": "Sabit",
+    "debt_to_equity": "Yüksek",
     "extra_metrics": {}
   },
   "catalysts": [

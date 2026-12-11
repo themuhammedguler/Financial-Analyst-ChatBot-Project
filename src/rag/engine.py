@@ -27,6 +27,8 @@ from src.config import (
 from src.rag.embeddings import GeminiEmbeddings
 from src.rag.rewriter import QueryRewriter
 from src.rag.guard import HallucinationGuard
+from src.rag.reranker import rerank_documents
+from src.rag.table_aligner import align_financial_tables_in_text
 
 
 SYSTEM_PROMPT_TEMPLATE = """Sen, Borsa İstanbul (BIST) şirketlerinin finansal tablolarını, faaliyet raporlarını ve KAP bildirimlerini derinlemesine analiz eden **Kıdemli bir Finansal Analist ve Araştırma Uzmanısın**.
@@ -460,14 +462,18 @@ class FinancialRAGEngine:
                     pass
 
             if filtered_docs:
-                return self._stitch_same_page_chunks(filtered_docs[:top_k])
+                reranked_filtered, _rr_meta = rerank_documents(query, filtered_docs, top_k=top_k, max_candidates=max(18, top_k * 3))
+                self._last_rerank_meta = _rr_meta
+                return self._stitch_same_page_chunks(reranked_filtered)
 
             # Belirli bir şirket sorulduysa ve o şirketin vektör tabanında hiç PDF'i yoksa
             # alakasız başka şirketlerin (Akbank/Ereğli/THY) raporlarını kaynak diye döndürme!
             if target_comp:
                 return []
 
-        final_docs = combined_docs[:top_k] if combined_docs else dense_docs[:top_k]
+        raw_pool = combined_docs if combined_docs else dense_docs
+        final_docs, _rr_meta = rerank_documents(query, raw_pool, top_k=top_k, max_candidates=max(18, top_k * 3))
+        self._last_rerank_meta = _rr_meta
         return self._stitch_same_page_chunks(final_docs)
 
     def _stitch_same_page_chunks(self, docs: List[Document]) -> List[Document]:
@@ -701,6 +707,25 @@ class FinancialRAGEngine:
             })
         except Exception as exc:
             logger.debug(f"[RAGEngine] Quant hesaplama hatası ({sym}): {exc}")
+
+        # 5. Resmi KAP Çok Dönemli XBRL Röntgeni (2024-12A -> 2025-12A -> 2026-9A)
+        try:
+            from src.financials.multi_period_xray import build_xray_summary_for_rag, build_multi_period_xray
+            xray_txt = build_xray_summary_for_rag(sym)
+            if xray_txt:
+                ctx_sections.append(f"--- [RESMİ KAP ÇOK DÖNEMLİ BİLANÇO RÖNTGENİ ({sym})] ---\n• {xray_txt}")
+                xr = build_multi_period_xray(sym)
+                latest_p = xr.get("latest_period") or "-"
+                std_label = xr.get("accounting_standard") or "TMS29"
+                structured_sources.append({
+                    "type": "kap_xbrl",
+                    "badge": "🩻 KAP XBRL",
+                    "title": f"3 Dönemli Bilanço ({sym} · {latest_p} · {std_label})",
+                    "detail": xray_txt[:180],
+                    "url": (xr.get("periods") or [{}])[-1].get("kap_url", ""),
+                })
+        except Exception as exc:
+            logger.debug(f"[RAGEngine] Çok dönemli KAP röntgeni eklenemedi ({sym}): {exc}")
 
         bundle["structured_sources"] = structured_sources
         bundle["context_text"] = "\n\n".join(ctx_sections)
@@ -1106,7 +1131,8 @@ class FinancialRAGEngine:
             page = doc.metadata.get("page", "-")
             comp = doc.metadata.get("company", "Bilinmeyen")
             yr = doc.metadata.get("year", "")
-            context_parts.append(f"--- [KAYNAK {idx+1}] {comp} {yr} (Sayfa {page}) ---\n{doc.page_content}\n")
+            aligned_body = align_financial_tables_in_text(doc.page_content)
+            context_parts.append(f"--- [KAYNAK {idx+1}] {comp} {yr} (Sayfa {page}) ---\n{aligned_body}\n")
 
         context_str = "\n".join(context_parts)
         prompt_text = FINANCIAL_PROMPT.format(context=context_str, question=question)
@@ -1218,7 +1244,8 @@ class FinancialRAGEngine:
             comp = doc.metadata.get("company", "Bilinmeyen")
             yr = doc.metadata.get("year", "")
             header = f"--- [KAYNAK {idx+1}] Şirket: {comp} | Yıl: {yr} | Dosya: {src_name} | Sayfa: {page} ---"
-            context_parts.append(f"{header}\n{doc.page_content}\n")
+            aligned_body = align_financial_tables_in_text(doc.page_content)
+            context_parts.append(f"{header}\n{aligned_body}\n")
 
         context_str = "\n".join(context_parts)
         formatted_prompt = FINANCIAL_PROMPT.format(context=context_str, question=question)

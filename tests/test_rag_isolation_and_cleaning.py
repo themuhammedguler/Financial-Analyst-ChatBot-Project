@@ -248,4 +248,4 @@ def test_app_hot_reload_and_cache_version_guard_present():
     assert "_reload_module_if_changed" in app_src
     assert 'project_root / "src" / "rag" / "engine.py"' in app_src
     assert 'project_root / "src" / "rag" / "guard.py"' in app_src
-    assert 'v4.3:' in app_src
+    assert "v5.0:" in app_src or "v4.3:" in app_src

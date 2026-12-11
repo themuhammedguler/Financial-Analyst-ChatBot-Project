@@ -47,6 +47,10 @@ import src.integration.report_generator
 import src.market_data
 import src.kap_feed
 import src.network
+import src.financials.kap_xbrl_extractor
+import src.financials.multi_period_xray
+import src.rag.reranker
+import src.rag.table_aligner
 
 # Streamlit Cloud canlı hot-reload sırasında diskte değişen tüm iç modülleri mtime bazlı otomatik tazele
 def _reload_module_if_changed(mod) -> None:
@@ -70,7 +74,11 @@ for _hot_mod in (
     src.llm_provider,
     src.rag.guard,
     src.rag.fts_store,
+    src.rag.reranker,
+    src.rag.table_aligner,
     src.rag.engine,
+    src.financials.kap_xbrl_extractor,
+    src.financials.multi_period_xray,
     src.visualizations,
     src.comparison,
     src.portfolio,
@@ -104,6 +112,12 @@ from src.export_report import generate_executive_html_report, generate_executive
 from src.kap_feed import get_recent_kap_disclosures
 from src.portfolio import analyze_portfolio, create_sector_donut_chart, create_portfolio_radar_chart
 from src.dupont_analysis import calculate_dupont_model, calculate_altman_z_score, create_dupont_breakdown_chart
+from src.financials.multi_period_xray import (
+    build_multi_period_xray,
+    create_multi_period_profitability_chart,
+    create_balance_sheet_leverage_chart,
+    get_standard_comparison_warning,
+)
 from src.market_heatmap import get_heatmap_dataset, create_bist_treemap
 from src.screener import build_screener_universe, filter_and_rank_screener
 from src.earnings_surprise import analyze_earnings_surprise, create_growth_comparison_chart
@@ -649,7 +663,7 @@ def get_vectorstore_version() -> str:
     eng_m = eng_p.stat().st_mtime if eng_p.exists() else 0.0
     grd_m = grd_p.stat().st_mtime if grd_p.exists() else 0.0
     llm_m = llm_p.stat().st_mtime if llm_p.exists() else 0.0
-    return f"v4.3:{idx_m:.0f}:{fts_m:.0f}:{eng_m:.0f}:{grd_m:.0f}:{llm_m:.0f}"
+    return f"v5.0:{idx_m:.0f}:{fts_m:.0f}:{eng_m:.0f}:{grd_m:.0f}:{llm_m:.0f}"
 
 @st.cache_resource(show_spinner=False)
 def load_rag_engine(
@@ -1629,6 +1643,73 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
     fig_sankey = create_dupont_sankey_chart(chart_ticker)
     render_clean_plotly_chart(fig_sankey, allow_zoom=False)
 
+    # --- 🩻 ÇOK YILLI BİLANÇO RÖNTGENİ (2024-12A -> 2025-12A -> 2026-9A / TTM) & TMS 29 / BDDK ---
+    st.markdown("---")
+    st.markdown(f"#### 🩻 {chart_ticker} Çok Yıllı Resmi KAP Bilanço Röntgeni (2024–2026)")
+    xray_data = build_multi_period_xray(chart_ticker)
+    if xray_data.get("available"):
+        std_meta = xray_data["standard_meta"]
+        fx_badge_html = (
+            '<span style="background:rgba(20,184,166,0.16); color:#2DD4BF; border:1px solid #14B8A6; '
+            'padding:3px 10px; border-radius:9999px; font-size:0.76rem; font-weight:700; margin-left:8px;">'
+            '💱 Döviz Fonksiyonel Gelir Ağırlıklı</span>'
+            if xray_data.get("fx_functional")
+            else ""
+        )
+        kap_links_html = " · ".join(
+            f'<a href="{p["kap_url"]}" target="_blank" style="color:#38BDF8; text-decoration:none;">{p["period_key"]} KAP ↗</a>'
+            for p in xray_data["periods"]
+            if p.get("kap_url")
+        )
+        st.markdown(
+            f"""
+            <div style="background:#0D1422; border:1px solid #1E293B; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                    <div>
+                        <span style="background:{std_meta['bg']}; color:{std_meta['color']}; border:1px solid {std_meta['color']};
+                            padding:3px 10px; border-radius:9999px; font-size:0.78rem; font-weight:700;">
+                            {std_meta['badge']}
+                        </span>
+                        {fx_badge_html}
+                    </div>
+                    <div style="font-size:0.78rem; color:#94A3B8;">Resmi Kaynaklar: {kap_links_html or 'KAP XBRL Arşivi'}</div>
+                </div>
+                <div style="font-size:0.80rem; color:#CBD5E1; margin-top:8px; line-height:1.45;">
+                    {std_meta['note']}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        xray_df = xray_data["comparison_df"]
+        if not xray_df.empty:
+            st.dataframe(xray_df, use_container_width=True, hide_index=True)
+            csv_bytes = xray_df.to_csv(index=False).encode("utf-8-sig")
+            st.download_button(
+                label=f"⬇️ {chart_ticker} 3 Dönemli KAP Tablosunu CSV İndir",
+                data=csv_bytes,
+                file_name=f"{chart_ticker}_KAP_3Donem_Rontgen.csv",
+                mime="text/csv",
+                key=f"dl_xray_csv_{chart_ticker}",
+            )
+
+        col_xr1, col_xr2 = st.columns(2)
+        with col_xr1:
+            render_clean_plotly_chart(
+                create_multi_period_profitability_chart(xray_data),
+                allow_zoom=False,
+                key=f"xray_prof_{chart_ticker}",
+            )
+        with col_xr2:
+            render_clean_plotly_chart(
+                create_balance_sheet_leverage_chart(xray_data),
+                allow_zoom=False,
+                key=f"xray_bal_{chart_ticker}",
+            )
+    else:
+        st.info(xray_data.get("reason", "Çok dönemli KAP finansal verisi henüz bulunmuyor."))
+
     # --- 🎯 BİLANÇO & KÂR SÜRPRİZİ ANALİZÖRÜ ---
     st.markdown("---")
     st.markdown(f"#### 🎯 {chart_ticker} Bilanço & Kâr Sürprizi Analizörü (YoY Growth)")
@@ -1789,6 +1870,10 @@ elif active_module == "⚖️ Çift Şirket Kıyaslama":
             st.error(f"Rapor yüklenirken hata: {e}")
 
     if rep_a and rep_b:
+        std_warn = get_standard_comparison_warning(ticker_a, ticker_b)
+        if std_warn:
+            st.warning(std_warn)
+
         col_rad, col_summary = st.columns([1.1, 1.0])
         with col_rad:
             st.markdown("##### 🎯 5 Boyutlu Finansal Sağlık Radarı")
@@ -2351,6 +2436,8 @@ elif active_module == "🗺️ Piyasa Haritası & Screener":
                 "Hisse": r["ticker"],
                 "Şirket": r["company_name"],
                 "Sektör": r["sector"],
+                "KAP Dönem": r.get("kap_period", "-"),
+                "Standart": r.get("accounting_standard", "TMS29"),
                 "DuPont ROE": f"%{r['roe_pct']:.1f}",
                 "Net Marj": f"%{r['net_margin_pct']:.1f}",
                 "Temettü": f"%{r.get('dividend_yield_pct', 0.0):.1f}",

@@ -8,8 +8,8 @@
   "key_metrics": {
     "pe_ratio": 11.2,
     "pb_ratio": 3.2,
-    "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Orta",
+    "net_profit_margin_trend": "Sabit",
+    "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Elektrik & Enerji",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"
