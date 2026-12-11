@@ -1681,6 +1681,9 @@ class FinancialRAGEngine:
             header_snapshot = self._build_verified_bulletin_header(live_bundle)
             if header_snapshot:
                 guard_docs.append(Document(page_content=header_snapshot, metadata={"source": "Canlı Piyasa & KAP Özeti"}))
+            verdict_snapshot = self._build_strategic_decision_synthesis(live_bundle)
+            if verdict_snapshot:
+                guard_docs.append(Document(page_content=verdict_snapshot, metadata={"source": "Doğrulanmış Stratejik Sentez"}))
         guard_result = self.guard.verify_claims(full_answer, guard_docs)
 
         yield {
