@@ -9,11 +9,13 @@ Bu modül:
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from tqdm import tqdm
 
 from langchain_core.documents import Document
@@ -83,13 +85,21 @@ def chunk_documents(
         comp = meta.get("company", "BIST Şirketi")
         ticker = meta.get("ticker", "")
         year = meta.get("year", "")
+        period = meta.get("period", "12A")
         section = meta.get("section", "Finansal Rapor")
         page = meta.get("page", 1)
         doc_type = meta.get("doc_type", "KAP Raporu")
+        std = meta.get("accounting_standard", "")
+        unit = meta.get("monetary_unit", "")
 
-        # Bağlamsal Üstbilgi (Contextual RAG Header)
-        # Model tek bir chunk'a baktığında bile hangi şirketin hangi yılına ve sayfasına ait olduğunu kesin olarak bilir!
-        header = f"[{comp} ({ticker}) | {year} {doc_type} | Bölüm: {section} | Sayfa: {page}]\n"
+        # Yapışkan Bağlamsal Üstbilgi (Sticky Contextual RAG Header — Birim ve Standart Kaybını Önler)
+        extra_bits = []
+        if std:
+            extra_bits.append(f"Standart: {std}")
+        if unit:
+            extra_bits.append(f"Birim: {unit}")
+        extra_str = (" | " + " | ".join(extra_bits)) if extra_bits else ""
+        header = f"[{comp} ({ticker}) | {year}-{period} {doc_type}{extra_str} | Bölüm: {section} | Sayfa: {page}]\n"
         enhanced_content = header + c.page_content
 
         contextual_chunks.append(
@@ -165,6 +175,183 @@ def filter_high_value_financial_pages(docs: List[Document], max_pages: int = 90)
     return chosen_docs
 
 
+def score_financial_page(doc: Document) -> float:
+    """
+    Bir KAP rapor sayfasının finansal analiz sinyal değerini deterministik olarak puanlar:
+    - Temel Finansal Tablolar (Bilanço, Gelir, Nakit Akış): +10
+    - FAVÖK, Özet Göstergeler, Borç/Özkaynak: +7
+    - Yönetim Özeti, Sipariş/Backlog, İhracat, Kapasite, Yatırımlar: +5
+    - ESG / Sürdürülebilirlik / İçindekiler / Kapak: -6
+    """
+    txt = (doc.page_content or "").replace("İ", "i").lower()
+    sec = str(doc.metadata.get("section") or "").replace("İ", "i").lower()
+    page_num = int(doc.metadata.get("page") or 999)
+    score = 0.0
+
+    # Temel finansal tablolar (+10)
+    if any(k in sec for k in ("bilanço", "gelir tablosu", "nakit akış", "özkaynak")):
+        score += 10.0
+    if any(k in txt for k in ("finansal durum tablosu", "kâr veya zarar tablosu", "kar veya zarar tablosu", "nakit akış tablosu", "dönen varlıklar", "esas faaliyet kârı")):
+        score += 8.0
+
+    # Kritik finansal metrikler (+7)
+    if any(k in txt for k in ("özet finansal", "finansal göstergeler", "favök", "ebitda", "net borç", "finansal borçlar", "ana ortaklığa ait özkaynaklar", "dönem net kârı")):
+        score += 7.0
+
+    # Operasyonel ve stratejik sürücüler (+5)
+    if any(k in txt for k in ("yönetim kurulu başkanı", "genel müdür", "bakiye sipariş", "backlog", "ihracat", "kapasite kullanım", "yatırım harcamaları", "filo", "mağaza sayısı", "kâr payı dağıtım", "temettü")):
+        score += 5.0
+
+    # Sayısal tablo yoğunluğu bonusu (+3)
+    if doc.metadata.get("has_table"):
+        score += 3.0
+
+    # İlk 5 sayfa (yönetici özeti) hafif bonus
+    if page_num <= 5:
+        score += 2.5
+
+    # Düşük sinyalli ESG / kapak / içindekiler cezası (-6)
+    if "sürdürülebilirlik" in sec or any(k in txt for k in ("karbon ayak izi", "sera gazı emisyon", "toplumsal cinsiyet", "içindekiler", "kurumsal sosyal sorumluluk", "atık yönetimi")):
+        score -= 6.0
+
+    # Çok kısa sayfaları cezalandır
+    if len(txt) < 180:
+        score -= 3.0
+
+    return score
+
+
+def score_and_select_financial_pages(docs: List[Document], max_pages: int = 20) -> List[Document]:
+    """
+    Sınıf dengesizliğini önlemek ve FAISS/RAM bütçesini korumak için her dokümandan
+    en yüksek finansal sinyal puanına sahip en fazla `max_pages` sayfayı seçer.
+    """
+    if not docs or len(docs) <= max_pages:
+        return docs
+
+    scored: List[Tuple[float, int, Document]] = [
+        (score_financial_page(d), idx, d) for idx, d in enumerate(docs)
+    ]
+    top_scored = sorted(scored, key=lambda x: (-x[0], x[1]))[:max_pages]
+    # Okuma bütünlüğü için seçilen sayfaları orijinal sayfa sırasına geri diz
+    selected = [d for _sc, _idx, d in sorted(top_scored, key=lambda x: x[1])]
+    return selected
+
+
+def write_index_metadata(
+    output_dir: str,
+    db: FAISS,
+    embedding_model: str = EMBEDDING_MODEL,
+    embedding_dim: int = EMBEDDING_DIM,
+) -> Dict[str, Any]:
+    """FAISS vektör uzayı uyumluluğunu garanti altına alan `index_meta.json` parmak izini yazar."""
+    all_docs = list(db.docstore._dict.values()) if hasattr(db, "docstore") else []
+    tickers = sorted({str(d.metadata.get("ticker", "")).upper() for d in all_docs if d.metadata.get("ticker")})
+    meta = {
+        "schema_version": "2.0",
+        "embedding_model": embedding_model,
+        "embedding_dim": int(embedding_dim),
+        "total_chunks": len(all_docs),
+        "tickers_count": len(tickers),
+        "tickers": tickers,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    meta_path = Path(output_dir) / "index_meta.json"
+    meta_path.parent.mkdir(parents=True, exist_ok=True)
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return meta
+
+
+def _save_faiss_with_retry(db: FAISS, output_dir: str, retries: int = 3) -> None:
+    """Windows dosya kilidi (Defender/Streamlit) durumunda güvenli yeniden denemeli FAISS kaydı."""
+    os.makedirs(output_dir, exist_ok=True)
+    for attempt in range(retries):
+        try:
+            db.save_local(output_dir)
+            return
+        except PermissionError:
+            if attempt < retries - 1:
+                time.sleep(1.0 * (attempt + 1))
+            else:
+                raise
+
+
+def upsert_company_chunks_in_vectorstore(
+    chunks: List[Document],
+    vectorstore_path_str: str = VECTORSTORE_PATH_STR,
+    embeddings: Optional[Any] = None,
+    sync_qdrant: bool = False,
+) -> Dict[str, Any]:
+    """
+    Yeni bağlamsal chunk'ları mevcut FAISS veritabanına duplikasyonsuz (upsert) ekler:
+    - Aynı `(ticker, year, period, doc_type)` veya `(ticker, disclosure_index)` eski parçaları siler,
+    - Yeni chunk'ları vektörleştirip kaydeder ve `index_meta.json` parmak izini günceller,
+    - Opsiyonel olarak Qdrant Cloud ile senkronize eder.
+    """
+    if not chunks:
+        return {"added": 0, "deleted": 0, "total": 0}
+
+    emb = embeddings or GeminiEmbeddings()
+    idx_file = os.path.join(vectorstore_path_str, "index.faiss")
+
+    target_slots = {
+        (
+            str(c.metadata.get("ticker") or "").upper(),
+            int(c.metadata.get("year") or 0),
+            str(c.metadata.get("period") or "12A"),
+            str(c.metadata.get("doc_type") or ""),
+        )
+        for c in chunks
+    }
+    target_discs = {
+        (str(c.metadata.get("ticker") or "").upper(), int(c.metadata.get("disclosure_index") or 0))
+        for c in chunks
+        if int(c.metadata.get("disclosure_index") or 0) > 0
+    }
+
+    deleted_count = 0
+    if os.path.exists(idx_file):
+        db = FAISS.load_local(vectorstore_path_str, emb, allow_dangerous_deserialization=True)
+        # Eski eşleşen chunk ID'lerini tespit edip sil (duplikasyon koruması)
+        ids_to_delete = []
+        for doc_id, existing_doc in list(db.docstore._dict.items()):
+            em = existing_doc.metadata or {}
+            e_ticker = str(em.get("ticker") or "").upper()
+            e_slot = (e_ticker, int(em.get("year") or 0), str(em.get("period") or "12A"), str(em.get("doc_type") or ""))
+            e_disc = (e_ticker, int(em.get("disclosure_index") or 0))
+            if e_slot in target_slots or (e_disc[1] > 0 and e_disc in target_discs):
+                ids_to_delete.append(doc_id)
+        if ids_to_delete:
+            try:
+                db.delete(ids_to_delete)
+                deleted_count = len(ids_to_delete)
+            except Exception:
+                pass
+        db.add_documents(chunks)
+    else:
+        db = FAISS.from_documents(chunks, emb)
+
+    _save_faiss_with_retry(db, vectorstore_path_str)
+    meta = write_index_metadata(
+        vectorstore_path_str,
+        db,
+        embedding_model=getattr(emb, "model", EMBEDDING_MODEL),
+        embedding_dim=getattr(emb, "dimension", EMBEDDING_DIM),
+    )
+
+    if sync_qdrant:
+        try:
+            from src.rag.qdrant_store import QdrantFinancialVectorStore, is_qdrant_configured
+            if is_qdrant_configured():
+                q_store = QdrantFinancialVectorStore()
+                vecs = emb.embed_documents([c.page_content for c in chunks])
+                q_store.upsert_documents(chunks, vecs)
+        except Exception as q_exc:
+            print(f"[Ingestion] Qdrant senkronizasyon uyarısı: {q_exc}")
+
+    return {"added": len(chunks), "deleted": deleted_count, "total": meta["total_chunks"]}
+
+
 def add_single_pdf_to_vectorstore(
     pdf_path: Path,
     vectorstore_path_str: str = VECTORSTORE_PATH_STR,
@@ -187,22 +374,14 @@ def add_single_pdf_to_vectorstore(
         print("[Ingestion] Dokümandan metin çıkarılamadı.")
         return False
 
-    if smart_filter and len(docs) > 40:
-        docs = filter_high_value_financial_pages(docs)
+    if smart_filter and len(docs) > 25:
+        docs = score_and_select_financial_pages(docs, max_pages=22)
 
     chunks = chunk_documents(docs, chunk_size=chunk_size, chunk_overlap=chunk_overlap, add_context_header=True)
 
-    embeddings = GeminiEmbeddings()
-
     try:
-        if os.path.exists(os.path.join(vectorstore_path_str, "index.faiss")):
-            db = FAISS.load_local(vectorstore_path_str, embeddings, allow_dangerous_deserialization=True)
-            db.add_documents(chunks)
-        else:
-            db = FAISS.from_documents(chunks, embeddings)
-
-        db.save_local(vectorstore_path_str)
-        print(f"[Ingestion] {pdf_path.name} başarıyla indekslendi ({len(chunks)} bağlamsal chunk).")
+        res = upsert_company_chunks_in_vectorstore(chunks, vectorstore_path_str=vectorstore_path_str)
+        print(f"[Ingestion] {pdf_path.name} başarıyla indekslendi ({res['added']} bağlamsal chunk, toplam: {res['total']}).")
         return True
     except Exception as e:
         print(f"[Ingestion] Vektör veritabanına eklenirken hata: {e}")

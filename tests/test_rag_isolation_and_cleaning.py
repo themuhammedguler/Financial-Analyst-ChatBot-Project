@@ -115,8 +115,9 @@ def test_doc_matches_company_aliases_and_strict_exclusion():
     assert FinancialRAGEngine._doc_matches_company("Türk Hava Yolları", "Aselsan") is False
 
 
-def test_retrieve_documents_does_not_leak_unrelated_company_pdfs():
-    """ASELSAN sorulduğunda vektör tabanında PDF yoksa Akbank/Ereğli/THY PDF'i döndürülmemelidir."""
+def test_retrieve_documents_does_not_leak_unrelated_company_pdfs(monkeypatch):
+    """Şirketin ne FAISS'te ne FTS5'te PDF'i yoksa Akbank/Ereğli/THY PDF'i döndürülmemelidir."""
+    monkeypatch.setattr("src.rag.fts_store.search_fts_pages", lambda **_kw: [])
     unrelated_docs = [
         Document(page_content="Ereğli 2024 faaliyet raporu özeti", metadata={"company": "Ereğli Demir Çelik", "year": 2024, "file_name": "EREGL.pdf", "page": 10}),
         Document(page_content="Akbank konsolide bilanço", metadata={"company": "Akbank", "year": 2024, "file_name": "AKBNK.pdf", "page": 15}),
@@ -128,8 +129,9 @@ def test_retrieve_documents_does_not_leak_unrelated_company_pdfs():
     assert res == []
 
 
-def test_retrieve_documents_finds_company_in_docstore():
+def test_retrieve_documents_finds_company_in_docstore(monkeypatch):
     """Hedef şirket docstore'da varsa yalnızca o şirkete ait dokümanlar dönmelidir."""
+    monkeypatch.setattr("src.rag.fts_store.search_fts_pages", lambda **_kw: [])
     mixed_docs = [
         Document(page_content="Akbank bilanço", metadata={"company": "Akbank", "year": 2024, "file_name": "AKBNK.pdf", "page": 1}),
         Document(page_content="Aselsan 2024 savunma ihracatı rekor kırdı", metadata={"company": "Aselsan", "year": 2024, "file_name": "ASELS.pdf", "page": 5}),
@@ -195,8 +197,9 @@ def test_compose_hybrid_bulletin_replaces_hallucinated_llm_commentary_keeping_li
     assert "Savunma ihracat projeleri" in bulletin
 
 
-def test_stream_answer_returns_structured_sources_and_detected_tickers():
+def test_stream_answer_returns_structured_sources_and_detected_tickers(monkeypatch):
     """stream_answer done olayında structured_sources, detected_tickers ve %100 doğrulanmış rozet dönmelidir."""
+    monkeypatch.setattr("src.rag.fts_store.search_fts_pages", lambda **_kw: [])
     eng = _make_mock_engine_with_docs([])
     bundle = _sample_asels_bundle()
     eng._collect_live_ticker_bundle = MagicMock(return_value=bundle)
@@ -245,4 +248,4 @@ def test_app_hot_reload_and_cache_version_guard_present():
     assert "_reload_module_if_changed" in app_src
     assert 'project_root / "src" / "rag" / "engine.py"' in app_src
     assert 'project_root / "src" / "rag" / "guard.py"' in app_src
-    assert 'v4.1:' in app_src
+    assert 'v4.2:' in app_src

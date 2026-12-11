@@ -183,12 +183,25 @@ for ticker, comp_name in TICKER_TO_COMPANY.items():
     if "Türk Hava Yolları" in comp_name:
         aliases.append("thy")
     elif "Ereğli" in comp_name:
-        aliases.append("erdemir")
-        aliases.append("eregli")
+        aliases.extend(["erdemir", "eregli"])
     elif "Tüpraş" in comp_name:
         aliases.append("tupras")
     elif "Şişecam" in comp_name:
         aliases.append("sisecam")
+    elif "BİM" in comp_name:
+        aliases.append("bim")
+    elif "Ford Otomotiv" in comp_name:
+        aliases.extend(["ford otosan", "ford"])
+    elif "Garanti" in comp_name:
+        aliases.append("garanti")
+    elif "Koç Holding" in comp_name:
+        aliases.append("koc holding")
+    elif "Sabancı Holding" in comp_name:
+        aliases.append("sabanci")
+    elif "Enka" in comp_name:
+        aliases.append("enka")
+    elif "Ülker" in comp_name:
+        aliases.append("ulker")
     COMPANIES[comp_name] = aliases
 
 

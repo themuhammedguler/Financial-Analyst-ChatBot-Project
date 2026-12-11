@@ -1,0 +1,25 @@
+{
+  "schema_version": "2.0",
+  "embedding_model": "models/gemini-embedding-001",
+  "embedding_dim": 768,
+  "total_chunks": 1324,
+  "tickers_count": 15,
+  "tickers": [
+    "ASELS",
+    "ASTOR",
+    "BIMAS",
+    "ENKAI",
+    "FROTO",
+    "GARAN",
+    "ISCTR",
+    "KCHOL",
+    "MGROS",
+    "PGSUS",
+    "SAHOL",
+    "SASA",
+    "SISE",
+    "TCELL",
+    "YKBNK"
+  ],
+  "updated_at": "2026-12-11T00:27:07.058273+00:00"
+}

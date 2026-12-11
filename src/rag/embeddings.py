@@ -6,11 +6,15 @@ from langchain_core.embeddings import Embeddings
 from src.config import GOOGLE_API_KEY, EMBEDDING_MODEL, EMBEDDING_DIM
 
 
+class QuotaExhaustedResumable(RuntimeError):
+    """Embedding API günlük/dakikalık kota tavanına ulaştığında checkpoint alıp devam etmek için kullanılır."""
+
+
 class GeminiEmbeddings(Embeddings):
     """
     Google Gemini Embedding Modeli için optimize edilmiş LangChain uyumlu Embeddings sınıfı.
     output_dimensionality=768 kullanarak hem hız hem de yüksek anlamsal temsil sağlar.
-    429 Rate Limit (Free Tier kota) durumlarında otomatik olarak bekler ve güvenli şekilde devam eder.
+    Token-Bucket TPM hız sınırlayıcı ve 429 Rate Limit otomatik geri çekilme koruması içerir.
     """
 
     def __init__(
@@ -18,9 +22,10 @@ class GeminiEmbeddings(Embeddings):
         api_key: str = None,
         model: str = EMBEDDING_MODEL,
         dimension: int = EMBEDDING_DIM,
-        batch_size: int = 50,
-        delay_between_batches: float = 1.0,
+        batch_size: int = 20,
+        delay_between_batches: float = 0.8,
         max_retries: int = 6,
+        max_tokens_per_minute: int = 24000,
     ):
         self.api_key = api_key or GOOGLE_API_KEY
         if not self.api_key:
@@ -32,6 +37,9 @@ class GeminiEmbeddings(Embeddings):
         self.batch_size = batch_size
         self.delay_between_batches = delay_between_batches
         self.max_retries = max_retries
+        self.max_tokens_per_minute = max(int(max_tokens_per_minute), 2000)
+        self._window_start = time.monotonic()
+        self._window_tokens = 0
 
     def _extract_retry_delay(self, error_str: str) -> float:
         """Hata mesajındaki 'retry in X seconds' bilgisini çeker."""
@@ -39,18 +47,34 @@ class GeminiEmbeddings(Embeddings):
         if match:
             delay = float(match.group(1)) + 2.0
             if delay > 120:
-                raise RuntimeError(f"Google Generative AI günlük ücretsiz kota sınırına ulaşıldı. Lütfen daha sonra tekrar deneyin veya faturalandırmalı anahtar kullanın. ({delay:.0f}s)")
+                raise QuotaExhaustedResumable(f"Google Generative AI günlük ücretsiz kota sınırına ulaşıldı ({delay:.0f}s).")
             return delay
         match_seconds = re.search(r"seconds:\s*([0-9]+)", str(error_str))
         if match_seconds:
             delay = float(match_seconds.group(1)) + 2.0
             if delay > 120:
-                raise RuntimeError(f"Google Generative AI günlük ücretsiz kota sınırına ulaşıldı. Lütfen daha sonra tekrar deneyin veya faturalandırmalı anahtar kullanın. ({delay:.0f}s)")
+                raise QuotaExhaustedResumable(f"Google Generative AI günlük ücretsiz kota sınırına ulaşıldı ({delay:.0f}s).")
             return delay
         return 35.0
 
+    def _pace_token_bucket(self, batch: List[str]) -> None:
+        """Dakikalık token bütçesini (TPM) aşmadan pürüzsüz hız sınırlaması uygular."""
+        est_tokens = sum(max(1, len(t) // 3) for t in batch)
+        now = time.monotonic()
+        elapsed = now - self._window_start
+        if elapsed >= 60.0:
+            self._window_start = now
+            self._window_tokens = 0
+        elif self._window_tokens + est_tokens > self.max_tokens_per_minute:
+            sleep_s = max(1.0, 60.5 - elapsed)
+            print(f"[GeminiEmbeddings] TPM pacing: {self._window_tokens} token tüketildi, {sleep_s:.1f}s bekleniyor...")
+            time.sleep(sleep_s)
+            self._window_start = time.monotonic()
+            self._window_tokens = 0
+        self._window_tokens += est_tokens
+
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
-        """Birden fazla metni toplu olarak (batch) vektörleştirir."""
+        """Birden fazla metni toplu olarak (batch) TPM-duyarlı şekilde vektörleştirir."""
         all_embeddings = []
         total_batches = (len(texts) + self.batch_size - 1) // self.batch_size
         
@@ -61,6 +85,7 @@ class GeminiEmbeddings(Embeddings):
             
             # Boş veya sadece boşluktan oluşan metinleri güvenli hale getir
             safe_batch = [t if t and t.strip() else " " for t in batch]
+            self._pace_token_bucket(safe_batch)
             
             for attempt in range(self.max_retries):
                 try:

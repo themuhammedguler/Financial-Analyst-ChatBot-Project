@@ -1,0 +1,189 @@
+{
+  "generated_at": "2026-12-11T00:27:30.616399+00:00",
+  "fts5": {
+    "tickers_indexed": 97,
+    "documents_indexed": 280,
+    "pages_indexed": 5800,
+    "size_mb": 27.55,
+    "bist30_coverage_pct": 97.1,
+    "bist100_coverage_pct": 97.0,
+    "within_budget_80mb": true
+  },
+  "faiss": {
+    "tickers_indexed": 15,
+    "total_chunks": 1324,
+    "size_mb": 5.9,
+    "within_budget_45mb": true,
+    "embedding_model": "models/gemini-embedding-001",
+    "embedding_dim": 768
+  },
+  "retrieval_benchmark": {
+    "evaluated_cases": 20,
+    "hit_at_5": 1.0,
+    "cross_company_leakage_rate": 0.0,
+    "recency_accuracy": 0.7,
+    "passed": true
+  },
+  "cases": [
+    {
+      "ticker": "ASELS",
+      "query": "Aselsan 2025 hasılat ve net kâr durumu nedir?",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Finansal Genel Metin"
+    },
+    {
+      "ticker": "ASELS",
+      "query": "ASELSAN bakiye siparişler ve savunma ihracatı",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2024,
+      "top_section": "Finansal Dipnotlar (Not 2)"
+    },
+    {
+      "ticker": "THYAO",
+      "query": "THYAO 2024 uçak filosu ve yolcu kapasitesi",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2025,
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
+    },
+    {
+      "ticker": "THYAO",
+      "query": "Türk Hava Yolları nakit akışı ve FAVÖK marjı",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
+    },
+    {
+      "ticker": "PGSUS",
+      "query": "Pegasus finansal borçlar ve filo büyümesi",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Finansal Genel Metin"
+    },
+    {
+      "ticker": "BIMAS",
+      "query": "BİM mağaza sayısı ve net satış büyümesi",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
+    },
+    {
+      "ticker": "KCHOL",
+      "query": "Koç Holding özkaynak ve konsolide net kâr",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Finansal Genel Metin"
+    },
+    {
+      "ticker": "SAHOL",
+      "query": "Sabancı Holding finansal durum tablosu ve borçluluk",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2025,
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
+    },
+    {
+      "ticker": "GARAN",
+      "query": "Garanti BBVA net faiz geliri ve kredi portföyü",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Finansal Genel Metin"
+    },
+    {
+      "ticker": "AKBNK",
+      "query": "Akbank sermaye yeterlilik ve net dönem kârı",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
+    },
+    {
+      "ticker": "ISCTR",
+      "query": "İş Bankası mevduat ve aktif büyüklüğü",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Finansal Genel Metin"
+    },
+    {
+      "ticker": "YKBNK",
+      "query": "Yapı Kredi özkaynak kârlılığı ve gelir tablosu",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Özkaynak Değişim Tablosu"
+    },
+    {
+      "ticker": "TUPRS",
+      "query": "Tüpraş rafineri marjı ve kapasite kullanım oranı",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Finansal Genel Metin"
+    },
+    {
+      "ticker": "EREGL",
+      "query": "Ereğli Demir Çelik satış gelirleri ve üretim tonajı",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2025,
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
+    },
+    {
+      "ticker": "FROTO",
+      "query": "Ford Otosan ihracat hacmi ve yatırım harcamaları",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2025,
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
+    },
+    {
+      "ticker": "SISE",
+      "query": "Şişecam faaliyet raporu net kâr ve borç durumu",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Nakit Akış Tablosu"
+    },
+    {
+      "ticker": "TCELL",
+      "query": "Turkcell abone geliri ve FAVÖK performansı",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2025,
+      "top_section": "Finansal Dipnotlar"
+    },
+    {
+      "ticker": "MGROS",
+      "query": "Migros satış gelirleri ve mağaza yatırımları",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2025,
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
+    },
+    {
+      "ticker": "ENKAI",
+      "query": "Enka İnşaat nakit pozisyonu ve enerji gelirleri",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Finansal Genel Metin"
+    },
+    {
+      "ticker": "SASA",
+      "query": "SASA Polyester finansal borç ve yatırım projeleri",
+      "hit": true,
+      "doc_count": 5,
+      "top_year": 2026,
+      "top_section": "Nakit Akış Tablosu"
+    }
+  ]
+}

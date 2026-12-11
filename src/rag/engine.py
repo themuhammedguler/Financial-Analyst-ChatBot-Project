@@ -114,6 +114,20 @@ class FinancialRAGEngine:
                     self.embeddings,
                     allow_dangerous_deserialization=True
                 )
+                # Embedding parmak izi doğrulaması (index_meta.json)
+                meta_file = os.path.join(self.vectorstore_path, "index_meta.json")
+                if os.path.exists(meta_file):
+                    try:
+                        import json as _json
+                        idx_meta = _json.loads(open(meta_file, "r", encoding="utf-8").read())
+                        expected_dim = int(idx_meta.get("embedding_dim") or 0)
+                        active_dim = int(getattr(self.embeddings, "dimension", 0) or 0)
+                        if expected_dim and active_dim and expected_dim != active_dim:
+                            logger.warning(
+                                f"[RAGEngine] Embedding boyut uyuşmazlığı! İndeks={expected_dim}D, Aktif={active_dim}D ({idx_meta.get('embedding_model')})"
+                            )
+                    except Exception:
+                        pass
                 # BM25 Sparse İndeksini bellekteki doküman havuzundan otomatik oluştur
                 all_docs = list(self._vector_db.docstore._dict.values())
                 if all_docs:
@@ -155,9 +169,17 @@ class FinancialRAGEngine:
         return (text or "").replace("İ", "i").lower().strip()
 
     @classmethod
-    def _doc_matches_company(cls, doc_company: str, target_company: str) -> bool:
-        """Doküman metadata şirket adını hedef şirket veya alias'larıyla eşleştirir."""
-        if not doc_company or not target_company:
+    def _doc_matches_company(cls, doc_company: str, target_company: str, doc_ticker: str = "") -> bool:
+        """Doküman metadata şirket adını veya ticker kodunu hedef şirket / alias'larıyla eşleştirir."""
+        if not target_company:
+            return False
+        from src.config import get_ticker_for_company
+        if doc_ticker:
+            dt = doc_ticker.upper().replace(".IS", "").strip()
+            tt = get_ticker_for_company(target_company)
+            if dt and tt and tt != "BIST" and dt == tt:
+                return True
+        if not doc_company:
             return False
         dc = cls._norm_tr(doc_company)
         tc = cls._norm_tr(target_company)
@@ -166,7 +188,6 @@ class FinancialRAGEngine:
         aliases = [cls._norm_tr(a) for a in COMPANIES.get(target_company, [])]
         if dc in aliases:
             return True
-        # "Ereğli" <-> "Ereğli Demir Çelik" veya "THY" <-> "Türk Hava Yolları" uyumu
         if len(dc) >= 3 and (dc in tc or tc in dc):
             return True
         return any(len(a) >= 3 and (dc == a or dc in a) for a in aliases)
@@ -178,9 +199,20 @@ class FinancialRAGEngine:
         detected_year = None
 
         for comp, aliases in COMPANIES.items():
-            if any(self._norm_tr(alias) in query_lower for alias in aliases):
-                if comp not in detected_companies:
-                    detected_companies.append(comp)
+            matched = False
+            for alias in aliases:
+                a_norm = self._norm_tr(alias)
+                if not a_norm:
+                    continue
+                if len(a_norm) <= 4:
+                    if re.search(rf"\b{re.escape(a_norm)}\b", query_lower):
+                        matched = True
+                        break
+                elif a_norm in query_lower:
+                    matched = True
+                    break
+            if matched and comp not in detected_companies:
+                detected_companies.append(comp)
 
         for y in SUPPORTED_YEARS:
             if str(y) in query_lower:
@@ -277,7 +309,7 @@ class FinancialRAGEngine:
             except Exception as e:
                 print(f"[RAGEngine] FAISS arama hatası: {e}")
 
-        # 3. Sparse (BM25) Arama
+        # 3. Sparse (BM25) Arama (Sıcak İndeks)
         sparse_docs = []
         if use_hybrid and self._bm25_retriever:
             try:
@@ -285,20 +317,40 @@ class FinancialRAGEngine:
             except Exception as e:
                 print(f"[RAGEngine] BM25 arama hatası: {e}")
 
-        # 4. Reciprocal Rank Fusion (RRF) ile Skorlama
+        # 3.5. Katman 1: %100 Tam-Metin Arşivi (External-Content SQLite FTS5)
+        fts_docs = []
+        if use_hybrid:
+            try:
+                from src.rag.fts_store import search_fts_pages
+                fts_docs = search_fts_pages(
+                    query=expanded_query,
+                    company=filter_dict.get("company"),
+                    year=filter_dict.get("year"),
+                    top_k=top_k * 2,
+                )
+            except Exception as fts_e:
+                logger.debug(f"[RAGEngine] FTS5 arama uyarısı: {fts_e}")
+
+        # 4. 3-Yönlü Reciprocal Rank Fusion (RRF) ile Skorlama
         doc_scores: Dict[str, float] = {}
         doc_map: Dict[str, Document] = {}
 
-        # Dense skorları (Ağırlık: 0.6)
+        # Dense skorları (Sıcak FAISS — Ağırlık: 0.55)
         for rank, doc in enumerate(dense_docs):
             key = f"{doc.metadata.get('file_name', '')}_{doc.metadata.get('page', '')}_{doc.page_content[:50]}"
-            doc_scores[key] = doc_scores.get(key, 0.0) + (0.6 / (60 + rank))
+            doc_scores[key] = doc_scores.get(key, 0.0) + (0.55 / (60 + rank))
             doc_map[key] = doc
 
-        # Sparse skorları (Ağırlık: 0.4)
+        # Sparse skorları (Sıcak BM25 — Ağırlık: 0.30)
         for rank, doc in enumerate(sparse_docs):
             key = f"{doc.metadata.get('file_name', '')}_{doc.metadata.get('page', '')}_{doc.page_content[:50]}"
-            doc_scores[key] = doc_scores.get(key, 0.0) + (0.4 / (60 + rank))
+            doc_scores[key] = doc_scores.get(key, 0.0) + (0.30 / (60 + rank))
+            doc_map[key] = doc
+
+        # Tam-Metin FTS5 skorları (%100 Arşiv — Ağırlık: 0.45)
+        for rank, doc in enumerate(fts_docs):
+            key = f"{doc.metadata.get('file_name', '')}_{doc.metadata.get('page', '')}_{doc.page_content[:50]}"
+            doc_scores[key] = doc_scores.get(key, 0.0) + (0.45 / (60 + rank))
             doc_map[key] = doc
 
         # 5. Bölüm & Finansal Tablo Odaklı Bonus Skorlama (Section Boosting)
@@ -317,6 +369,27 @@ class FinancialRAGEngine:
                 sec = doc.metadata.get("section", "")
                 if target_section.lower() in sec.lower():
                     doc_scores[key] *= 1.35
+
+        # 5.5. Zamansal Önceliklendirme (Recency & Annual Boost — Çoklu Yıl Çakışmasını Önler)
+        if filter_dict.get("year") is None and doc_map:
+            wants_interim = any(w in q_lower for w in ("çeyrek", "ceyrek", "ara dönem", "ara donem", "3a", "6a", "9a", "1ç", "2ç", "3ç"))
+            years_in_pool = [
+                int(d.metadata.get("year"))
+                for d in doc_map.values()
+                if str(d.metadata.get("year", "")).isdigit()
+            ]
+            if years_in_pool:
+                max_yr = max(years_in_pool)
+                for key, doc in doc_map.items():
+                    raw_y = doc.metadata.get("year")
+                    if str(raw_y).isdigit():
+                        dy = int(raw_y)
+                        if dy >= max_yr:
+                            doc_scores[key] *= 1.45
+                        elif dy <= max_yr - 2:
+                            doc_scores[key] *= 0.70
+                    if not wants_interim and str(doc.metadata.get("period", "")).upper() == "12A":
+                        doc_scores[key] *= 1.15
 
         # RRF skoruna göre azalan sırada sırala
         ranked_keys = sorted(doc_scores.keys(), key=lambda k: doc_scores[k], reverse=True)
@@ -345,7 +418,11 @@ class FinancialRAGEngine:
             target_year = filter_dict.get("year")
 
             def _matches_filters(doc: Document, check_year: bool = True) -> bool:
-                if target_comp and not self._doc_matches_company(doc.metadata.get("company", ""), target_comp):
+                if target_comp and not self._doc_matches_company(
+                    doc.metadata.get("company", ""),
+                    target_comp,
+                    doc_ticker=doc.metadata.get("ticker", ""),
+                ):
                     return False
                 if check_year and target_year is not None and doc.metadata.get("year") != target_year:
                     return False

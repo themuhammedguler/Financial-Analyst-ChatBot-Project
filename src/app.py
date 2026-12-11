@@ -35,6 +35,7 @@ import src.export_report
 import src.chat_export
 import src.llm_provider
 import src.rag.guard
+import src.rag.fts_store
 import src.rag.engine
 import src.visualizations
 import src.integration.report_generator
@@ -63,6 +64,7 @@ for _hot_mod in (
     src.kap_feed,
     src.llm_provider,
     src.rag.guard,
+    src.rag.fts_store,
     src.rag.engine,
     src.visualizations,
     src.integration.report_generator,
@@ -625,16 +627,19 @@ st.markdown("""
 
 # --- ENGINE VE REPORT GENERATOR ÖNBELLEKLEME ---
 def get_vectorstore_version() -> str:
-    """FAISS indeksi veya RAG/LLM çekirdek kodu değiştiğinde cache'i otomatik tazeleyen sürüm anahtarı."""
+    """FAISS, FTS5 veya RAG/LLM çekirdek kodu değiştiğinde cache'i otomatik tazeleyen sürüm anahtarı."""
     idx_p = Path("vectorstore/db_faiss/index.faiss")
+    fts_p = project_root / "data" / "kap_fulltext_fts.db"
+    fts_gz = project_root / "data" / "kap_fulltext_fts.db.gz"
     eng_p = project_root / "src" / "rag" / "engine.py"
     grd_p = project_root / "src" / "rag" / "guard.py"
     llm_p = project_root / "src" / "llm_provider.py"
     idx_m = idx_p.stat().st_mtime if idx_p.exists() else 0.0
+    fts_m = fts_p.stat().st_mtime if fts_p.exists() else (fts_gz.stat().st_mtime if fts_gz.exists() else 0.0)
     eng_m = eng_p.stat().st_mtime if eng_p.exists() else 0.0
     grd_m = grd_p.stat().st_mtime if grd_p.exists() else 0.0
     llm_m = llm_p.stat().st_mtime if llm_p.exists() else 0.0
-    return f"v4.1:{idx_m:.0f}:{eng_m:.0f}:{grd_m:.0f}:{llm_m:.0f}"
+    return f"v4.2:{idx_m:.0f}:{fts_m:.0f}:{eng_m:.0f}:{grd_m:.0f}:{llm_m:.0f}"
 
 @st.cache_resource(show_spinner=False)
 def load_rag_engine(
@@ -1188,10 +1193,17 @@ if active_module == "💬 AI Analist Terminali":
                     with st.expander(expander_title):
                         for s_idx, src in enumerate(msg.get("sources") or []):
                             comp_badge = get_company_badge(src.get("company", ""))
+                            kap_lnk = src.get("kap_url", "")
+                            kap_html = (
+                                f' &nbsp;·&nbsp; <a href="{kap_lnk}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">Resmi KAP PDF ↗</a>'
+                                if kap_lnk else ""
+                            )
+                            meta_bits = [b for b in (src.get("period"), src.get("accounting_standard"), src.get("monetary_unit")) if b]
+                            meta_tag = f" &nbsp;|&nbsp; <span style='color:#94A3B8; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge} | <strong>Yıl:</strong> {src.get('year')} | 
-                                <strong>Dosya:</strong> <code>{src.get('file_name')}</code> | <strong>Sayfa:</strong> {src.get('page')}
+                                <strong>Dosya:</strong> <code>{src.get('file_name')}</code> | <strong>Sayfa:</strong> {src.get('page')}{meta_tag}{kap_html}
                                 <br><br>
                                 <em>"{src.get('snippet')}..."</em>
                                 </div>""",
@@ -1382,6 +1394,10 @@ if active_module == "💬 AI Analist Terminali":
                         for s_idx, doc in enumerate(captured_docs):
                             comp = doc.metadata.get("company", "Bilinmeyen")
                             yr = doc.metadata.get("year", "")
+                            period = doc.metadata.get("period", "")
+                            std = doc.metadata.get("accounting_standard", "")
+                            unit = doc.metadata.get("monetary_unit", "")
+                            kap_url = doc.metadata.get("kap_url", "")
                             fname = doc.metadata.get("file_name", os.path.basename(doc.metadata.get("source", "")))
                             page = doc.metadata.get("page", "Bilinmiyor")
                             snippet = doc.page_content[:240].replace("\n", " ").strip()
@@ -1389,16 +1405,26 @@ if active_module == "💬 AI Analist Terminali":
                             formatted_sources.append({
                                 "company": comp,
                                 "year": yr,
+                                "period": period,
+                                "accounting_standard": std,
+                                "monetary_unit": unit,
+                                "kap_url": kap_url,
                                 "file_name": fname,
                                 "page": page,
                                 "snippet": snippet
                             })
 
                             comp_badge = get_company_badge(comp)
+                            kap_html = (
+                                f' &nbsp;·&nbsp; <a href="{kap_url}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">Resmi KAP PDF ↗</a>'
+                                if kap_url else ""
+                            )
+                            meta_bits = [b for b in (period, std, unit) if b]
+                            meta_tag = f" &nbsp;|&nbsp; <span style='color:#94A3B8; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge} | <strong>Yıl:</strong> {yr} | 
-                                <strong>Dosya:</strong> <code>{fname}</code> | <strong>Sayfa:</strong> {page}
+                                <strong>Dosya:</strong> <code>{fname}</code> | <strong>Sayfa:</strong> {page}{meta_tag}{kap_html}
                                 <br><br>
                                 <em>"{snippet}..."</em>
                                 </div>""",
