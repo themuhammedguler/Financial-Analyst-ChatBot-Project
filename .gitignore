@@ -216,10 +216,12 @@ user_data/*.db
 user_data/*.db-wal
 user_data/*.db-shm
 
-# KAP raw PDF cold archive cache and uncompressed SQLite FTS5 (ship compact .db.gz instead)
+# KAP raw PDF cold archive cache and SQLite FTS5 artifacts (distributed via GitHub Releases)
 data/kap_cache/
 *.part
 data/kap_fulltext_fts.db
+data/kap_fulltext_fts.db.gz
+data/kap_fulltext_fts.version
 data/kap_fulltext_fts.db-wal
 data/kap_fulltext_fts.db-shm
 

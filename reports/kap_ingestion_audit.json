@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-11T00:27:30.616399+00:00",
+  "generated_at": "2026-12-11T01:04:02.618152+00:00",
   "fts5": {
     "tickers_indexed": 97,
-    "documents_indexed": 280,
-    "pages_indexed": 5800,
-    "size_mb": 27.55,
+    "documents_indexed": 565,
+    "pages_indexed": 34280,
+    "size_mb": 181.98,
     "bist30_coverage_pct": 97.1,
     "bist100_coverage_pct": 97.0,
-    "within_budget_80mb": true
+    "within_budget_80mb": false
   },
   "faiss": {
     "tickers_indexed": 15,
@@ -38,24 +38,24 @@
       "query": "ASELSAN bakiye siparişler ve savunma ihracatı",
       "hit": true,
       "doc_count": 5,
-      "top_year": 2024,
-      "top_section": "Finansal Dipnotlar (Not 2)"
+      "top_year": 2026,
+      "top_section": "Finansal Genel Metin"
     },
     {
       "ticker": "THYAO",
       "query": "THYAO 2024 uçak filosu ve yolcu kapasitesi",
       "hit": true,
       "doc_count": 5,
-      "top_year": 2025,
-      "top_section": "Bilanço (Finansal Durum Tablosu)"
+      "top_year": 2026,
+      "top_section": "Özkaynak Değişim Tablosu"
     },
     {
       "ticker": "THYAO",
       "query": "Türk Hava Yolları nakit akışı ve FAVÖK marjı",
       "hit": true,
       "doc_count": 5,
-      "top_year": 2026,
-      "top_section": "Bilanço (Finansal Durum Tablosu)"
+      "top_year": 2025,
+      "top_section": "Yönetim & Operasyonel Rapor"
     },
     {
       "ticker": "PGSUS",
@@ -63,7 +63,7 @@
       "hit": true,
       "doc_count": 5,
       "top_year": 2026,
-      "top_section": "Finansal Genel Metin"
+      "top_section": "Sürdürülebilirlik & ESG"
     },
     {
       "ticker": "BIMAS",
@@ -71,7 +71,7 @@
       "hit": true,
       "doc_count": 5,
       "top_year": 2026,
-      "top_section": "Bilanço (Finansal Durum Tablosu)"
+      "top_section": "Finansal Genel Metin"
     },
     {
       "ticker": "KCHOL",
@@ -79,7 +79,7 @@
       "hit": true,
       "doc_count": 5,
       "top_year": 2026,
-      "top_section": "Finansal Genel Metin"
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
     },
     {
       "ticker": "SAHOL",
@@ -87,15 +87,15 @@
       "hit": true,
       "doc_count": 5,
       "top_year": 2025,
-      "top_section": "Bilanço (Finansal Durum Tablosu)"
+      "top_section": "Sürdürülebilirlik & ESG"
     },
     {
       "ticker": "GARAN",
       "query": "Garanti BBVA net faiz geliri ve kredi portföyü",
       "hit": true,
       "doc_count": 5,
-      "top_year": 2026,
-      "top_section": "Finansal Genel Metin"
+      "top_year": 2025,
+      "top_section": "Bilanço (Finansal Durum Tablosu)"
     },
     {
       "ticker": "AKBNK",
@@ -110,16 +110,16 @@
       "query": "İş Bankası mevduat ve aktif büyüklüğü",
       "hit": true,
       "doc_count": 5,
-      "top_year": 2026,
-      "top_section": "Finansal Genel Metin"
+      "top_year": 2025,
+      "top_section": "Sürdürülebilirlik & ESG"
     },
     {
       "ticker": "YKBNK",
       "query": "Yapı Kredi özkaynak kârlılığı ve gelir tablosu",
       "hit": true,
       "doc_count": 5,
-      "top_year": 2026,
-      "top_section": "Özkaynak Değişim Tablosu"
+      "top_year": 2025,
+      "top_section": "Finansal Genel Metin"
     },
     {
       "ticker": "TUPRS",
@@ -135,7 +135,7 @@
       "hit": true,
       "doc_count": 5,
       "top_year": 2025,
-      "top_section": "Bilanço (Finansal Durum Tablosu)"
+      "top_section": "Finansal Genel Metin"
     },
     {
       "ticker": "FROTO",
@@ -143,7 +143,7 @@
       "hit": true,
       "doc_count": 5,
       "top_year": 2025,
-      "top_section": "Bilanço (Finansal Durum Tablosu)"
+      "top_section": "Sürdürülebilirlik & ESG"
     },
     {
       "ticker": "SISE",
@@ -151,15 +151,15 @@
       "hit": true,
       "doc_count": 5,
       "top_year": 2026,
-      "top_section": "Nakit Akış Tablosu"
+      "top_section": "Finansal Genel Metin"
     },
     {
       "ticker": "TCELL",
       "query": "Turkcell abone geliri ve FAVÖK performansı",
       "hit": true,
       "doc_count": 5,
-      "top_year": 2025,
-      "top_section": "Finansal Dipnotlar"
+      "top_year": 2026,
+      "top_section": "Finansal Genel Metin"
     },
     {
       "ticker": "MGROS",
@@ -167,7 +167,7 @@
       "hit": true,
       "doc_count": 5,
       "top_year": 2025,
-      "top_section": "Bilanço (Finansal Durum Tablosu)"
+      "top_section": "Gelir Tablosu (Kâr/Zarar)"
     },
     {
       "ticker": "ENKAI",
@@ -175,7 +175,7 @@
       "hit": true,
       "doc_count": 5,
       "top_year": 2026,
-      "top_section": "Finansal Genel Metin"
+      "top_section": "Yönetim & Operasyonel Rapor"
     },
     {
       "ticker": "SASA",

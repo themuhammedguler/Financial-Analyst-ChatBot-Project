@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -31,6 +32,13 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_FTS_DB_PATH = DATA_DIR / "kap_fulltext_fts.db"
 DEFAULT_FTS_GZ_PATH = DATA_DIR / "kap_fulltext_fts.db.gz"
+DEFAULT_FTS_VERSION_PATH = DATA_DIR / "kap_fulltext_fts.version"
+EXPECTED_FTS_RELEASE_VERSION = "v-kap-fts-2026"
+DEFAULT_FTS_RELEASE_URL = (
+    "https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/"
+    "releases/download/v-kap-fts-2026/kap_fulltext_fts.db.gz"
+)
+_FTS_BOOTSTRAP_LOCK = threading.Lock()
 
 # Türkçe genel dolgu sözcükleri (FTS5 aramasında 0 sonuç tuzağını önler)
 _TR_STOPWORDS = {
@@ -159,50 +167,78 @@ def build_turkish_fts_query(raw_query: str, exclude_tokens: Optional[set[str]] =
 
 def ensure_fts_db_ready(db_path: Path = DEFAULT_FTS_DB_PATH) -> Path:
     """
-    `kap_fulltext_fts.db` yerelde yoksa:
-    1. Yanındaki `.db.gz` sıkıştırılmış arşivden otomatik açar,
-    2. Veya `KAP_FTS_RELEASE_URL` ortam değişkeni tanımlıysa indirip açar.
+    `kap_fulltext_fts.db` yerelde yoksa veya eski sürümse (Streamlit Cloud soğuk açılış / güncelleme):
+    1. Mevcut yerel DB güncel sürümse (veya >= 100 MB tam arşivse) anında döner (0 ms),
+    2. Yanındaki `.db.gz` arşivinden otomatik açar,
+    3. Aksi halde `KAP_FTS_RELEASE_URL` (varsayılan: GitHub Releases `v-kap-fts-2026` CDN)
+       üzerinden atomik indirip açarak Git reposunu 0 MB binary şişkinlikte tutar.
     """
     db_path = Path(db_path)
-    if db_path.exists() and db_path.stat().st_size > 4096:
+    is_default = db_path.resolve() == DEFAULT_FTS_DB_PATH.resolve()
+    version_file = db_path.with_suffix(".version")
+
+    def _is_up_to_date() -> bool:
+        if not (db_path.exists() and db_path.stat().st_size > 4096):
+            return False
+        if not is_default:
+            return True
+        if version_file.exists() and version_file.read_text(encoding="utf-8").strip() == EXPECTED_FTS_RELEASE_VERSION:
+            return True
+        # Yerelde yeni üretilmiş tam 565-PDF arşivi (>100 MB) varsa sürüm damgasını yaz ve devam et
+        if db_path.stat().st_size >= 100 * 1024 * 1024:
+            try:
+                version_file.write_text(EXPECTED_FTS_RELEASE_VERSION, encoding="utf-8")
+            except Exception:
+                pass
+            return True
+        return False
+
+    if _is_up_to_date():
         return db_path
 
-    gz_path = db_path.with_suffix(db_path.suffix + ".gz")
-    if gz_path.exists() and gz_path.stat().st_size > 1024:
-        try:
-            db_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp_path = db_path.with_suffix(".db.part")
-            with gzip.open(gz_path, "rb") as f_in, open(tmp_path, "wb") as f_out:
-                shutil.copyfileobj(f_in, f_out)
-            os.replace(tmp_path, db_path)
-            logger.info(f"[FTSStore] Sıkıştırılmış FTS5 arşivi açıldı: {db_path.name}")
+    with _FTS_BOOTSTRAP_LOCK:
+        if _is_up_to_date():
             return db_path
-        except Exception as exc:
-            logger.warning(f"[FTSStore] .db.gz açma hatası: {exc}")
 
-    release_url = os.getenv("KAP_FTS_RELEASE_URL", "").strip()
-    if release_url:
-        try:
-            import requests
-            db_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp_gz = db_path.with_suffix(".db.gz.part")
-            tmp_db = db_path.with_suffix(".db.part")
-            resp = requests.get(release_url, stream=True, timeout=60)
-            if resp.status_code == 200:
-                with open(tmp_gz, "wb") as f:
-                    for chunk in resp.iter_content(chunk_size=128 * 1024):
-                        if chunk:
-                            f.write(chunk)
-                if release_url.endswith(".gz"):
-                    with gzip.open(tmp_gz, "rb") as f_in, open(tmp_db, "wb") as f_out:
-                        shutil.copyfileobj(f_in, f_out)
-                    tmp_gz.unlink(missing_ok=True)
-                    os.replace(tmp_db, db_path)
-                else:
-                    os.replace(tmp_gz, db_path)
-                logger.info(f"[FTSStore] Uzak FTS5 artifact indirildi: {db_path.name}")
-        except Exception as exc:
-            logger.warning(f"[FTSStore] Uzak FTS5 indirme hatası: {exc}")
+        gz_path = db_path.with_suffix(db_path.suffix + ".gz")
+        if gz_path.exists() and gz_path.stat().st_size >= 40 * 1024 * 1024:
+            try:
+                db_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp_path = db_path.with_suffix(".db.part")
+                with gzip.open(gz_path, "rb") as f_in, open(tmp_path, "wb") as f_out:
+                    shutil.copyfileobj(f_in, f_out)
+                os.replace(tmp_path, db_path)
+                version_file.write_text(EXPECTED_FTS_RELEASE_VERSION, encoding="utf-8")
+                logger.info(f"[FTSStore] Yerel sıkıştırılmış FTS5 arşivi açıldı: {db_path.name}")
+                return db_path
+            except Exception as exc:
+                logger.warning(f"[FTSStore] .db.gz açma hatası: {exc}")
+
+        if is_default:
+            release_url = os.getenv("KAP_FTS_RELEASE_URL", DEFAULT_FTS_RELEASE_URL).strip()
+            if release_url:
+                try:
+                    import requests
+                    db_path.parent.mkdir(parents=True, exist_ok=True)
+                    tmp_gz = db_path.with_suffix(".db.gz.part")
+                    tmp_db = db_path.with_suffix(".db.part")
+                    resp = requests.get(release_url, stream=True, timeout=90, allow_redirects=True)
+                    if resp.status_code == 200:
+                        with open(tmp_gz, "wb") as f:
+                            for chunk in resp.iter_content(chunk_size=256 * 1024):
+                                if chunk:
+                                    f.write(chunk)
+                        if release_url.endswith(".gz"):
+                            with gzip.open(tmp_gz, "rb") as f_in, open(tmp_db, "wb") as f_out:
+                                shutil.copyfileobj(f_in, f_out)
+                            tmp_gz.unlink(missing_ok=True)
+                            os.replace(tmp_db, db_path)
+                        else:
+                            os.replace(tmp_gz, db_path)
+                        version_file.write_text(EXPECTED_FTS_RELEASE_VERSION, encoding="utf-8")
+                        logger.info(f"[FTSStore] GitHub Releases FTS5 arşivi ({EXPECTED_FTS_RELEASE_VERSION}) indirildi.")
+                except Exception as exc:
+                    logger.warning(f"[FTSStore] Uzak FTS5 indirme hatası: {exc}")
 
     return db_path
 

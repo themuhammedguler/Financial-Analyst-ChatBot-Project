@@ -639,7 +639,7 @@ def get_vectorstore_version() -> str:
     eng_m = eng_p.stat().st_mtime if eng_p.exists() else 0.0
     grd_m = grd_p.stat().st_mtime if grd_p.exists() else 0.0
     llm_m = llm_p.stat().st_mtime if llm_p.exists() else 0.0
-    return f"v4.2:{idx_m:.0f}:{fts_m:.0f}:{eng_m:.0f}:{grd_m:.0f}:{llm_m:.0f}"
+    return f"v4.3:{idx_m:.0f}:{fts_m:.0f}:{eng_m:.0f}:{grd_m:.0f}:{llm_m:.0f}"
 
 @st.cache_resource(show_spinner=False)
 def load_rag_engine(
