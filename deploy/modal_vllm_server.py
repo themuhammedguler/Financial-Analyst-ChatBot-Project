@@ -78,6 +78,11 @@ if modal is not None:
             "hf-transfer>=0.1.8",
             "huggingface-hub>=0.26.0",
         )
+        .pip_install(
+            "transformers==4.47.1",
+            "tokenizers==0.21.0",
+            "huggingface-hub==0.27.1",
+        )
         .env({"HF_HOME": "/hf_cache", "HF_HUB_ENABLE_HF_TRANSFER": "1"})
     )
 
