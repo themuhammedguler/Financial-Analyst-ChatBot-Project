@@ -81,24 +81,67 @@ def export_chat_history_html(
     clean_ticker = current_ticker.upper().replace(".IS", "").strip() or "BIST 100"
     total_turns = sum(1 for m in messages if m.get("role") == "user")
 
-    # Basit markdown -> HTML çevirici (Kalın, satır sonları, maddeler)
+    # Markdown -> HTML çevirici (Tablolar, başlıklar, kalın, maddeler + <think> temizliği)
     def simple_md_to_html(text: str) -> str:
-        escaped = html.escape(text)
-        # Bold: **metin**
+        clean = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL | re.IGNORECASE).strip()
+        escaped = html.escape(clean)
         escaped = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', escaped)
-        # Lists: * veya - ile başlayan satırlar
-        paragraphs = []
-        for line in escaped.split("\n"):
-            line = line.strip()
+
+        paragraphs: List[str] = []
+        table_lines: List[str] = []
+
+        def _flush_table() -> None:
+            if not table_lines:
+                return
+            rows = []
+            for tl in table_lines:
+                cells = [c.strip() for c in tl.strip("|").split("|")]
+                # Ayırıcı satırı (| :--- | :--- |) atla
+                if all(re.fullmatch(r":?-{2,}:?", c) for c in cells if c):
+                    continue
+                rows.append(cells)
+            if rows:
+                t_html = [
+                    "<table style='width:100%; border-collapse:collapse; margin:10px 0 14px 0; font-size:13px;'>"
+                ]
+                t_html.append(
+                    "<thead><tr>"
+                    + "".join(
+                        f"<th style='text-align:left; padding:8px 10px; background:#0F172A; border:1px solid #1E293B; color:#38BDF8;'>{c}</th>"
+                        for c in rows[0]
+                    )
+                    + "</tr></thead><tbody>"
+                )
+                for r in rows[1:]:
+                    t_html.append(
+                        "<tr>"
+                        + "".join(
+                            f"<td style='padding:7px 10px; border:1px solid #1E293B; color:#E2E8F0;'>{c}</td>"
+                            for c in r
+                        )
+                        + "</tr>"
+                    )
+                t_html.append("</tbody></table>")
+                paragraphs.append("".join(t_html))
+            table_lines.clear()
+
+        for raw_line in escaped.split("\n"):
+            line = raw_line.strip()
             if not line:
+                _flush_table()
                 continue
-            if line.startswith("- ") or line.startswith("* "):
-                paragraphs.append(f"<li>{line[2:]}</li>")
+            if line.startswith("|") and line.endswith("|") and line.count("|") >= 2:
+                table_lines.append(line)
+                continue
+            _flush_table()
+            if line.startswith("- ") or line.startswith("* ") or line.startswith("● "):
+                paragraphs.append(f"<li style='margin:4px 0;'>{line[2:]}</li>")
             elif line.startswith("#"):
                 clean_h = line.lstrip("#").strip()
                 paragraphs.append(f"<h4 style='color: #38BDF8; margin-top: 14px; margin-bottom: 6px;'>{clean_h}</h4>")
             else:
                 paragraphs.append(f"<p style='margin: 6px 0; line-height: 1.6;'>{line}</p>")
+        _flush_table()
         return "".join(paragraphs)
 
     html_blocks = []

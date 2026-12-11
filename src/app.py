@@ -963,7 +963,7 @@ def parse_cot_response(text: str) -> tuple[Optional[str], str]:
 
 
 def render_analyst_response(content: str, msg_key: str = "live"):
-    """Asistan mesajını CoT (Düşünce Süreci) expander'ı, temiz analist metni ve otomatik Radar/Sankey grafikleriyle çizer."""
+    """Asistan mesajını CoT (Düşünce Süreci) expander'ı ve temiz kurumsal analist metniyle çizer."""
     thought, clean_text = parse_cot_response(content)
     if thought:
         with st.expander("💭 Analistin Akıl Yürütme Süreci (Chain of Thought)", expanded=False):
@@ -972,32 +972,6 @@ def render_analyst_response(content: str, msg_key: str = "live"):
                 unsafe_allow_html=True
             )
     st.markdown(clean_text, unsafe_allow_html=True)
-
-    # Faz 2: Şirket Kıyaslamalarında Otomatik 5 Eksenli Spider Chart ve DuPont Sankey Şeması
-    vis_tickers, should_vis = detect_visualizable_tickers_from_text(clean_text)
-    if should_vis and len(vis_tickers) >= 2:
-        try:
-            fig_spider = create_quant_spider_chart(vis_tickers)
-            render_clean_plotly_chart(fig_spider, allow_zoom=False, key=f"chat_spider_{msg_key}")
-            with st.expander(f"🌳 {' vs '.join(vis_tickers[:2])} İnteraktif DuPont 3-Aşamalı Gelir & ROE Akış Şeması (Sankey)", expanded=False):
-                s_col1, s_col2 = st.columns(2)
-                with s_col1:
-                    render_clean_plotly_chart(create_dupont_sankey_chart(vis_tickers[0]), allow_zoom=False, key=f"chat_sankey_a_{msg_key}")
-                with s_col2:
-                    render_clean_plotly_chart(create_dupont_sankey_chart(vis_tickers[1]), allow_zoom=False, key=f"chat_sankey_b_{msg_key}")
-        except Exception:
-            pass
-    elif should_vis and len(vis_tickers) == 1:
-        try:
-            t_single = vis_tickers[0]
-            with st.expander(f"📊 {t_single} İnteraktif DuPont Sankey Akış Şeması & 5 Eksenli Finansal Radar", expanded=False):
-                v_col1, v_col2 = st.columns([1.15, 1.0])
-                with v_col1:
-                    render_clean_plotly_chart(create_dupont_sankey_chart(t_single), allow_zoom=False, key=f"chat_sankey_single_{msg_key}")
-                with v_col2:
-                    render_clean_plotly_chart(create_quant_spider_chart([t_single]), allow_zoom=False, key=f"chat_spider_single_{msg_key}")
-        except Exception:
-            pass
 
     # TEFAS Fon Analizlerinde Otomatik 5 Eksenli Fon Performans Radarı
     vis_funds, should_vis_funds = detect_visualizable_fund_codes_from_text(clean_text)
