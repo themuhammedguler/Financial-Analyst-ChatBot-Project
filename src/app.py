@@ -54,6 +54,9 @@ import src.rag.table_aligner
 import src.macro_data
 import src.portfolio_risk_desk
 import src.observability.ops_analytics
+import src.rag.stream_utils
+import src.alerts.alert_engine
+import src.alerts.telegram_notifier
 
 # Streamlit Cloud canlı hot-reload sırasında diskte değişen tüm iç modülleri mtime bazlı otomatik tazele
 def _reload_module_if_changed(mod) -> None:
@@ -85,6 +88,9 @@ for _hot_mod in (
     src.macro_data,
     src.portfolio_risk_desk,
     src.observability.ops_analytics,
+    src.rag.stream_utils,
+    src.alerts.alert_engine,
+    src.alerts.telegram_notifier,
     src.visualizations,
     src.comparison,
     src.portfolio,
@@ -138,6 +144,17 @@ from src.observability.ops_analytics import (
     create_llmops_latency_chart,
 )
 from src.user_storage import load_user_portfolio, save_user_portfolio
+from src.alerts.alert_engine import (
+    AlertRule,
+    load_alert_rules,
+    save_alert_rules,
+    load_alert_state,
+)
+from src.alerts.telegram_notifier import (
+    get_telegram_credentials,
+    send_telegram_message,
+    format_alert_telegram_html,
+)
 from src.fund_data import TEFAS_FUND_CATALOG
 from src.dupont_analysis import calculate_dupont_model, calculate_altman_z_score, create_dupont_breakdown_chart
 from src.financials.multi_period_xray import (
@@ -2787,90 +2804,177 @@ elif active_module == "📢 Canlı KAP Akışı & Radar":
 
 
 elif active_module == "📌 İzleme Listesi & Not Defteri":
-    st.markdown("### 📌 Kalıcı İzleme Listesi & Analist Not Defteri")
-    st.caption("Kişiselleştirilmiş hisse portföy takip listeniz ve sohbet seanslarından kaydettiğiniz kurumsal analist notları (`user_data/`).")
-    
-    col_wl_view, col_notes_view = st.columns([1, 1], gap="large")
-    
-    with col_wl_view:
-        st.markdown("#### 📌 Takip Listem (Watchlist)")
-        user_wl = load_watchlist()
-        
-        # Hisse Ekleme Alanı
-        with st.container():
-            w_add_c1, w_add_c2 = st.columns([3, 1])
-            with w_add_c1:
-                all_bist_symbols = sorted(list(BIST_100_COMPANIES.keys()))
-                add_sym_choice = st.selectbox("Hisse Ekle", options=all_bist_symbols, key="wl_screen_add_sym", label_visibility="collapsed")
-            with w_add_c2:
-                if st.button("➕ Ekle", key="btn_wl_screen_add", use_container_width=True):
-                    add_to_watchlist(add_sym_choice)
-                    st.toast(f"✅ {add_sym_choice} listenize eklendi!")
-                    st.rerun()
-        
-        if user_wl:
-            for sym in user_wl:
-                info = BIST_100_COMPANIES.get(sym, {})
-                comp_n = info.get("name", sym)
-                sec_n = info.get("sector", "Genel")
-                
-                st.markdown(f"""
-                <div style="background:#0E1626; border:1px solid #1E293B; border-radius:10px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
-                    <div>
-                        <div style="font-weight:700; color:#38BDF8; font-size:1.05rem;">{sym} <span style="font-size:0.78rem; color:#94A3B8; font-weight:normal;">({sec_n})</span></div>
-                        <div style="font-size:0.84rem; color:#E2E8F0;">{comp_n}</div>
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
-                
-                c_act1, c_act2 = st.columns([3, 1])
-                with c_act1:
-                    if st.button(f"🔍 {sym} Analizine Odaklan", key=f"btn_foc_{sym}", use_container_width=True):
-                        st.session_state["user_selected_ticker_company"] = comp_n
-                        st.toast(f"🎯 {sym} aktif filtreye alındı!")
-                        st.rerun()
-                with c_act2:
-                    if st.button("🗑️", key=f"btn_rm_wl_{sym}", help=f"{sym} hissesini çıkar", use_container_width=True):
-                        remove_from_watchlist(sym)
-                        st.toast(f"🗑️ {sym} listeden çıkarıldı.")
-                        st.rerun()
-        else:
-            st.info("İzleme listeniz şu anda boş. Yukarıdaki menüden BIST hisselerini ekleyerek takip listenizi oluşturabilirsiniz.")
+    st.markdown("### 📌 Kalıcı İzleme Listesi, Analist Not Defteri & 7/24 Telegram Alarm Merkezi")
+    st.caption("Kişiselleştirilmiş hisse portföy takip listeniz, analist notları ve 7/24 çalışan Telegram KAP/Fiyat alarm kuralları (`user_data/`).")
 
-    with col_notes_view:
-        st.markdown("#### 📝 Analist Not Defteri")
-        saved_notes_list = load_saved_notes()
-        
-        with st.form("screen_new_note_form", clear_on_submit=True):
-            st.markdown("##### ✍️ Yeni Analist Notu Ekle")
-            c_sym = active_ticker if (active_ticker and active_ticker != "BIST") else "GENEL"
-            n_title = st.text_input("Başlık", placeholder=f"Örn: {c_sym} Kârlılık ve Marj Trendi Değerlendirmesi")
-            n_content = st.text_area("Not Detayı", placeholder="Analiz dipnotları, marj beklentileri veya katalizörler...", height=110)
-            if st.form_submit_button("💾 Notu Kaydet", use_container_width=True):
-                if n_content.strip():
-                    add_saved_note(ticker=c_sym, title=n_title or f"{c_sym} Notu", content=n_content)
-                    st.toast("✅ Analist notu kaydedildi!")
-                    st.rerun()
-                    
-        st.markdown("---")
-        if saved_notes_list:
-            for n in saved_notes_list:
-                st.markdown(f"""
-                <div style="background: #080C14; border: 1px solid #1E293B; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <span style="font-weight: 700; color: #38BDF8; font-size: 0.92rem;">🏢 {n.get('ticker', 'GENEL')}</span>
-                        <span style="font-size: 0.74rem; color: #64748B;">📅 {n.get('created_at', '')}</span>
+    wl_tab_main, wl_tab_alerts = st.tabs([
+        "📌 İzleme Listesi & Not Defteri",
+        "🔔 7/24 Telegram KAP & Fiyat Alarm Merkezi",
+    ])
+
+    with wl_tab_main:
+        col_wl_view, col_notes_view = st.columns([1, 1], gap="large")
+
+        with col_wl_view:
+            st.markdown("#### 📌 Takip Listem (Watchlist)")
+            user_wl = load_watchlist()
+
+            with st.container():
+                w_add_c1, w_add_c2 = st.columns([3, 1])
+                with w_add_c1:
+                    all_bist_symbols = sorted(list(BIST_100_COMPANIES.keys()))
+                    add_sym_choice = st.selectbox("Hisse Ekle", options=all_bist_symbols, key="wl_screen_add_sym", label_visibility="collapsed")
+                with w_add_c2:
+                    if st.button("➕ Ekle", key="btn_wl_screen_add", use_container_width=True):
+                        add_to_watchlist(add_sym_choice)
+                        st.toast(f"✅ {add_sym_choice} listenize eklendi!")
+                        st.rerun()
+
+            if user_wl:
+                for sym in user_wl:
+                    info = BIST_100_COMPANIES.get(sym, {})
+                    comp_n = info.get("name", sym)
+                    sec_n = info.get("sector", "Genel")
+
+                    st.markdown(f"""
+                    <div style="background:#0E1626; border:1px solid #1E293B; border-radius:10px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <div style="font-weight:700; color:#38BDF8; font-size:1.05rem;">{sym} <span style="font-size:0.78rem; color:#94A3B8; font-weight:normal;">({sec_n})</span></div>
+                            <div style="font-size:0.84rem; color:#E2E8F0;">{comp_n}</div>
+                        </div>
                     </div>
-                    <div style="font-weight: 600; font-size: 0.88rem; color: #F8FAFC; margin-bottom: 6px;">{n.get('title', '')}</div>
-                    <div style="font-size: 0.82rem; color: #CBD5E1; line-height: 1.5; white-space: pre-wrap;">{n.get('content', '')}</div>
+                    """, unsafe_allow_html=True)
+
+                    c_act1, c_act2 = st.columns([3, 1])
+                    with c_act1:
+                        if st.button(f"🔍 {sym} Analizine Odaklan", key=f"btn_foc_{sym}", use_container_width=True):
+                            st.session_state["user_selected_ticker_company"] = comp_n
+                            st.toast(f"🎯 {sym} aktif filtreye alındı!")
+                            st.rerun()
+                    with c_act2:
+                        if st.button("🗑️", key=f"btn_rm_wl_{sym}", help=f"{sym} hissesini çıkar", use_container_width=True):
+                            remove_from_watchlist(sym)
+                            st.toast(f"🗑️ {sym} listeden çıkarıldı.")
+                            st.rerun()
+            else:
+                st.info("İzleme listeniz şu anda boş. Yukarıdaki menüden BIST hisselerini ekleyerek takip listenizi oluşturabilirsiniz.")
+
+        with col_notes_view:
+            st.markdown("#### 📝 Analist Not Defteri")
+            saved_notes_list = load_saved_notes()
+
+            with st.form("screen_new_note_form", clear_on_submit=True):
+                st.markdown("##### ✍️ Yeni Analist Notu Ekle")
+                c_sym = active_ticker if (active_ticker and active_ticker != "BIST") else "GENEL"
+                n_title = st.text_input("Başlık", placeholder=f"Örn: {c_sym} Kârlılık ve Marj Trendi Değerlendirmesi")
+                n_content = st.text_area("Not Detayı", placeholder="Analiz dipnotları, marj beklentileri veya katalizörler...", height=110)
+                if st.form_submit_button("💾 Notu Kaydet", use_container_width=True):
+                    if n_content.strip():
+                        add_saved_note(ticker=c_sym, title=n_title or f"{c_sym} Notu", content=n_content)
+                        st.toast("✅ Analist notu kaydedildi!")
+                        st.rerun()
+
+            st.markdown("---")
+            if saved_notes_list:
+                for n in saved_notes_list:
+                    st.markdown(f"""
+                    <div style="background: #080C14; border: 1px solid #1E293B; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                            <span style="font-weight: 700; color: #38BDF8; font-size: 0.92rem;">🏢 {n.get('ticker', 'GENEL')}</span>
+                            <span style="font-size: 0.74rem; color: #64748B;">📅 {n.get('created_at', '')}</span>
+                        </div>
+                        <div style="font-weight: 600; font-size: 0.88rem; color: #F8FAFC; margin-bottom: 6px;">{n.get('title', '')}</div>
+                        <div style="font-size: 0.82rem; color: #CBD5E1; line-height: 1.5; white-space: pre-wrap;">{n.get('content', '')}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                    if st.button("🗑️ Notu Sil", key=f"screen_del_note_{n.get('id')}", use_container_width=True):
+                        delete_saved_note(n.get("id"))
+                        st.toast("🗑️ Not silindi.")
+                        st.rerun()
+            else:
+                st.info("Kayıtlı not bulunmuyor. Sohbet ekranındaki '💾 Notlarıma Kaydet' butonuyla veya yukarıdaki form ile notlarınızı ekleyebilirsiniz.")
+
+    with wl_tab_alerts:
+        tg_tok, tg_cid = get_telegram_credentials()
+        tg_ready = bool(tg_tok and tg_cid)
+        st.markdown(
+            f"""
+            <div style="background:#0B1220; border:1px solid #1E293B; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
+                <b>🤖 Telegram Bot Durumu:</b> {'🟢 Bağlı (`TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` tanımlı)' if tg_ready else '🟡 Yapılandırma Bekliyor — GitHub Secrets / `.env` içine `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` ekleyin'}
+                <div style="font-size:0.78rem; color:#94A3B8; margin-top:4px;">
+                    GitHub Actions (<code>.github/workflows/kap_price_alert_bot.yml</code>) BIST seans saatlerinde (Pzt–Cum 09:00–19:00 TR) her 30 dakikada bir ücretsiz ve 7/24 tarama yapar.
                 </div>
-                """, unsafe_allow_html=True)
-                if st.button("🗑️ Notu Sil", key=f"screen_del_note_{n.get('id')}", use_container_width=True):
-                    delete_saved_note(n.get("id"))
-                    st.toast("🗑️ Not silindi.")
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        al_c1, al_c2 = st.columns([1.2, 1.8])
+        alert_rules = load_alert_rules()
+        with al_c1:
+            st.markdown("##### ➕ Yeni Alarm Kuralı Ekle / Güncelle")
+            with st.form("telegram_alert_rule_form", clear_on_submit=True):
+                al_sym = st.selectbox("Hisse", sorted(list(BIST_100_COMPANIES.keys())), key="al_sym_pick")
+                al_kap_hi = st.checkbox("Sadece Yüksek Etkili KAP (Sözleşme, Temettü, Geri Alım, Bilanço)", value=True)
+                al_p_above = st.number_input("Hedef Fiyat Üstü (TL · 0=Kapalı)", min_value=0.0, value=0.0, step=5.0)
+                al_p_below = st.number_input("Destek Fiyat Altı (TL · 0=Kapalı)", min_value=0.0, value=0.0, step=5.0)
+                al_chg = st.number_input("Günlük Sert Hareket Eşiği (%±)", min_value=1.0, max_value=10.0, value=4.0, step=0.5)
+                al_rsi_lo = st.number_input("RSI Aşırı Satım Eşiği (<=)", min_value=10.0, max_value=45.0, value=30.0, step=2.0)
+                if st.form_submit_button("💾 Alarm Kuralını Kaydet", use_container_width=True):
+                    new_r = AlertRule(
+                        ticker=al_sym,
+                        kap_high_impact_only=al_kap_hi,
+                        price_above=al_p_above if al_p_above > 0 else None,
+                        price_below=al_p_below if al_p_below > 0 else None,
+                        daily_change_abs_pct=float(al_chg),
+                        rsi_oversold=float(al_rsi_lo),
+                    )
+                    updated_rules = [r for r in alert_rules if r.ticker != al_sym] + [new_r]
+                    save_alert_rules(updated_rules)
+                    st.toast(f"✅ {al_sym} alarm kuralı kaydedildi!")
                     st.rerun()
-        else:
-            st.info("Kayıtlı not bulunmuyor. Sohbet ekranındaki '💾 Notlarıma Kaydet' butonuyla veya yukarıdaki form ile notlarınızı ekleyebilirsiniz.")
+
+            if st.button("📨 Telegram Test Mesajı Gönder", use_container_width=True, key="btn_tg_test_msg"):
+                sample_html = format_alert_telegram_html({
+                    "ticker": "ASELS",
+                    "kind": "TEST",
+                    "severity_badge": "🟢 BAĞLANTI TESTİ",
+                    "title": "BIST Analist 7/24 Alarm Botu Aktif!",
+                    "summary_bullets": [
+                        "Gelişme: Telegram bot bağlantınız başarıyla doğrulandı.",
+                        "Kapsam: Kritik KAP bildirimleri + Fiyat/RSI eşikleri 7/24 izleniyor.",
+                        "Anti-Spam: Aynı KAP asla 2 kez gelmez, fiyat alarmları 4 saat cooldown korumalıdır.",
+                    ],
+                })
+                ok_tg, msg_tg = send_telegram_message(sample_html)
+                if ok_tg:
+                    st.success(f"✅ {msg_tg}")
+                else:
+                    st.warning(f"⚠️ {msg_tg}")
+
+        with al_c2:
+            st.markdown("##### 📋 Aktif Alarm Kuralları")
+            if alert_rules:
+                st.dataframe(
+                    pd.DataFrame([
+                        {
+                            "Hisse": r.ticker,
+                            "KAP Filtresi": "Yüksek Etki" if r.kap_high_impact_only else "Tümü",
+                            "Fiyat Üstü": f"{r.price_above:.2f} TL" if r.price_above else "—",
+                            "Fiyat Altı": f"{r.price_below:.2f} TL" if r.price_below else "—",
+                            "Günlük %±": f"%{r.daily_change_abs_pct:.1f}",
+                            "RSI Alt": f"<= {r.rsi_oversold:.0f}",
+                        }
+                        for r in alert_rules
+                    ]),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            al_state = load_alert_state()
+            al_hist = al_state.get("history", [])
+            if al_hist:
+                st.markdown("##### 🕒 Son Tetiklenen Alarmlar")
+                st.dataframe(pd.DataFrame(list(reversed(al_hist[-15:]))), use_container_width=True, hide_index=True)
 
 
 elif active_module == "📑 Temel Analiz & Rapor Merkezi":

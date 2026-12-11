@@ -1,0 +1,56 @@
+name: BIST 24/7 KAP & Price Telegram Alert Bot
+
+on:
+  schedule:
+    # Pzt-Cum UTC 06:00-16:00 (Türkiye Saati 09:00-19:00 BIST seansı) her 30 dakikada bir
+    - cron: "*/30 6-16 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test modu (Telegram göndermeden logla)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  monitor-and-notify:
+    name: KAP & Fiyat Alarm Tarayıcı
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install lightweight alert dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests yfinance pandas certifi python-dotenv
+
+      - name: Restore deduplication alert state cache
+        uses: actions/cache@v4
+        with:
+          path: user_data/alert_state.json
+          key: bist-alert-state-${{ github.run_id }}
+          restore-keys: |
+            bist-alert-state-
+
+      - name: Run 7/24 KAP & Price Telegram Alert Monitor
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ] || [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+            echo "ℹ️ Dry-run modu aktif (TELEGRAM_BOT_TOKEN tanımlı değil veya dry_run seçildi)."
+            python scripts/run_alert_monitor.py --dry-run
+          else
+            python scripts/run_alert_monitor.py
+          fi

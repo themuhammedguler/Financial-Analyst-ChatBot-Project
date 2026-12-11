@@ -1345,42 +1345,72 @@ class FinancialRAGEngine:
         stream_success = False
         last_error = ""
         from src.agents.quant_agent import QuantAgent
+        from src.rag.stream_utils import StreamMetricsTracker, ThinkStreamParser
 
-        if self.provider not in ("colab", "mg_llm", "custom"):
-            # Canlı <think> muhakeme adımlarını akordeona akıt
-            think_block_init = QuantAgent.build_think_reasoning(question, detected_tickers)
-            raw_think_inner = re.sub(r"</?think>", "", think_block_init).strip()
-            for t_line in raw_think_inner.split("\n"):
-                if t_line.strip():
-                    yield {"type": "thought", "content": t_line.strip()}
+        metrics_tracker = StreamMetricsTracker()
+        bulletin_prefix = ""
+        if use_hybrid_bulletin and live_bundle:
+            bulletin_prefix = (
+                self._build_verified_bulletin_header(live_bundle)
+                + f"\n\n### 🧠 {detected_tickers[0]} Analist Değerlendirmesi & Stratejik Görünüm\n\n"
+            )
 
-            bulletin_prefix = ""
-            if use_hybrid_bulletin and live_bundle:
-                bulletin_prefix = self._build_verified_bulletin_header(live_bundle) + f"\n\n### 🧠 {detected_tickers[0]} Analist Değerlendirmesi & Stratejik Görünüm\n\n"
+        # 1. GERÇEK ZAMANLI TOKEN-BY-TOKEN SSE STREAMING (Gemini + Modal vLLM + SSE Colab + Ollama)
+        enable_mg_stream = os.getenv("MG_LLM_ENABLE_STREAMING", "true").strip().lower() in {"1", "true", "yes"}
+        should_try_stream = (self.provider not in ("colab", "mg_llm", "custom")) or enable_mg_stream
+
+        if should_try_stream:
+            if self.provider not in ("colab", "mg_llm", "custom"):
+                think_block_init = QuantAgent.build_think_reasoning(question, detected_tickers)
+                raw_think_inner = re.sub(r"</?think>", "", think_block_init).strip()
+                for t_line in raw_think_inner.split("\n"):
+                    if t_line.strip():
+                        yield {"type": "thought", "content": t_line.strip()}
 
             for model_to_use in models_to_try:
                 try:
                     llm = self.get_llm(model=model_to_use, streaming=True, max_retries=1)
-                    full_answer = ""
+                    raw_streamed = ""
+                    streamed_body = ""
                     streamed_prefix = False
+                    think_parser = ThinkStreamParser()
                     invoke_input = colab_messages if colab_messages else formatted_prompt
+
+                    # Doğrulanmış canlı piyasa & KAP tablosunu LLM ilk tokenı üretmeden anında göster (0-300 ms UX)
+                    if bulletin_prefix:
+                        yield {"type": "content", "content": bulletin_prefix}
+                        streamed_prefix = True
+
                     for chunk in llm.stream(invoke_input):
                         raw_c = chunk.content if hasattr(chunk, "content") else chunk
                         chunk_text = extract_text_from_content(raw_c)
-                        if chunk_text:
-                            if bulletin_prefix and not streamed_prefix:
-                                full_answer += bulletin_prefix
-                                yield {"type": "content", "content": bulletin_prefix}
-                                streamed_prefix = True
-                            full_answer += chunk_text
-                            yield {"type": "content", "content": chunk_text}
-                    if full_answer and full_answer.strip():
-                        full_answer = QuantAgent.ensure_think_block(full_answer, question, detected_tickers)
+                        if not chunk_text:
+                            continue
+                        metrics_tracker.mark_chunk(chunk_text)
+                        raw_streamed += chunk_text
+                        for ev_kind, delta in think_parser.feed(chunk_text):
+                            if ev_kind == "thought":
+                                if delta.strip():
+                                    yield {"type": "thought", "content": delta}
+                            else:
+                                streamed_body += delta
+                                yield {"type": "content", "content": delta}
+
+                    for ev_kind, delta in think_parser.flush():
+                        if ev_kind == "thought" and delta.strip():
+                            yield {"type": "thought", "content": delta}
+                        elif ev_kind == "content" and delta:
+                            streamed_body += delta
+                            yield {"type": "content", "content": delta}
+
+                    if raw_streamed.strip() and streamed_body.strip():
+                        combined = (bulletin_prefix if streamed_prefix else "") + streamed_body
+                        full_answer = QuantAgent.ensure_think_block(combined, question, detected_tickers)
                         stream_success = True
                         break
                 except Exception as e:
                     last_error = str(e)
-                    print(f"[RAGEngine] Model '{model_to_use}' streaming hatası: {e}. Alternatif model deneniyor...")
+                    logger.debug("[RAGEngine] Model '%s' streaming hatası, senkron fallback deneniyor: %s", model_to_use, e)
                     continue
 
         # Colab / Özel JSON sunucusu veya streaming kesintisi için doğrudan senkron çağrı

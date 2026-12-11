@@ -363,9 +363,31 @@ def optimize_portfolio_weights(
         w_ms = cands[int(np.argmax(sh_list))]
         w_mv = cands[int(np.argmin(vl_list))]
 
+    def _project_capped_simplex(w_vec: np.ndarray, upper: float) -> np.ndarray:
+        """Ağırlıkları matematiksel olarak 0 <= w_i <= upper ve sum(w) == 1.0 uzayına izdüşürür."""
+        w = np.maximum(0.0, np.asarray(w_vec, dtype=float).copy())
+        if float(np.sum(w)) <= 0:
+            w = np.full(len(w), 1.0 / len(w))
+        else:
+            w = w / float(np.sum(w))
+        for _ in range(15):
+            over = w > upper
+            if not np.any(over):
+                break
+            excess = float(np.sum(w[over] - upper))
+            w[over] = upper
+            under = ~over
+            if not np.any(under):
+                break
+            u_sum = float(np.sum(w[under]))
+            if u_sum > 0:
+                w[under] += excess * (w[under] / u_sum)
+            else:
+                w[under] += excess / float(np.sum(under))
+        return w / float(np.sum(w))
+
     def _pack(w_vec: np.ndarray) -> Dict[str, Any]:
-        w_clean = np.maximum(0.0, w_vec)
-        w_clean = w_clean / np.sum(w_clean)
+        w_clean = _project_capped_simplex(w_vec, cap)
         r_a, v_a, sh = _portfolio_stats(w_clean, mean_annual, cov_annual, risk_free_rate_annual)
         return {
             "weights_pct": {cols[i]: round(float(w_clean[i] * 100.0), 1) for i in range(n)},

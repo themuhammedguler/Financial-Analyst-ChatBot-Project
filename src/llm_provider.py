@@ -86,15 +86,17 @@ class LLMProviderHub:
     def resolve_mg_llm_endpoint(base_url: Optional[str] = None) -> str:
         """
         MG LLM için öncelik sırasına göre:
-        1. Streamlit Secrets / Env `MG_LLM_GATEWAY_URL`
-        2. Kalıcı Tailscale Funnel Gateway (`https://mg-llm.tail7ef9d1.ts.net/v1`)
+        1. Streamlit Secrets / Env `MG_LLM_MODAL_URL` (7/24 Modal Serverless L4 + vLLM)
+        2. Streamlit Secrets / Env `MG_LLM_GATEWAY_URL` (Tailscale Funnel -> Laptop -> Colab)
+        3. Açıkça verilen `base_url` veya varsayılan kalıcı Tailscale Funnel adresi
         hedef sunucu adresini çözer ve sonunda `/v1` bulunmasını garanti eder.
         """
+        modal_url = LLMProviderHub._get_secret_or_env("MG_LLM_MODAL_URL")
         secret_gateway = LLMProviderHub._get_secret_or_env("MG_LLM_GATEWAY_URL")
         clean_base = (base_url or "").strip()
         if "ngrok" in clean_base:
             clean_base = ""
-        candidate = (secret_gateway or clean_base or DEFAULT_LAPTOP_GATEWAY_URL or DEFAULT_COLAB_URL).strip().rstrip("/")
+        candidate = (modal_url or secret_gateway or clean_base or DEFAULT_LAPTOP_GATEWAY_URL or DEFAULT_COLAB_URL).strip().rstrip("/")
         if candidate and not candidate.endswith("/v1"):
             candidate = f"{candidate}/v1"
         return candidate
@@ -193,12 +195,12 @@ class LLMProviderHub:
                 max_retries=max_retries,
             )
 
-        # 2. MG LLM (CLOUDFLARE TUNNEL -> WSL2 NGINX -> TAILSCALE -> COLAB L4 GPU:8000)
+        # 2. MG LLM (Modal Serverless L4 vLLM VEYA Tailscale Funnel -> WSL2 Nginx -> Colab L4 GPU:8000)
         elif provider_clean in (PROVIDER_COLAB, PROVIDER_MG_LLM, PROVIDER_CUSTOM):
             url = LLMProviderHub.resolve_mg_llm_endpoint(base_url)
             resolved_key = LLMProviderHub.resolve_mg_llm_api_key(api_key)
             model = model_name or MG_LLM_MODEL_ID
-            logger.info(f"[LLMProvider] MG LLM (Cloudflare->WSL2->Tailscale->Colab) bağlanıyor: {model} ({url})")
+            logger.info(f"[LLMProvider] MG LLM bağlanıyor (streaming={streaming}): {model} ({url})")
             ChatOpenAI_cls = _get_chat_openai_class()
             return ChatOpenAI_cls(
                 base_url=url,
@@ -206,7 +208,7 @@ class LLMProviderHub:
                 default_headers={"X-API-Key": resolved_key},
                 model=model,
                 temperature=0.12,
-                streaming=False,
+                streaming=bool(streaming),
                 max_retries=max_retries,
                 extra_body={"repetition_penalty": 1.0, "top_p": 0.85, "max_tokens": 1024},
             )

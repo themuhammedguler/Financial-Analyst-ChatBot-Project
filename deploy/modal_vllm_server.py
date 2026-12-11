@@ -1,22 +1,23 @@
-"""MG LLM — Modal Serverless L4 GPU + vLLM Dağıtım Şablonu (Boştayken $0 Maliyet).
+"""MG LLM — Modal Serverless L4 GPU + vLLM 7/24 Dağıtım Sunucusu (Boştayken $0 Maliyet · Plan 07).
 
-Laptop veya Google Colab açık tutma zorunluluğunu tamamen kaldırarak:
-- Yalnızca istek geldiğinde saniyeler içinde NVIDIA L4 GPU üzerinde vLLM (Continuous Batching) başlatır,
-- Boştayken otomatik sıfıra ölçeklenir (scale-to-zero -> $0 GPU maliyeti),
-- Doğrudan OpenAI uyumlu `https://<workspace>--mg-llm-vllm-serve.modal.run/v1` adresi verir.
+Özellikler:
+- NVIDIA L4 GPU (24 GB VRAM) + vLLM Continuous Batching + gerçek Token-by-Token SSE Streaming.
+- `min_containers=0` & `scaledown_window=180`: İstek yokken 3 dk içinde sıfıra ölçeklenir ($0 maliyet).
+- Rank-32 QLoRA / DPO adaptör desteği (`--enable-lora --max-lora-rank 32`).
+- OpenAI uyumlu `/v1/chat/completions`, `/v1/models` ve `/health` uçları + `MG_LLM_API_KEY` koruması.
 
-Kurulum & Dağıtım:
-    pip install modal
-    modal setup
-    modal volume create mg-llm-weights
-    modal volume put mg-llm-weights ./bist_finans_lora_weights /lora
-    modal secret create mg-llm-secrets MG_LLM_API_KEY="mg-bist-2026-..."
-    modal deploy deploy/modal_vllm_server.py
+Tek Komutluk Kurulum & Dağıtım:
+    1. pip install modal && modal setup
+    2. python scripts/upload_lora_to_modal.py --lora-dir ./bist_finans_lora_weights
+    3. modal secret create mg-llm-secrets MG_LLM_API_KEY="<gizli-anahtar>"
+    4. modal deploy deploy/modal_vllm_server.py
+    5. Dönen URL'yi Streamlit Secrets -> `MG_LLM_MODAL_URL` olarak ekle!
 """
 
 from __future__ import annotations
 
 import os
+from typing import List
 
 try:
     import modal
@@ -25,12 +26,13 @@ except ImportError:
 
 
 APP_NAME = "mg-llm-bist-vllm"
-BASE_MODEL = "Qwen/Qwen2.5-7B-Instruct"
+BASE_MODEL = os.environ.get("MG_LLM_BASE_MODEL", "Qwen/Qwen2.5-7B-Instruct")
 LORA_MOUNT_PATH = "/weights/lora"
 LORA_MODEL_NAME = "mg-llm-bist-analyst"
+SCALEDOWN_SECONDS = int(os.environ.get("MODAL_SCALEDOWN_SECONDS", "180"))
 
 
-def get_vllm_launch_command(port: int = 8000) -> list[str]:
+def get_vllm_launch_command(port: int = 8000, lora_path: str = LORA_MOUNT_PATH) -> List[str]:
     """Modal veya herhangi bir GPU bulutunda kullanılacak standart vLLM komutunu üretir."""
     cmd = [
         "python3",
@@ -50,11 +52,12 @@ def get_vllm_launch_command(port: int = 8000) -> list[str]:
         "0.90",
         "--max-num-seqs",
         "32",
+        "--enable-chunked-prefill",
         "--enable-lora",
         "--max-lora-rank",
         "32",
         "--lora-modules",
-        f"{LORA_MODEL_NAME}={LORA_MOUNT_PATH}",
+        f"{LORA_MODEL_NAME}={lora_path}",
     ]
     api_key = os.environ.get("MG_LLM_API_KEY", "").strip()
     if api_key:
@@ -65,14 +68,19 @@ def get_vllm_launch_command(port: int = 8000) -> list[str]:
 if modal is not None:
     app = modal.App(APP_NAME)
     weights_vol = modal.Volume.from_name("mg-llm-weights", create_if_missing=True)
-    vllm_image = modal.Image.from_registry("vllm/vllm-openai:v0.6.6", add_python="3.11")
+    hf_cache_vol = modal.Volume.from_name("mg-llm-hf-cache", create_if_missing=True)
+    vllm_image = (
+        modal.Image.from_registry("vllm/vllm-openai:v0.6.6", add_python="3.11")
+        .env({"HF_HOME": "/hf_cache", "HF_HUB_ENABLE_HF_TRANSFER": "1"})
+    )
 
     @app.function(
         image=vllm_image,
         gpu="L4",
-        scaledown_window=300,
+        min_containers=0,
+        scaledown_window=SCALEDOWN_SECONDS,
         timeout=600,
-        volumes={"/weights": weights_vol},
+        volumes={"/weights": weights_vol, "/hf_cache": hf_cache_vol},
         secrets=[modal.Secret.from_name("mg-llm-secrets")],
     )
     @modal.web_server(port=8000, startup_timeout=300)
