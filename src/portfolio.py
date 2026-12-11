@@ -217,7 +217,11 @@ def create_portfolio_radar_chart(weighted_5d: Dict[str, float]) -> go.Figure:
             fill='toself',
             fillcolor='rgba(56, 189, 248, 0.28)',
             line=dict(color='#38BDF8', width=2.6),
-            name="Portföy Ortalaması"
+            marker=dict(size=6, color='#38BDF8'),
+            name="Portföy Ortalaması",
+            hoveron='points',
+            hovertemplate="<b>Portföy</b> · %{theta}: <b>%{r:.0f}/100</b><extra></extra>",
+            hoverlabel=dict(bgcolor="#0F172A", bordercolor="#38BDF8", font=dict(color="#F8FAFC", size=12)),
         )
     )
 

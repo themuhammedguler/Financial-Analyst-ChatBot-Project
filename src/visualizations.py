@@ -117,7 +117,9 @@ def create_quant_spider_chart(tickers: List[str]) -> go.Figure:
                 line=dict(color=palette["line"], width=2.6),
                 marker=dict(size=6, color=palette["line"]),
                 name=f"{sym} (ROE %{prof['roe_pct']:.1f} | Z: {prof['z_score']:.2f})",
+                hoveron="points",
                 hovertemplate=hover_text + "<extra></extra>",
+                hoverlabel=dict(bgcolor="#0F172A", bordercolor=palette["line"], font=dict(color="#F8FAFC", size=12)),
             )
         )
 
@@ -392,6 +394,8 @@ def create_fund_spider_chart(fund_codes: List[str]) -> go.Figure:
                 line=dict(color=line_color, width=2.6),
                 marker=dict(size=6, color=line_color),
                 name=f"{code} ({prof['category']})",
+                hoveron="points",
+                hoverlabel=dict(bgcolor="#0F172A", bordercolor=line_color, font=dict(color="#F8FAFC", size=12)),
                 hovertemplate=(
                     f"<b>{code} — {prof['name']}</b><br>"
                     "%{theta}: <b>%{r:.1f} / 100</b><br>"

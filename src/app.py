@@ -38,6 +38,8 @@ import src.rag.guard
 import src.rag.fts_store
 import src.rag.engine
 import src.visualizations
+import src.comparison
+import src.portfolio
 import src.integration.report_generator
 import src.market_data
 import src.kap_feed
@@ -67,6 +69,8 @@ for _hot_mod in (
     src.rag.fts_store,
     src.rag.engine,
     src.visualizations,
+    src.comparison,
+    src.portfolio,
     src.integration.report_generator,
     src.export_report,
     src.chat_export,
@@ -815,7 +819,10 @@ def create_radar_chart(report: FundamentalReport) -> go.Figure:
         fillcolor='rgba(56, 189, 248, 0.22)',
         line=dict(color='#38BDF8', width=2),
         marker=dict(size=5, color='#38BDF8'),
-        name=report.ticker
+        name=report.ticker,
+        hoveron='points',
+        hovertemplate=f"<b>{report.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
+        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#38BDF8", font=dict(color="#F8FAFC", size=12)),
     ))
 
     fig.update_layout(

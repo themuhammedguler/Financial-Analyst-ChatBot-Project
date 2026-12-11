@@ -78,7 +78,7 @@ def create_comparison_radar_chart(
 
     fig = go.Figure()
 
-    # 1. Şirket (Camgöbeği)
+    # 1. Şirket (Camgöbeği — Yalnızca köşe noktalarında temiz koyu tooltip; dolgu üzerinde çift yazı yok)
     fig.add_trace(
         go.Scatterpolar(
             r=r_vals1,
@@ -86,7 +86,11 @@ def create_comparison_radar_chart(
             fill='toself',
             fillcolor='rgba(56, 189, 248, 0.22)',
             line=dict(color='#38BDF8', width=2.4),
-            name=f"{report1.company_name} ({report1.ticker})"
+            marker=dict(size=6, color='#38BDF8'),
+            name=f"{report1.company_name} ({report1.ticker})",
+            hoveron='points',
+            hovertemplate=f"<b>{report1.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
+            hoverlabel=dict(bgcolor="#0F172A", bordercolor="#38BDF8", font=dict(color="#F8FAFC", size=12)),
         )
     )
 
@@ -98,7 +102,11 @@ def create_comparison_radar_chart(
             fill='toself',
             fillcolor='rgba(245, 158, 11, 0.20)',
             line=dict(color='#F59E0B', width=2.4),
-            name=f"{report2.company_name} ({report2.ticker})"
+            marker=dict(size=6, color='#F59E0B'),
+            name=f"{report2.company_name} ({report2.ticker})",
+            hoveron='points',
+            hovertemplate=f"<b>{report2.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
+            hoverlabel=dict(bgcolor="#0F172A", bordercolor="#F59E0B", font=dict(color="#F8FAFC", size=12)),
         )
     )
 
