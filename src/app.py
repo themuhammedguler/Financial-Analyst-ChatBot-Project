@@ -51,6 +51,9 @@ import src.financials.kap_xbrl_extractor
 import src.financials.multi_period_xray
 import src.rag.reranker
 import src.rag.table_aligner
+import src.macro_data
+import src.portfolio_risk_desk
+import src.observability.ops_analytics
 
 # Streamlit Cloud canlı hot-reload sırasında diskte değişen tüm iç modülleri mtime bazlı otomatik tazele
 def _reload_module_if_changed(mod) -> None:
@@ -79,6 +82,9 @@ for _hot_mod in (
     src.rag.engine,
     src.financials.kap_xbrl_extractor,
     src.financials.multi_period_xray,
+    src.macro_data,
+    src.portfolio_risk_desk,
+    src.observability.ops_analytics,
     src.visualizations,
     src.comparison,
     src.portfolio,
@@ -111,6 +117,28 @@ from src.comparison import create_comparison_radar_chart, generate_peer_comparis
 from src.export_report import generate_executive_html_report, generate_executive_pdf_report
 from src.kap_feed import get_recent_kap_disclosures
 from src.portfolio import analyze_portfolio, create_sector_donut_chart, create_portfolio_radar_chart
+from src.macro_data import (
+    get_live_macro_snapshot,
+    compute_real_return_metrics,
+    convert_ohlcv_to_usd,
+)
+from src.portfolio_risk_desk import (
+    analyze_unified_portfolio,
+    create_efficient_frontier_chart,
+    create_effective_exposure_chart,
+    create_stress_test_bar_chart,
+)
+from src.observability.ops_analytics import (
+    get_llmops_kpis,
+    get_latency_timeseries,
+    get_low_rated_or_flagged_traces,
+    save_curated_dpo_pair,
+    export_curated_dpo_jsonl,
+    get_system_health_matrix,
+    create_llmops_latency_chart,
+)
+from src.user_storage import load_user_portfolio, save_user_portfolio
+from src.fund_data import TEFAS_FUND_CATALOG
 from src.dupont_analysis import calculate_dupont_model, calculate_altman_z_score, create_dupont_breakdown_chart
 from src.financials.multi_period_xray import (
     build_multi_period_xray,
@@ -978,6 +1006,7 @@ with st.sidebar:
         "📢 Canlı KAP Akışı & Radar",
         "📌 İzleme Listesi & Not Defteri",
         "📑 Temel Analiz & Rapor Merkezi",
+        "📡 LLMOps & DPO Merkezi",
     ]
     if "active_module" not in st.session_state or st.session_state.active_module not in MENU_OPTIONS:
         st.session_state.active_module = MENU_OPTIONS[0]
@@ -1532,7 +1561,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
     st.markdown("### 📈 BIST Canlı Piyasa ve Fiyat Grafiği")
     st.caption("Borsa İstanbul gerçek zamanlı fiyatları, hacim analizi, SMA 20/50/200 trend çizgileri ve 14 günlük RSI göstergesi.")
 
-    col_sym, col_period = st.columns([3, 1])
+    col_sym, col_period, col_cur = st.columns([2.5, 1.0, 0.9])
     with col_sym:
         chart_ticker_default = active_ticker if (active_ticker and active_ticker != "BIST") else "THYAO"
         all_tickers = sorted(list(BIST_100_COMPANIES.keys()))
@@ -1552,6 +1581,28 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
             format_func=lambda x: {"1mo": "1 Ay", "3mo": "3 Ay", "6mo": "6 Ay", "1y": "1 Yıl", "2y": "2 Yıl", "5y": "5 Yıl"}.get(x, x),
             key="chart_period_select"
         )
+    with col_cur:
+        chart_currency = st.radio(
+            "💱 Para Birimi",
+            options=["TL (₺)", "USD ($)"],
+            horizontal=True,
+            key="chart_currency_toggle",
+        )
+
+    macro_snap = get_live_macro_snapshot()
+    st.markdown(
+        f"""
+        <div style="background:#0B1220; border:1px solid #1E293B; border-radius:8px; padding:8px 14px; margin-bottom:10px;
+            display:flex; flex-wrap:wrap; gap:18px; font-size:0.78rem; color:#CBD5E1;">
+            <span>🏛️ <b>Makro ({macro_snap.get('source', 'TCMB')}):</b></span>
+            <span>💵 USD/TRY: <b>{macro_snap['usd_try']:.2f}</b> (1Y: %{macro_snap['usd_try_1y_change_pct']:+.1f})</span>
+            <span>📊 Yıllık TÜFE: <b>%{macro_snap['cpi_annual_pct']:.1f}</b></span>
+            <span>🏦 Politika Faizi: <b>%{macro_snap['policy_rate_pct']:.1f}</b></span>
+            <span>💰 PPF Referans: <b>%{macro_snap['ppf_annual_yield_pct']:.1f}</b></span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     with st.spinner(f"{chart_ticker} için canlı piyasa verileri ve grafik yükleniyor..."):
         df_hist, m_info = fetch_ticker_market_data(chart_ticker, period=chart_period)
@@ -1573,8 +1624,41 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         rsi_v = f"{m_info['rsi_14']:.1f}" if m_info.get("rsi_14") else "N/A"
         m_col4.metric("14 Günlük RSI", rsi_v, help="30 altı aşırı satım, 70 üzeri aşırı alım bölgesi")
 
+        # Enflasyon Üstü Reel Getiri & PPF Alpha Şeridi (Plan 05)
+        period_days_map = {"1mo": 30, "3mo": 90, "6mo": 180, "1y": 365, "2y": 730, "5y": 1825}
+        h_days = period_days_map.get(chart_period, 365)
+        close_s = df_hist["Close"].dropna()
+        if len(close_s) >= 2 and float(close_s.iloc[0]) > 0:
+            nom_ret = ((float(close_s.iloc[-1]) / float(close_s.iloc[0])) - 1.0) * 100.0
+            real_m = compute_real_return_metrics(nom_ret, horizon_days=h_days, macro_snapshot=macro_snap)
+            rc1, rc2, rc3, rc4 = st.columns(4)
+            rc1.metric("Dönem Nominal Getiri (TL)", f"%{real_m['nominal_return_pct']:+.1f}")
+            rc2.metric(
+                "Enflasyon Üstü Reel Getiri",
+                f"%{real_m['real_vs_cpi_pct']:+.1f}",
+                delta="TÜFE'yi Yendi" if real_m["beats_inflation"] else "TÜFE Altında",
+                delta_color="normal" if real_m["beats_inflation"] else "inverse",
+            )
+            rc3.metric(
+                "PPF / Mevduat Üstü Alpha",
+                f"%{real_m['alpha_vs_ppf_pct']:+.1f}",
+                delta="PPF Üstü" if real_m["beats_ppf"] else "PPF Altında",
+                delta_color="normal" if real_m["beats_ppf"] else "inverse",
+            )
+            rc4.metric(
+                "USD Bazlı Getiri ($)",
+                f"%{real_m['usd_return_pct']:+.1f}",
+                delta="Dolar Üstü" if real_m["beats_usd"] else "Dolar Altında",
+                delta_color="normal" if real_m["beats_usd"] else "inverse",
+            )
+
         chart_comp_name = BIST_100_COMPANIES.get(chart_ticker, {}).get("name", chart_ticker)
-        fig_candle = create_candlestick_chart(df_hist, chart_ticker, chart_comp_name)
+        plot_df = df_hist
+        plot_title_suffix = ""
+        if chart_currency == "USD ($)":
+            plot_df = convert_ohlcv_to_usd(df_hist, fallback_spot_usdtry=macro_snap["usd_try"])
+            plot_title_suffix = " (USD Bazlı $)"
+        fig_candle = create_candlestick_chart(plot_df, f"{chart_ticker}{plot_title_suffix}", chart_comp_name)
         render_clean_plotly_chart(fig_candle, allow_zoom=True)
     else:
         st.warning(f"{chart_ticker} için canlı fiyat verisi alınamadı veya piyasa kapalı. Lütfen daha sonra tekrar deneyiniz.")
@@ -2255,116 +2339,234 @@ elif active_module == "⚡ Makro What-If Simülatörü":
     st.dataframe(lb_df, use_container_width=True, hide_index=True)
 
 
-# --- 4. SEKME: PORTFÖY RİSK & TEMEL SAĞLIK SİMÜLATÖRÜ ---
+# --- 4. SEKME: BİRLEŞİK PORTFÖY OPTİMİZASYON & RİSK MASASI (BIST + TEFAS) ---
 elif active_module == "💼 Portföy Risk Simülatörü":
-    st.markdown("### 💼 BIST Portföy Risk & Temel Sağlık Simülatörü")
-    st.caption("Çoklu hisse portföyünüzün ağırlıklı finansal sağlık puanını, sektörel yoğunlaşma riskini ve Kelly Kriterine dayalı dinamik ağırlık optimizasyonunu hesaplayın.")
+    st.markdown("### 💼 Birleşik Portföy Optimizasyon & Risk Masası (BIST + TEFAS)")
+    st.caption("BIST hisseleri ile TEFAS fonlarını tek portföyde birleştirin; gizli örtüşme (Overlap X-Ray), Markowitz Max-Sharpe ağırlıkları, %95/%99 VaR-CVaR ve stres testlerini ölçün.")
 
-    if "portfolio_items" not in st.session_state:
-        st.session_state.portfolio_items = [
-            {"ticker": "THYAO", "weight": 35.0},
-            {"ticker": "TUPRS", "weight": 30.0},
-            {"ticker": "AKBNK", "weight": 20.0},
-            {"ticker": "EREGL", "weight": 15.0},
-        ]
+    ptab_unified, ptab_classic = st.tabs([
+        "🎯 Birleşik BIST + TEFAS Risk & Optimizasyon Masası",
+        "📊 Klasik BIST Temel Sağlık & Kelly Simülatörü",
+    ])
 
-    port_col1, port_col2 = st.columns([1, 2])
+    with ptab_unified:
+        if "unified_portfolio" not in st.session_state:
+            st.session_state.unified_portfolio = load_user_portfolio()
 
-    with port_col1:
-        st.markdown("##### ➕ Portföy Varlıkları & Ağırlıklar")
-        all_bist = sorted(list(BIST_100_COMPANIES.keys()))
-
-        with st.form("add_stock_to_portfolio_form", clear_on_submit=True):
-            add_ticker = st.selectbox("Hisse Ekle", options=all_bist, index=0)
-            add_weight = st.number_input("Hedef Ağırlık (%)", min_value=1.0, max_value=100.0, value=20.0, step=5.0)
-            submitted_add = st.form_submit_button("➕ Portföye Ekle / Güncelle", use_container_width=True)
-            if submitted_add:
-                existing = [it for it in st.session_state.portfolio_items if it["ticker"] == add_ticker]
-                if existing:
-                    existing[0]["weight"] = add_weight
+        u_left, u_right = st.columns([1.05, 2.0])
+        with u_left:
+            st.markdown("##### ➕ Varlık Ekle (BIST Hisse veya TEFAS Fon)")
+            asset_kind = st.radio("Varlık Türü", ["BIST Hisse", "TEFAS Fonu"], horizontal=True, key="uni_asset_kind")
+            with st.form("add_unified_asset_form", clear_on_submit=True):
+                if asset_kind == "BIST Hisse":
+                    sym_pick = st.selectbox("BIST 100 Hissesi", sorted(list(BIST_100_COMPANIES.keys())), key="uni_bist_pick")
+                    atype_val = "BIST"
                 else:
-                    st.session_state.portfolio_items.append({"ticker": add_ticker, "weight": add_weight})
+                    tefas_opts = sorted(list(TEFAS_FUND_CATALOG.keys()))
+                    sym_pick = st.selectbox(
+                        "TEFAS Fonu",
+                        tefas_opts,
+                        format_func=lambda c: f"{c} — {TEFAS_FUND_CATALOG[c]['name'][:34]}",
+                        key="uni_tefas_pick",
+                    )
+                    atype_val = "TEFAS"
+                w_pick = st.number_input("Ağırlık (%)", min_value=1.0, max_value=100.0, value=20.0, step=5.0)
+                if st.form_submit_button("➕ Sepete Ekle / Güncelle", use_container_width=True):
+                    found = [x for x in st.session_state.unified_portfolio if x["symbol"] == sym_pick and x["asset_type"] == atype_val]
+                    if found:
+                        found[0]["weight"] = float(w_pick)
+                    else:
+                        st.session_state.unified_portfolio.append({"symbol": sym_pick, "asset_type": atype_val, "weight": float(w_pick)})
+                    save_user_portfolio(st.session_state.unified_portfolio)
+                    st.rerun()
+
+            port_tl = st.number_input("💰 Toplam Portföy Tutarı (TL)", min_value=10_000.0, max_value=100_000_000.0, value=250_000.0, step=25_000.0, key="uni_port_tl")
+            max_cap_pct = st.slider("🛡️ Maksimum Tek Varlık Tavanı (%)", min_value=20, max_value=80, value=40, step=5, key="uni_max_cap")
+
+            st.markdown("###### Aktif Birleşik Sepet:")
+            rem_idx = None
+            for idx, it in enumerate(st.session_state.unified_portfolio):
+                c1, c2, c3 = st.columns([2.2, 1.0, 0.8])
+                badge = "📈" if it.get("asset_type") == "BIST" else "💼"
+                c1.write(f"{badge} **{it['symbol']}**")
+                c2.write(f"%{float(it.get('weight', 0)):.0f}")
+                if c3.button("🗑️", key=f"del_uni_{idx}_{it['symbol']}"):
+                    rem_idx = idx
+            if rem_idx is not None:
+                st.session_state.unified_portfolio.pop(rem_idx)
+                save_user_portfolio(st.session_state.unified_portfolio)
                 st.rerun()
 
-        st.markdown("###### Mevcut Pozisyonlar:")
-        total_w = sum(it.get("weight", 0.0) for it in st.session_state.portfolio_items)
+        with u_right:
+            if st.session_state.unified_portfolio:
+                with st.spinner("Birleşik BIST + TEFAS kovaryans, Markowitz Etkin Sınır ve VaR/CVaR hesaplanıyor..."):
+                    uni_res = analyze_unified_portfolio(
+                        st.session_state.unified_portfolio,
+                        portfolio_value_tl=float(port_tl),
+                        max_single_weight=float(max_cap_pct) / 100.0,
+                        use_live_network=True,
+                    )
+                if "error" in uni_res:
+                    st.error(uni_res["error"])
+                else:
+                    rk = uni_res["risk"]
+                    exp_info = uni_res["exposure"]
+                    opt_info = uni_res["optimization"]
+                    rm_p = rk["real_return_metrics"]
 
-        to_remove = None
-        for idx, item in enumerate(st.session_state.portfolio_items):
-            c_name, c_w, c_del = st.columns([2, 1, 1])
-            with c_name:
-                st.write(f"**{item['ticker']}**")
-            with c_w:
-                st.write(f"%{item['weight']:.0f}")
-            with c_del:
-                if st.button("🗑️", key=f"del_port_{idx}_{item['ticker']}"):
-                    to_remove = idx
+                    k1, k2, k3, k4, k5 = st.columns(5)
+                    k1.metric("Yıllık Getiri / Sharpe", f"%{rk['annual_return_pct']:.1f}", delta=f"Sharpe: {rk['sharpe']:.2f}")
+                    k2.metric("Enflasyon Üstü Reel", f"%{rm_p['real_vs_cpi_pct']:+.1f}", delta=f"PPF Alpha: %{rm_p['alpha_vs_ppf_pct']:+.1f}")
+                    k3.metric("1G %95 VaR", f"%{rk['var_95_1d_pct']:.2f}", delta=f"-{rk['var_95_1d_tl']:,.0f} TL", delta_color="inverse")
+                    k4.metric("1A %95 CVaR (Stres)", f"%{rk['cvar_95_1m_pct']:.1f}", delta=f"-{rk['cvar_95_1m_tl']:,.0f} TL", delta_color="inverse")
+                    k5.metric("Max Drawdown", f"%{rk['max_drawdown_pct']:.1f}", delta=f"Vol: %{rk['annual_vol_pct']:.1f}", delta_color="off")
 
-        if to_remove is not None:
-            st.session_state.portfolio_items.pop(to_remove)
-            st.rerun()
+                    for w_msg in exp_info.get("overlap_warnings", []):
+                        st.warning(w_msg)
 
-        if total_w != 100.0:
-            st.caption(f"⚠️ Toplam ağırlık: **%{total_w:.0f}** (Analiz sırasında otomatik %100'e normalize edilir).")
-        else:
-            st.caption(f"✅ Toplam ağırlık: **%{total_w:.0f}**")
+                    uc1, uc2 = st.columns([1.25, 1.0])
+                    with uc1:
+                        render_clean_plotly_chart(create_efficient_frontier_chart(uni_res), allow_zoom=False, key="uni_ef_chart")
+                    with uc2:
+                        render_clean_plotly_chart(create_effective_exposure_chart(exp_info), allow_zoom=False, key="uni_exp_chart")
 
-        if st.button("🔄 Varsayılan BIST Sepetine Sıfırla", use_container_width=True):
+                    render_clean_plotly_chart(create_stress_test_bar_chart(rk), allow_zoom=False, key="uni_stress_chart")
+
+                    # Optimal Ağırlık Karşılaştırma Tablosu
+                    ms_w = opt_info.get("max_sharpe", {}).get("weights_pct", {})
+                    mv_w = opt_info.get("min_vol", {}).get("weights_pct", {})
+                    rp_w = opt_info.get("risk_parity", {}).get("weights_pct", {})
+                    opt_rows = [
+                        {
+                            "Sembol": h["symbol"],
+                            "Tür": h["asset_type"],
+                            "Kategori / Sektör": h["category"],
+                            "Mevcut (%)": f"%{h['weight_pct']:.1f}",
+                            "🎯 Max-Sharpe (%)": f"%{ms_w.get(h['symbol'], 0.0):.1f}",
+                            "🛡️ Min-Risk (%)": f"%{mv_w.get(h['symbol'], 0.0):.1f}",
+                            "⚖️ Risk Parity (%)": f"%{rp_w.get(h['symbol'], 0.0):.1f}",
+                        }
+                        for h in uni_res["holdings"]
+                    ]
+                    st.markdown("##### ⚖️ Optimal Ağırlık Önerileri (Ledoit-Wolf Shrinkage + Tavan Korumalı)")
+                    st.dataframe(pd.DataFrame(opt_rows), use_container_width=True, hide_index=True)
+
+                    if st.button("🎯 Max-Sharpe Optimal Ağırlıkları Sepetime Uygula", key="apply_max_sharpe_btn"):
+                        st.session_state.unified_portfolio = [
+                            {"symbol": h["symbol"], "asset_type": h["asset_type"], "weight": float(ms_w.get(h["symbol"], h["weight_pct"]))}
+                            for h in uni_res["holdings"]
+                        ]
+                        save_user_portfolio(st.session_state.unified_portfolio)
+                        st.rerun()
+            else:
+                st.info("Analiz için sol taraftan en az bir BIST hissesi veya TEFAS fonu ekleyin.")
+
+    with ptab_classic:
+        if "portfolio_items" not in st.session_state:
             st.session_state.portfolio_items = [
                 {"ticker": "THYAO", "weight": 35.0},
                 {"ticker": "TUPRS", "weight": 30.0},
                 {"ticker": "AKBNK", "weight": 20.0},
                 {"ticker": "EREGL", "weight": 15.0},
             ]
-            st.rerun()
 
-    with port_col2:
-        if st.session_state.portfolio_items:
-            res_port = analyze_portfolio(st.session_state.portfolio_items)
-            if "error" in res_port:
-                st.error(res_port["error"])
+        port_col1, port_col2 = st.columns([1, 2])
+
+        with port_col1:
+            st.markdown("##### ➕ Portföy Varlıkları & Ağırlıklar")
+            all_bist = sorted(list(BIST_100_COMPANIES.keys()))
+
+            with st.form("add_stock_to_portfolio_form", clear_on_submit=True):
+                add_ticker = st.selectbox("Hisse Ekle", options=all_bist, index=0)
+                add_weight = st.number_input("Hedef Ağırlık (%)", min_value=1.0, max_value=100.0, value=20.0, step=5.0)
+                submitted_add = st.form_submit_button("➕ Portföye Ekle / Güncelle", use_container_width=True)
+                if submitted_add:
+                    existing = [it for it in st.session_state.portfolio_items if it["ticker"] == add_ticker]
+                    if existing:
+                        existing[0]["weight"] = add_weight
+                    else:
+                        st.session_state.portfolio_items.append({"ticker": add_ticker, "weight": add_weight})
+                    st.rerun()
+
+            st.markdown("###### Mevcut Pozisyonlar:")
+            total_w = sum(it.get("weight", 0.0) for it in st.session_state.portfolio_items)
+
+            to_remove = None
+            for idx, item in enumerate(st.session_state.portfolio_items):
+                c_name, c_w, c_del = st.columns([2, 1, 1])
+                with c_name:
+                    st.write(f"**{item['ticker']}**")
+                with c_w:
+                    st.write(f"%{item['weight']:.0f}")
+                with c_del:
+                    if st.button("🗑️", key=f"del_port_{idx}_{item['ticker']}"):
+                        to_remove = idx
+
+            if to_remove is not None:
+                st.session_state.portfolio_items.pop(to_remove)
+                st.rerun()
+
+            if total_w != 100.0:
+                st.caption(f"⚠️ Toplam ağırlık: **%{total_w:.0f}** (Analiz sırasında otomatik %100'e normalize edilir).")
             else:
-                m1, m2, m3, m4 = st.columns(4)
-                comp_score = res_port.get('composite_health_score', res_port.get('portfolio_composite_score', 0.0))
-                m1.metric("Portföy Sağlık Skoru", f"{comp_score:.1f} / 100", help="Tüm varlıkların temel analiz ve finansal sağlamlık ağırlıklı puanı")
-                sent_emoji = "🟢" if res_port['weighted_sentiment'] > 0.1 else ("🔴" if res_port['weighted_sentiment'] < -0.1 else "🟡")
-                m2.metric("Ağırlıklı Duygu", f"{sent_emoji} {res_port['weighted_sentiment']:+.2f}", help="-1.0 (Aşırı Negatif) ile +1.0 (Aşırı Pozitif) arası")
-                m3.metric("Sektör Dağılımı", f"{len(res_port['sector_distribution'])} Sektör", help="Portföyün maruz kaldığı farklı sektör sayısı")
-                m4.metric("Duygu Durumu", res_port.get('port_sentiment_label', 'Dengeli'), help="Genel ağırlıklı piyasa duygu etiketi")
+                st.caption(f"✅ Toplam ağırlık: **%{total_w:.0f}**")
 
-                chart_col1, chart_col2 = st.columns([1, 1])
-                with chart_col1:
-                    donut_fig = create_sector_donut_chart(res_port['sector_distribution'])
-                    render_clean_plotly_chart(donut_fig, allow_zoom=False)
-                with chart_col2:
-                    radar_fig = create_portfolio_radar_chart(res_port['weighted_5d'])
-                    render_clean_plotly_chart(radar_fig, allow_zoom=False)
+            if st.button("🔄 Varsayılan BIST Sepetine Sıfırla", use_container_width=True):
+                st.session_state.portfolio_items = [
+                    {"ticker": "THYAO", "weight": 35.0},
+                    {"ticker": "TUPRS", "weight": 30.0},
+                    {"ticker": "AKBNK", "weight": 20.0},
+                    {"ticker": "EREGL", "weight": 15.0},
+                ]
+                st.rerun()
 
-                st.markdown("##### ⚖️ Pozisyon Analizi & Kelly Ağırlık Optimizasyonu")
-                reb_map = {r["ticker"]: r for r in res_port.get("rebalance_suggestions", [])}
-                holdings_df = pd.DataFrame([
-                    {
-                        "Hisse": h["ticker"],
-                        "Şirket": h.get("company_name", h.get("name", h["ticker"])),
-                        "Sektör": h["sector"],
-                        "Mevcut": f"%{h.get('weight_pct', h.get('current_weight', 0.0)):.1f}",
-                        "Sağlık Skoru": f"{h.get('stock_avg_score', h.get('fundamental_score', 0.0)):.1f}",
-                        "Duygu": f"{h.get('sentiment_score', 0.0):+.2f}",
-                        "Kelly Optimize": f"%{reb_map.get(h['ticker'], {}).get('optimal_weight', h.get('weight_pct', 0.0)):.1f}",
-                        "Aksiyon": reb_map.get(h['ticker'], {}).get('action', 'KORU')
-                    }
-                    for h in res_port.get("holdings", res_port.get("holdings_breakdown", []))
-                ])
-                st.dataframe(holdings_df, use_container_width=True, hide_index=True)
+        with port_col2:
+            if st.session_state.portfolio_items:
+                res_port = analyze_portfolio(st.session_state.portfolio_items)
+                if "error" in res_port:
+                    st.error(res_port["error"])
+                else:
+                    m1, m2, m3, m4 = st.columns(4)
+                    comp_score = res_port.get('composite_health_score', res_port.get('portfolio_composite_score', 0.0))
+                    m1.metric("Portföy Sağlık Skoru", f"{comp_score:.1f} / 100", help="Tüm varlıkların temel analiz ve finansal sağlamlık ağırlıklı puanı")
+                    sent_emoji = "🟢" if res_port['weighted_sentiment'] > 0.1 else ("🔴" if res_port['weighted_sentiment'] < -0.1 else "🟡")
+                    m2.metric("Ağırlıklı Duygu", f"{sent_emoji} {res_port['weighted_sentiment']:+.2f}", help="-1.0 (Aşırı Negatif) ile +1.0 (Aşırı Pozitif) arası")
+                    m3.metric("Sektör Dağılımı", f"{len(res_port['sector_distribution'])} Sektör", help="Portföyün maruz kaldığı farklı sektör sayısı")
+                    m4.metric("Duygu Durumu", res_port.get('port_sentiment_label', 'Dengeli'), help="Genel ağırlıklı piyasa duygu etiketi")
 
-                sec_cnt = len(res_port['sector_distribution'])
-                st.markdown(f"""
-                <div style="background: #0D1422; border-left: 4px solid #38BDF8; padding: 12px 16px; border-radius: 6px; margin-top: 10px; font-size: 0.85rem; color: #CBD5E1;">
-                    <b>💡 Analist Strateji Notu:</b> Portföyünüz {sec_cnt} farklı sektöre dağılmış olup genel temel sağlık skoru 100 üzerinden <b>{comp_score:.1f}</b> seviyesindedir. Ağırlıklı piyasa duygu derecesi <b>{res_port.get('port_sentiment_label', 'Dengeli')}</b> ({res_port['weighted_sentiment']:+.2f}) olarak ölçülmüştür. Kelly optimizasyonuna göre yüksek sağlık puanına sahip hisselere sermaye kaydırılması riski minimize eder.
-                </div>
-                """, unsafe_allow_html=True)
-        else:
-            st.info("Portföy simülatörünü çalıştırmak için lütfen sol menüden en az bir hisse ekleyiniz.")
+                    chart_col1, chart_col2 = st.columns([1, 1])
+                    with chart_col1:
+                        donut_fig = create_sector_donut_chart(res_port['sector_distribution'])
+                        render_clean_plotly_chart(donut_fig, allow_zoom=False)
+                    with chart_col2:
+                        radar_fig = create_portfolio_radar_chart(res_port['weighted_5d'])
+                        render_clean_plotly_chart(radar_fig, allow_zoom=False)
+
+                    st.markdown("##### ⚖️ Pozisyon Analizi & Kelly Ağırlık Optimizasyonu")
+                    reb_map = {r["ticker"]: r for r in res_port.get("rebalance_suggestions", [])}
+                    holdings_df = pd.DataFrame([
+                        {
+                            "Hisse": h["ticker"],
+                            "Şirket": h.get("company_name", h.get("name", h["ticker"])),
+                            "Sektör": h["sector"],
+                            "Mevcut": f"%{h.get('weight_pct', h.get('current_weight', 0.0)):.1f}",
+                            "Sağlık Skoru": f"{h.get('stock_avg_score', h.get('fundamental_score', 0.0)):.1f}",
+                            "Duygu": f"{h.get('sentiment_score', 0.0):+.2f}",
+                            "Kelly Optimize": f"%{reb_map.get(h['ticker'], {}).get('optimal_weight', h.get('weight_pct', 0.0)):.1f}",
+                            "Aksiyon": reb_map.get(h['ticker'], {}).get('action', 'KORU')
+                        }
+                        for h in res_port.get("holdings", res_port.get("holdings_breakdown", []))
+                    ])
+                    st.dataframe(holdings_df, use_container_width=True, hide_index=True)
+
+                    sec_cnt = len(res_port['sector_distribution'])
+                    st.markdown(f"""
+                    <div style="background: #0D1422; border-left: 4px solid #38BDF8; padding: 12px 16px; border-radius: 6px; margin-top: 10px; font-size: 0.85rem; color: #CBD5E1;">
+                        <b>💡 Analist Strateji Notu:</b> Portföyünüz {sec_cnt} farklı sektöre dağılmış olup genel temel sağlık skoru 100 üzerinden <b>{comp_score:.1f}</b> seviyesindedir. Ağırlıklı piyasa duygu derecesi <b>{res_port.get('port_sentiment_label', 'Dengeli')}</b> ({res_port['weighted_sentiment']:+.2f}) olarak ölçülmüştür. Kelly optimizasyonuna göre yüksek sağlık puanına sahip hisselere sermaye kaydırılması riski minimize eder.
+                    </div>
+                    """, unsafe_allow_html=True)
+            else:
+                st.info("Portföy simülatörünü çalıştırmak için lütfen sol menüden en az bir hisse ekleyiniz.")
 
 
 # --- 5. SEKME: PİYASA ISI HARİTASI & BIST SCREENER ---
@@ -2859,3 +3061,72 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
             )
         except Exception as e:
             st.caption(f"Benchmark verisi okunamadı: {e}")
+
+
+# --- 9. SEKME: CANLI LLMOPS KONTROL MERKEZİ & DPO FLYWHEEL (PLAN 06) ---
+elif active_module == "📡 LLMOps & DPO Merkezi":
+    st.markdown("### 📡 Canlı LLMOps Gözlemlenebilirlik & Kapalı Döngü DPO Flywheel")
+    st.caption("Gerçek zamanlı çıkarım gecikmesi (TTFT / P95), HallucinationGuard doğrulama oranı, sistem devre kesicileri ve MG LLM v2 için 1-tık DPO eğitim veri seti kürasyonu.")
+
+    ops_window = st.selectbox("⏱️ İnceleme Penceresi", [7, 30, 90], index=1, format_func=lambda d: f"Son {d} Gün", key="ops_window_sel")
+    kpis = get_llmops_kpis(window_days=ops_window)
+
+    ok1, ok2, ok3, ok4, ok5 = st.columns(5)
+    ok1.metric("Toplam Sorgu", f"{kpis['total_requests']}", delta=f"Hata: %{kpis['error_rate_pct']:.1f}", delta_color="inverse")
+    ok2.metric("P95 Yanıt Süresi", f"{kpis['p95_latency_ms']:,.0f} ms", delta=f"P50: {kpis['p50_latency_ms']:,.0f} ms", delta_color="off")
+    ok3.metric("Ortalama TTFT", f"{kpis['avg_ttft_ms']:,.0f} ms", delta=f"Cache Hit: %{kpis['cache_hit_rate_pct']:.0f}", delta_color="off")
+    ok4.metric("Guard Doğrulama", f"%{kpis['guard_pass_rate_pct']:.1f}", delta=f"{kpis['guard_checked']} kontrol", delta_color="off")
+    ok5.metric("👍 Memnuniyet", f"%{kpis['satisfaction_rate_pct']:.1f}", delta=f"{kpis['feedback_positive']}👍 / {kpis['feedback_negative']}👎", delta_color="off")
+
+    oc1, oc2 = st.columns([1.35, 1.0])
+    with oc1:
+        ts_df = get_latency_timeseries(window_days=ops_window)
+        render_clean_plotly_chart(create_llmops_latency_chart(ts_df), allow_zoom=False, key="llmops_lat_chart")
+    with oc2:
+        st.markdown("##### 🛡️ Sistem Sağlığı & Circuit Breaker Matrisi")
+        st.dataframe(pd.DataFrame(get_system_health_matrix()), use_container_width=True, hide_index=True)
+
+    st.divider()
+    st.markdown("#### 🔄 Kapalı Döngü DPO Data Flywheel (MG LLM v2 Hazırlık)")
+    st.caption("👎 alan yanıtlar için doğru 'chosen' cevabı yazıp kaydedin; tüm kürasyon çiftlerini PII-maskeli Unsloth DPO JSONL olarak indirin.")
+
+    jsonl_str, curated_cnt = export_curated_dpo_jsonl()
+    dpo_top1, dpo_top2 = st.columns([2, 1])
+    dpo_top1.info(f"📦 Kürasyonu tamamlanmış **{curated_cnt}** adet Unsloth DPO (`prompt / chosen / rejected`) çifti hazır.")
+    with dpo_top2:
+        st.download_button(
+            label=f"⬇️ DPO JSONL İndir ({curated_cnt} Çift)",
+            data=jsonl_str or "",
+            file_name="mg_llm_v2_dpo_flywheel.jsonl",
+            mime="application/jsonl",
+            disabled=(curated_cnt == 0),
+            use_container_width=True,
+        )
+
+    flagged = get_low_rated_or_flagged_traces(limit=15)
+    if flagged:
+        for item in flagged:
+            status_tag = "✅ Kürasyon Yapıldı" if item["already_curated"] else "🟠 İnceleme Bekliyor"
+            with st.expander(f"{status_tag} | {item['provider']} | {item['question'][:75]}...", expanded=not item["already_curated"]):
+                st.caption(f"Trace: `{item['trace_id']}` · Tarih: {item['timestamp_utc'][:19]} · Yorum: {item['comment'] or '-'}")
+                st.markdown("**❌ Reddedilen Yanıt (`rejected`):**")
+                st.text_area("Rejected", value=item["answer"], height=100, disabled=True, key=f"rej_{item['id']}", label_visibility="collapsed")
+                chosen_val = st.text_area(
+                    "✅ Altın Doğru Yanıtı Yaz (`chosen`)",
+                    placeholder="Doğru KAP rakamlarıyla kurumsal analist yanıtını buraya yazın...",
+                    height=110,
+                    key=f"chs_{item['id']}",
+                )
+                if st.button("💾 DPO Çifti Olarak Kaydet", key=f"save_dpo_{item['id']}"):
+                    if save_curated_dpo_pair(
+                        trace_id=item["trace_id"],
+                        prompt=item["question"],
+                        chosen=chosen_val,
+                        rejected=item["answer"],
+                    ):
+                        st.success("✅ DPO çifti kaydedildi! Üstteki butondan JSONL indirebilirsiniz.")
+                        st.rerun()
+                    else:
+                        st.warning("Lütfen geçerli bir altın yanıt yazın.")
+    else:
+        st.success("🎉 Henüz 👎 geri bildirimi yok — tüm canlı yanıtlar temiz görünüyor!")

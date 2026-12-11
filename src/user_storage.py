@@ -635,3 +635,78 @@ def save_model_settings(updates: Dict[str, str]) -> Dict[str, str]:
         logger.debug("Kullanıcı model tercihi yazılamadı: %s", e)
 
     return current
+
+
+DEFAULT_UNIFIED_PORTFOLIO: List[Dict[str, Any]] = [
+    {"symbol": "THYAO", "asset_type": "BIST", "weight": 25.0},
+    {"symbol": "ASELS", "asset_type": "BIST", "weight": 25.0},
+    {"symbol": "AFA", "asset_type": "TEFAS", "weight": 25.0},
+    {"symbol": "PPN", "asset_type": "TEFAS", "weight": 25.0},
+]
+
+
+def load_user_portfolio(user_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Kullanıcının kayıtlı birleşik BIST + TEFAS portföyünü SQLite WAL deposundan okur."""
+    uid = (user_id or "default").strip() or "default"
+    with _STORAGE_LOCK:
+        try:
+            conn = _get_sqlite_conn()
+            try:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS user_portfolios (
+                        user_id TEXT PRIMARY KEY,
+                        holdings_json TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                    """
+                )
+                row = conn.execute(
+                    "SELECT holdings_json FROM user_portfolios WHERE user_id = ?",
+                    (uid,),
+                ).fetchone()
+                if row and row[0]:
+                    data = json.loads(row[0])
+                    if isinstance(data, list) and data:
+                        return data
+            finally:
+                conn.close()
+        except Exception as exc:
+            logger.debug("Kullanıcı portföyü okunamadı: %s", exc)
+    return [dict(x) for x in DEFAULT_UNIFIED_PORTFOLIO]
+
+
+def save_user_portfolio(holdings: List[Dict[str, Any]], user_id: Optional[str] = None) -> bool:
+    """Kullanıcının birleşik BIST + TEFAS portföyünü atomik olarak kaydeder."""
+    uid = (user_id or "default").strip() or "default"
+    now_iso = datetime.now().isoformat()
+    with _STORAGE_LOCK:
+        try:
+            conn = _get_sqlite_conn()
+            try:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS user_portfolios (
+                        user_id TEXT PRIMARY KEY,
+                        holdings_json TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT INTO user_portfolios (user_id, holdings_json, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(user_id) DO UPDATE SET
+                        holdings_json = excluded.holdings_json,
+                        updated_at = excluded.updated_at
+                    """,
+                    (uid, json.dumps(holdings, ensure_ascii=False), now_iso),
+                )
+                conn.commit()
+                return True
+            finally:
+                conn.close()
+        except Exception as exc:
+            logger.debug("Kullanıcı portföyü kaydedilemedi: %s", exc)
+            return False

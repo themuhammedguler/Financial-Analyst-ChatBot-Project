@@ -727,6 +727,15 @@ class FinancialRAGEngine:
         except Exception as exc:
             logger.debug(f"[RAGEngine] Çok dönemli KAP röntgeni eklenemedi ({sym}): {exc}")
 
+        # 6. Canlı TCMB / Makro Referans Özeti (Plan 05)
+        try:
+            from src.macro_data import build_macro_context_for_rag
+            macro_line = build_macro_context_for_rag()
+            if macro_line:
+                ctx_sections.append(f"--- [CANLI MAKRO & REEL GETİRİ REFERANSI] ---\n• {macro_line}")
+        except Exception as exc:
+            logger.debug(f"[RAGEngine] Makro özet eklenemedi: {exc}")
+
         bundle["structured_sources"] = structured_sources
         bundle["context_text"] = "\n\n".join(ctx_sections)
         FinancialRAGEngine._LIVE_BUNDLE_CACHE[sym] = (now, bundle)
