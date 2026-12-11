@@ -19,6 +19,69 @@ from src.network import ensure_ascii_ca_bundle
 
 logger = logging.getLogger(__name__)
 
+# BIST Resmi Ödenmiş Sermaye (Hisse Adedi) Yedek Tablosu
+# Yahoo Finance .info ucu bulut sunucularında hız sınırına takıldığında
+# Canlı Fiyat × Ödenmiş Sermaye ile anlık Piyasa Değeri hesaplar ("Veri Yok" düşüşünü önler).
+BIST_PAID_IN_SHARES: Dict[str, int] = {
+    "THYAO": 1_380_000_000,
+    "ASELS": 4_560_000_000,
+    "AKBNK": 5_200_000_000,
+    "GARAN": 4_200_000_000,
+    "ISCTR": 25_000_000_000,
+    "YKBNK": 8_447_051_284,
+    "HALKB": 7_184_778_050,
+    "VAKBN": 9_915_921_523,
+    "TSKB": 2_800_000_000,
+    "ALBRK": 2_500_000_000,
+    "TUPRS": 1_926_795_598,
+    "EREGL": 7_000_000_000,
+    "PGSUS": 500_000_000,
+    "TAVHL": 363_281_250,
+    "BIMAS": 607_200_000,
+    "MGROS": 181_054_233,
+    "SOKM": 593_290_008,
+    "KCHOL": 2_535_898_050,
+    "SAHOL": 2_100_375_969,
+    "DOHOL": 2_616_938_288,
+    "AGHOL": 243_534_518,
+    "TKFEN": 370_000_000,
+    "FROTO": 350_910_000,
+    "TOASO": 500_000_000,
+    "DOAS": 220_000_000,
+    "TTRAK": 100_067_000,
+    "OTKAR": 120_000_000,
+    "ARCLK": 675_728_205,
+    "VESTL": 335_456_275,
+    "SISE": 3_063_214_056,
+    "TCELL": 2_200_000_000,
+    "TTKOM": 3_500_000_000,
+    "ENKAI": 6_000_000_000,
+    "SASA": 43_815_615_360,
+    "HEKTS": 8_430_000_000,
+    "PETKM": 2_534_400_000,
+    "ASTOR": 998_000_000,
+    "ALARK": 435_000_000,
+    "EKGYO": 3_800_000_000,
+    "KRDMD": 1_140_226_145,
+    "GUBRF": 334_000_000,
+    "OYAKC": 4_861_655_783,
+    "CIMSA": 945_591_494,
+    "ULKER": 369_275_855,
+    "AEFES": 592_105_263,
+    "CCOLA": 2_798_079_010,
+    "BRSAN": 141_750_000,
+    "KONTR": 650_000_000,
+    "ENJSA": 1_181_068_967,
+    "AKSEN": 1_226_340_000,
+}
+
+
+def _format_market_cap_tl(raw_mcap: float) -> str:
+    """TL bazlı piyasa değerini Milyar / Milyon TL formatında okunaklı metne çevirir."""
+    if raw_mcap >= 1e9:
+        return f"{raw_mcap / 1e9:.2f} Milyar TL"
+    return f"{raw_mcap / 1e6:.1f} Milyon TL"
+
 
 def calculate_rsi(series: pd.Series, period: int = 14) -> pd.Series:
     """Göreceli Güç Endeksi (RSI) hesaplar."""
@@ -108,14 +171,33 @@ def fetch_ticker_market_data(
         metrics["sma_50"] = float(df["SMA50"].dropna().iloc[-1]) if not df["SMA50"].dropna().empty else None
         metrics["sma_200"] = float(df["SMA200"].dropna().iloc[-1]) if not df["SMA200"].dropna().empty else None
 
-        # Ticker info (Piyasa değeri, F/K, PD/DD)
-        info = getattr(t, "info", {}) or {}
-        raw_mcap = info.get("marketCap")
+        # Ticker info + fast_info + resmi ödenmiş sermaye (4 katmanlı Piyasa Değeri şelalesi)
+        info: Dict[str, Any] = {}
+        try:
+            info = getattr(t, "info", {}) or {}
+        except Exception as info_exc:
+            logger.debug(f"Yahoo .info erişilemedi ({clean_sym}), fast_info/sermaye yedeği kullanılıyor: {info_exc}")
+
+        fast_info: Dict[str, Any] = {}
+        try:
+            fi_obj = getattr(t, "fast_info", None)
+            if fi_obj is not None:
+                fast_info = {
+                    "market_cap": fi_obj.get("market_cap") if hasattr(fi_obj, "get") else getattr(fi_obj, "market_cap", None),
+                    "shares": fi_obj.get("shares") if hasattr(fi_obj, "get") else getattr(fi_obj, "shares", None),
+                }
+        except Exception:
+            pass
+
+        raw_mcap = info.get("marketCap") or fast_info.get("market_cap")
+        if not (isinstance(raw_mcap, (int, float)) and raw_mcap > 0):
+            shares = info.get("sharesOutstanding") or fast_info.get("shares") or BIST_PAID_IN_SHARES.get(clean_sym)
+            if isinstance(shares, (int, float)) and shares > 0 and curr_price > 0:
+                raw_mcap = float(curr_price) * float(shares)
+
         if isinstance(raw_mcap, (int, float)) and raw_mcap > 0:
-            if raw_mcap >= 1e9:
-                metrics["market_cap_str"] = f"{raw_mcap / 1e9:.2f} Milyar TL"
-            else:
-                metrics["market_cap_str"] = f"{raw_mcap / 1e6:.1f} Milyon TL"
+            metrics["market_cap"] = float(raw_mcap)
+            metrics["market_cap_str"] = _format_market_cap_tl(float(raw_mcap))
 
         pe = info.get("trailingPE") or info.get("forwardPE")
         if isinstance(pe, (int, float)) and pe > 0:
