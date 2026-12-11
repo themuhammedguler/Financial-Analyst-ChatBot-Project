@@ -2,9 +2,9 @@
   "ticker": "PAPIL",
   "company_name": "Papilon Savunma Güvenlik Sistemleri A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Papilon Savunma Güvenlik Sistemleri A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Papilon Savunma Güvenlik Sistemleri A.Ş. (PAPIL), resmi 2026-6A (TMS29) KAP finansal tablolarında 0.0 Milyar TL hasılat (yıllık %-88.3) ve -0.2 Milyar TL net kâr (yıllık %-262.4) açıkladı. Şirket %-138.7 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 1.25x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": -0.78,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,

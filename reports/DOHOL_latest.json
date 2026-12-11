@@ -2,14 +2,14 @@
   "ticker": "DOHOL",
   "company_name": "Doğan Şirketler Grubu Holding A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Doğan Şirketler Grubu Holding A.Ş., portföyündeki enerji, sanayi, finans ve tüketici şirketlerinin dengeli katkısıyla dengeli bir kâr büyümesi ve yüksek net aktif değer (NAD) artışı sağlamıştır. Net nakit pozisyonu yeni stratejik yatırımlar için esneklik sunmaktadır.",
-  "sentiment_score": 0.72,
+  "fundamental_summary": "Doğan Şirketler Grubu Holding A.Ş. (DOHOL), resmi 2026-9A (TMS29) KAP finansal tablolarında 48.3 Milyar TL hasılat (yıllık %-5.3) ve 5.8 Milyar TL net kâr (yıllık %+1264.5) açıkladı. Şirket %7.9 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %35.0 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 1.23x Net Borç/FAVÖK ve 1.59x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.54,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 4.8,
     "pb_ratio": 1.1,
     "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Orta",
+    "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Holding",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

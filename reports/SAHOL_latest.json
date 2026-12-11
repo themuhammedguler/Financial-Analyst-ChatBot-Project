@@ -2,14 +2,14 @@
   "ticker": "SAHOL",
   "company_name": "Hacı Ömer Sabancı Holding A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Sabancı Holding, 'Yeni Ekonomi' odaklı dönüşüm stratejisi kapsamında yenilenebilir enerji, iklim teknolojileri ve dijital yatırımlara ağırlık vermektedir. Enerjisa ve Akbank'ın sağlam kâr katkısı NAD büyümesini hızlandırmaktadır.",
-  "sentiment_score": 0.73,
+  "fundamental_summary": "Hacı Ömer Sabancı Holding A.Ş. (SAHOL), resmi 2026-9A (TMS29) KAP finansal tablolarında 146.4 Milyar TL hasılat (yıllık %-35.7) ve 19.6 Milyar TL net kâr (yıllık %+2012.7) açıkladı. Şirket %5.5 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %75.4 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 3.46x Net Borç/FAVÖK ve 0.84x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": 0.29,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 4.2,
     "pb_ratio": 0.92,
     "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Yüksek",
+    "debt_to_equity": "Orta",
     "extra_metrics": {
       "sector": "Holding",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

@@ -2,9 +2,9 @@
   "ticker": "CWENE",
   "company_name": "CW Enerji Yağmur Mühendislik A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "CW Enerji Yağmur Mühendislik A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "CW Enerji Yağmur Mühendislik A.Ş. (CWENE), resmi 2026-9A (TMS29) KAP finansal tablolarında 14.5 Milyar TL hasılat (yıllık %+5.8) ve 1.4 Milyar TL net kâr (yıllık %-31.8) açıkladı. Şirket %6.7 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %12.3 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 3.61x Net Borç/FAVÖK ve 1.36x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": -0.42,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,

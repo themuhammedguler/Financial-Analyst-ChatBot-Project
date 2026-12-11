@@ -2,9 +2,9 @@
   "ticker": "AGHOL",
   "company_name": "AG Anadolu Grubu Holding A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "AG Anadolu Grubu Holding A.Ş., portföyündeki enerji, sanayi, finans ve tüketici şirketlerinin dengeli katkısıyla dengeli bir kâr büyümesi ve yüksek net aktif değer (NAD) artışı sağlamıştır. Net nakit pozisyonu yeni stratejik yatırımlar için esneklik sunmaktadır.",
-  "sentiment_score": 0.72,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "AG Anadolu Grubu Holding A.Ş. (AGHOL), resmi 2025-12A (TMS29) KAP finansal tablolarında 707.2 Milyar TL hasılat (yıllık %-3.3) ve 19.6 Milyar TL net kâr (yıllık %-43.9) açıkladı. Şirket %17.2 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 0.94x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": -0.18,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 4.8,
     "pb_ratio": 1.1,

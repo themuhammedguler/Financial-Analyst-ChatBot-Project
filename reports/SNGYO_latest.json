@@ -2,9 +2,9 @@
   "ticker": "SNGYO",
   "company_name": "Sinpaş Gayrimenkul Yatırım Ortaklığı A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Sinpaş Gayrimenkul Yatırım Ortaklığı A.Ş., portföyündeki AVM, ofis ve konut projelerinin yüksek kira gelirleri ve düzenli ekspertiz değer artışları ile sağlam bir bilanço yapısını korumaktadır. Net aktif değerine (NAD) göre işlem gören yüksek iskonto yatırım fırsatı sunmaktadır.",
-  "sentiment_score": 0.6,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Sinpaş Gayrimenkul Yatırım Ortaklığı A.Ş. (SNGYO), resmi 2025-12A (TMS29) KAP finansal tablolarında 5.3 Milyar TL hasılat (yıllık %-69.5) ve 1.0 Milyar TL net kâr (yıllık %-90.5) açıkladı. Şirket %1.9 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %104.6 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 0.51x Net Borç/FAVÖK ve 2.41x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": -0.35,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 4.5,
     "pb_ratio": 0.85,

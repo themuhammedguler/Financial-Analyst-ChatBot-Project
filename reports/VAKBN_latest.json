@@ -2,13 +2,13 @@
   "ticker": "VAKBN",
   "company_name": "Türkiye Vakıflar Bankası T.A.O.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Türkiye Vakıflar Bankası T.A.O., 2024 yılı bilançosunda güçlü sermaye yeterlilik rasyosu (%18+) ve sağlam aktif kalitesi sergilemiştir. Net faiz marjındaki sıkı para politikası kaynaklı baskıya rağmen, komisyon gelirlerindeki kuvvetli büyüme kârlılığı desteklemektedir.",
-  "sentiment_score": 0.65,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Türkiye Vakıflar Bankası T.A.O. (VAKBN), resmi 2026-9A (BDDK) KAP finansal tablolarında 903.2 Milyar TL hasılat (yıllık %+21.3) ve 54.8 Milyar TL net kâr (yıllık %+8.3) açıkladı. Şirket %21.5 BDDK nominal özkaynak kârlılığı (ROE), kâr marjı trendinde azalış eğilimi sergilemektedir. Sektörel düzenlemeler çerçevesinde sermaye yapısı ve borçluluk profili 'Düşük/Yönetilebilir' bandında izlenmektedir.",
+  "sentiment_score": 0.19,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 4.2,
     "pb_ratio": 0.95,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Azalış",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Bankacılık",

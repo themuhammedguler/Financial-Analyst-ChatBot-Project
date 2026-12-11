@@ -26,7 +26,8 @@ def test_llm_provider_gemini():
     assert chat_model is not None
 
 
-def test_llm_provider_mg_llm_and_schedule():
+def test_llm_provider_mg_llm_and_schedule(monkeypatch):
+    monkeypatch.delenv("MG_LLM_MODAL_URL", raising=False)
     chat_model = LLMProviderHub.get_chat_model(
         provider=PROVIDER_MG_LLM,
         model_name=MG_LLM_MODEL_ID,

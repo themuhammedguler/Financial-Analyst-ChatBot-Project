@@ -2,13 +2,13 @@
   "ticker": "CLEBI",
   "company_name": "Çelebi Hava Servisi A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Çelebi Hava Servisi A.Ş., uluslararası yolcu trafiğindeki güçlü talep ve artan filo kapasitesiyle 2024 döneminde rekor yolcu doluluk oranlarına ve yüksek FAVÖK marjına ulaşmıştır. Güçlü nakit üretimi net borçluluğu azaltırken likidite tamponunu güçlendirmiştir.",
-  "sentiment_score": 0.76,
+  "fundamental_summary": "Çelebi Hava Servisi A.Ş. (CLEBI), resmi 2026-9A (TMS29) KAP finansal tablolarında 17.6 Milyar TL hasılat (yıllık %+35.5) ve 2.2 Milyar TL net kâr (yıllık %-1.5) açıkladı. Şirket %39.5 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %23.3 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 0.86x Net Borç/FAVÖK ve 1.37x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.52,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 5.4,
     "pb_ratio": 1.25,
-    "net_profit_margin_trend": "Sabit",
+    "net_profit_margin_trend": "Azalış",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Ulaştırma / Havacılık",

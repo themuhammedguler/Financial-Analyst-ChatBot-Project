@@ -2,13 +2,13 @@
   "ticker": "KONTR",
   "company_name": "Kontrolmatik Teknoloji Enerji ve Mühendislik",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Kontrolmatik Teknoloji Enerji ve Mühendislik, 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Kontrolmatik Teknoloji Enerji ve Mühendislik (KONTR), resmi 2026-3A (TMS29) KAP finansal tablolarında 2.7 Milyar TL hasılat (yıllık %+2.9) ve 0.0 Milyar TL net kâr (yıllık %-94.0) açıkladı. Şirket %1.5 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %9.6 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 7.32x Net Borç/FAVÖK ve 0.95x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": -0.28,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Azalış",
+    "net_profit_margin_trend": "Artış",
     "debt_to_equity": "Yüksek",
     "extra_metrics": {
       "sector": "Enerji & Batarya",

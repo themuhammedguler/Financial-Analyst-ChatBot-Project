@@ -2,9 +2,9 @@
   "ticker": "SDTTR",
   "company_name": "SDT Uzay ve Savunma Teknolojileri A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "SDT Uzay ve Savunma Teknolojileri A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "SDT Uzay ve Savunma Teknolojileri A.Ş. (SDTTR), resmi 2026-9A (TMS29) KAP finansal tablolarında 1.7 Milyar TL hasılat (yıllık %-6.0) ve -0.3 Milyar TL net kâr (yıllık %-4989.6) açıkladı. Şirket %-9.8 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %5.2 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 6.27x Net Borç/FAVÖK ve 1.52x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": -0.9,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,

@@ -2,13 +2,13 @@
   "ticker": "SOKM",
   "company_name": "Şok Marketler Ticaret A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Şok Marketler Ticaret A.Ş., enflasyonist ortamda gıda perakendeciliğinin defansif gücünü ve yüksek ciro artışını korumuştur. Yeni mağaza açılışları ve online teslimat kanallarının büyümesi pazar payı kazanımını desteklemektedir.",
-  "sentiment_score": 0.7,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Şok Marketler Ticaret A.Ş. (SOKM), resmi 2026-9A (TMS29) KAP finansal tablolarında 270.1 Milyar TL hasılat (yıllık %+4.9) ve -0.4 Milyar TL net kâr (yıllık %+34.2) açıkladı. Şirket %-4.0 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %-3.3 FAVÖK marjı, kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında 0.81x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": -0.14,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 12.5,
     "pb_ratio": 3.4,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Orta",
     "extra_metrics": {
       "sector": "Perakende Market",

@@ -2,14 +2,14 @@
   "ticker": "KCHOL",
   "company_name": "Koç Holding",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Koç Holding, geniş ve çeşitlendirilmiş iştirak portföyü sayesinde Türkiye ekonomisindeki dalgalanmalara karşı dirençli bir yapı sergilemektedir. 2024 yılı finansal tabloları (genel piyasa eğilimleri göz önüne alındığında), bazı iştiraklerde kar marjlarında baskı yaşanmasına rağmen, varlık bazında güçlü bir büyüme ve operasyonel sağlamlığı işaret etmektedir. Şirketin stratejik yatırımları ve pazar lideri konumları, uzun vadeli büyüme potansiyelini desteklemektedir.",
-  "sentiment_score": 0.65,
+  "fundamental_summary": "Koç Holding (KCHOL), resmi 2026-9A (TMS29) KAP finansal tablolarında 2002.4 Milyar TL hasılat (yıllık %+18.5) ve 56.4 Milyar TL net kâr (yıllık %+202.8) açıkladı. Şirket %7.0 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %13.2 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 3.45x Net Borç/FAVÖK ve 0.93x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": 0.58,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 6.5,
     "pb_ratio": 1.2,
     "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Yüksek",
+    "debt_to_equity": "Orta",
     "extra_metrics": {}
   },
   "catalysts": [

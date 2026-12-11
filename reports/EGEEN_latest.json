@@ -2,8 +2,8 @@
   "ticker": "EGEEN",
   "company_name": "Ege Endüstri ve Ticaret A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Ege Endüstri ve Ticaret A.Ş., Avrupa pazarına yönelik güçlü ticari araç ihracatı ve yüksek kapasite kullanım oranıyla güçlü operasyonel nakit akışı yaratmıştır. Elektrikli ve hibrit dönüşüm yatırımları şirketin uzun vadeli rekabet gücünü artırmaktadır.",
-  "sentiment_score": 0.68,
+  "fundamental_summary": "Ege Endüstri ve Ticaret A.Ş. (EGEEN), resmi 2026-9A (TMS29) KAP finansal tablolarında 4.5 Milyar TL hasılat (yıllık %-4.2) ve 0.3 Milyar TL net kâr (yıllık %+136.5) açıkladı. Şirket %0.6 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %17.2 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında -0.04x Net Borç/FAVÖK ve 3.34x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.54,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.8,

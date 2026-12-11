@@ -2,13 +2,13 @@
   "ticker": "ENKAI",
   "company_name": "Enka İnşaat & Enerji",
   "report_date": "2024-12-31",
-  "fundamental_summary": "Enka İnşaat & Enerji (ENKAI) için talep edilen temel analiz, sağlanan kanıt metinlerinin Türk Hava Yolları, Ereğli Demir Çelik ve Akbank şirketlerine ait olması nedeniyle gerçekleştirilememektedir. ENKAI'ye özgü finansal veriler mevcut olmadığından, şirketin kârlılığı, gelir trendi, operasyonel performansı veya finansal sağlığı hakkında yorum yapılamamaktadır. Bu nedenle, aşağıdaki metrikler ve değerlendirmeler ENKAI için belirlenememiştir.",
-  "sentiment_score": 0.0,
+  "fundamental_summary": "Enka İnşaat & Enerji (ENKAI), resmi 2026-9A (TMS29) KAP finansal tablolarında 130.2 Milyar TL hasılat (yıllık %+19.5) ve 21.9 Milyar TL net kâr (yıllık %-16.8) açıkladı. Şirket %7.4 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %18.3 FAVÖK marjı, kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında -1.62x Net Borç/FAVÖK ve 3.09x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.18,
   "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 10.6,
     "pb_ratio": 1.18,
-    "net_profit_margin_trend": "Azalış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {}
   },

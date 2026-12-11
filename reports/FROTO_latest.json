@@ -2,14 +2,14 @@
   "ticker": "FROTO",
   "company_name": "Ford Otomotiv Sanayi A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Ford Otosan, Craiova fabrikasının tam entegrasyonu ve yeni nesil Courier/Custom modellerinin güçlü ihracat talebiyle 2024 yılında rekor üretim ve ihracat gelirine ulaşmıştır. Elektrikli ticari araç pazarındaki öncü konumu ve uzun vadeli Ford kontratları kârlılığı garanti altına almaktadır.",
-  "sentiment_score": 0.78,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Ford Otomotiv Sanayi A.Ş. (FROTO), resmi 2026-9A (TMS29) KAP finansal tablolarında 679.8 Milyar TL hasılat (yıllık %-10.0) ve 19.3 Milyar TL net kâr (yıllık %-33.6) açıkladı. Şirket %12.4 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %5.4 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 3.23x Net Borç/FAVÖK ve 1.22x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": -0.13,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 6.8,
     "pb_ratio": 2.9,
     "net_profit_margin_trend": "Azalış",
-    "debt_to_equity": "Yüksek",
+    "debt_to_equity": "Orta",
     "extra_metrics": {
       "sector": "Otomotiv",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

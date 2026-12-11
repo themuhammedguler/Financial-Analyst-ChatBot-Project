@@ -2,13 +2,13 @@
   "ticker": "GARAN",
   "company_name": "Garanti BBVA",
   "report_date": "2024-12-31",
-  "fundamental_summary": "Şirket, 2024 yılında toplam varlıklarında ve bilanço içi varlıklarında önemli bir büyüme kaydetmiştir. Kaldıraç oranı bir önceki yıla göre düşüş gösterse de, yasal asgari seviyenin oldukça üzerinde kalarak güçlü bir sermaye yapısını korumaktadır. Bilanço dışı yükümlülüklerdeki artış, operasyonel hacmin genişlediğini işaret etmektedir.",
-  "sentiment_score": 0.65,
+  "fundamental_summary": "Garanti BBVA (GARAN), resmi 2026-9A (BDDK) KAP finansal tablolarında 659.4 Milyar TL hasılat (yıllık %+27.1) ve 97.2 Milyar TL net kâr (yıllık %+15.7) açıkladı. Şirket %23.8 BDDK nominal özkaynak kârlılığı (ROE), kâr marjı trendinde azalış eğilimi sergilemektedir. Sektörel düzenlemeler çerçevesinde sermaye yapısı ve borçluluk profili 'Düşük/Yönetilebilir' bandında izlenmektedir.",
+  "sentiment_score": 0.51,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 5.6,
     "pb_ratio": 1.48,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Azalış",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {}
   },

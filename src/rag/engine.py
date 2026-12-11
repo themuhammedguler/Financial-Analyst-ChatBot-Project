@@ -708,15 +708,25 @@ class FinancialRAGEngine:
         except Exception as exc:
             logger.debug(f"[RAGEngine] Quant hesaplama hatası ({sym}): {exc}")
 
-        # 5. Resmi KAP Çok Dönemli XBRL Röntgeni (2024-12A -> 2025-12A -> 2026-9A)
+        # 5. Resmi KAP Çok Dönemli XBRL Röntgeni & Ham Master Verisi (2024-12A -> 2025-12A -> 2026-9A)
         try:
+            from src.financials.kap_xbrl_extractor import get_company_kap_master
             from src.financials.multi_period_xray import build_xray_summary_for_rag, build_multi_period_xray
+            kap_master = get_company_kap_master(sym)
+            if kap_master:
+                bundle["kap_master"] = kap_master
+                if kap_master.get("accounting_standard"):
+                    bundle["accounting_standard"] = kap_master["accounting_standard"]
+                if kap_master.get("sector"):
+                    bundle["sector"] = kap_master["sector"]
             xray_txt = build_xray_summary_for_rag(sym)
             if xray_txt:
                 ctx_sections.append(f"--- [RESMİ KAP ÇOK DÖNEMLİ BİLANÇO RÖNTGENİ ({sym})] ---\n• {xray_txt}")
                 xr = build_multi_period_xray(sym)
+                bundle["xray"] = xr
                 latest_p = xr.get("latest_period") or "-"
                 std_label = xr.get("accounting_standard") or "TMS29"
+                bundle.setdefault("accounting_standard", std_label)
                 structured_sources.append({
                     "type": "kap_xbrl",
                     "badge": "🩻 KAP XBRL",
@@ -726,6 +736,23 @@ class FinancialRAGEngine:
                 })
         except Exception as exc:
             logger.debug(f"[RAGEngine] Çok dönemli KAP röntgeni eklenemedi ({sym}): {exc}")
+
+        # 5.5 Canlı Piyasa Değeri ÷ Gerçek KAP TTM/Özkaynak ile Anlık F/K ve PD/DD Doğrulaması
+        val_resolved = self._resolve_live_valuation_multiples(bundle)
+        bundle["computed_valuation"] = val_resolved
+        if val_resolved.get("pe_ratio") is not None and bundle.get("market") is not None:
+            if bundle["market"].get("pe_ratio") is None:
+                bundle["market"]["pe_ratio"] = val_resolved["pe_ratio"]
+        if val_resolved.get("pb_ratio") is not None and bundle.get("market") is not None:
+            if bundle["market"].get("pb_ratio") is None:
+                bundle["market"]["pb_ratio"] = val_resolved["pb_ratio"]
+        if val_resolved.get("pe_ratio") is not None or val_resolved.get("pb_ratio") is not None:
+            val_bits = []
+            if val_resolved.get("pe_ratio") is not None:
+                val_bits.append(f"Doğrulanmış Canlı F/K: {val_resolved['pe_ratio']}x ({val_resolved.get('pe_source', 'Canlı')})")
+            if val_resolved.get("pb_ratio") is not None:
+                val_bits.append(f"Doğrulanmış Canlı PD/DD: {val_resolved['pb_ratio']}x ({val_resolved.get('pb_source', 'Canlı')})")
+            ctx_sections.append(f"--- [CANLI DEĞERLEME ÇARPANLARI ({sym})] ---\n• " + " | ".join(val_bits))
 
         # 6. Canlı TCMB / Makro Referans Özeti (Plan 05)
         try:
@@ -743,6 +770,75 @@ class FinancialRAGEngine:
         return bundle
 
     @staticmethod
+    def _resolve_live_valuation_multiples(bundle: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        F/K ve PD/DD çarpanlarını öncelik sırasıyla belirler:
+        1) Yahoo Finance canlı çarpanı (varsa ve pozitifse)
+        2) Canlı Piyasa Değeri (TL) ÷ Resmi KAP TTM Net Kâr / Son Dönem Özkaynak (anlık kesin matematik)
+        3) Yalnızca ilk ikisi yoksa doğrulanmış temel rapor (reports/*_latest.json)
+        """
+        mkt = bundle.get("market") or {}
+        rep = bundle.get("report") or {}
+        km = rep.get("key_metrics") or {}
+        kap = bundle.get("kap_master") or {}
+
+        pe_val = mkt.get("pe_ratio")
+        pb_val = mkt.get("pb_ratio")
+        pe_src = "Yahoo" if isinstance(pe_val, (int, float)) and pe_val > 0 else ""
+        pb_src = "Yahoo" if isinstance(pb_val, (int, float)) and pb_val > 0 else ""
+
+        raw_mcap = mkt.get("market_cap")
+        if isinstance(raw_mcap, (int, float)) and math.isfinite(float(raw_mcap)) and float(raw_mcap) > 0 and kap:
+            mcap_million = float(raw_mcap) / 1e6
+            periods = kap.get("periods") or {}
+            latest_key = kap.get("latest_period")
+            latest_p = periods.get(latest_key, {}) if latest_key else {}
+            latest_m = latest_p.get("metrics_million_tl") or {}
+
+            if not (isinstance(pe_val, (int, float)) and pe_val > 0):
+                ttm_ni = (kap.get("ttm") or {}).get("net_income_million_tl")
+                if not isinstance(ttm_ni, (int, float)) or ttm_ni <= 0:
+                    raw_ni = latest_m.get("net_income")
+                    ann_f = float(latest_p.get("annualize_factor") or 1.0)
+                    ttm_ni = (float(raw_ni) * ann_f) if isinstance(raw_ni, (int, float)) and raw_ni > 0 else None
+                if isinstance(ttm_ni, (int, float)) and ttm_ni > 0:
+                    calc_pe = mcap_million / float(ttm_ni)
+                    if 0.5 <= calc_pe <= 250.0:
+                        pe_val = round(calc_pe, 2)
+                        pe_src = "Canlı Piyasa ÷ KAP TTM"
+
+            if not (isinstance(pb_val, (int, float)) and pb_val > 0):
+                eq_m = latest_m.get("equity") or latest_m.get("equity_total")
+                if isinstance(eq_m, (int, float)) and eq_m > 0:
+                    calc_pb = mcap_million / float(eq_m)
+                    if 0.1 <= calc_pb <= 50.0:
+                        pb_val = round(calc_pb, 2)
+                        pb_src = "Canlı Piyasa ÷ KAP Özkaynak"
+
+        if not (isinstance(pe_val, (int, float)) and pe_val > 0):
+            rep_pe = km.get("pe_ratio")
+            if isinstance(rep_pe, (int, float)) and rep_pe > 0:
+                pe_val = round(float(rep_pe), 2)
+                pe_src = "Temel Rapor"
+            else:
+                pe_val = None
+
+        if not (isinstance(pb_val, (int, float)) and pb_val > 0):
+            rep_pb = km.get("pb_ratio")
+            if isinstance(rep_pb, (int, float)) and rep_pb > 0:
+                pb_val = round(float(rep_pb), 2)
+                pb_src = "Temel Rapor"
+            else:
+                pb_val = None
+
+        return {
+            "pe_ratio": round(float(pe_val), 2) if isinstance(pe_val, (int, float)) else None,
+            "pb_ratio": round(float(pb_val), 2) if isinstance(pb_val, (int, float)) else None,
+            "pe_source": pe_src,
+            "pb_source": pb_src,
+        }
+
+    @staticmethod
     def _build_verified_bulletin_header(bundle: Dict[str, Any]) -> str:
         """
         Tekil hisse yorumlarında yanıtın üstüne yerleştirilen %100 doğrulanmış
@@ -758,11 +854,14 @@ class FinancialRAGEngine:
         km = rep.get("key_metrics") or {}
         dup = bundle.get("dupont") or {}
         alt = bundle.get("altman") or {}
+        kap = bundle.get("kap_master") or {}
+        macro = bundle.get("macro") or {}
         kaps = bundle.get("kap_disclosures") or []
 
-        # Canlı veriyi önceliklendir, eksikse doğrulanmış rapordan tamamla
-        pe_val = mkt.get("pe_ratio") if mkt.get("pe_ratio") is not None else km.get("pe_ratio")
-        pb_val = mkt.get("pb_ratio") if mkt.get("pb_ratio") is not None else km.get("pb_ratio")
+        # Canlı piyasa / KAP TTM hesaplamalı çarpanları önceliklendir
+        val_info = bundle.get("computed_valuation") or FinancialRAGEngine._resolve_live_valuation_multiples(bundle)
+        pe_val = val_info.get("pe_ratio")
+        pb_val = val_info.get("pb_ratio")
 
         rows = []
         raw_p = mkt.get("current_price")
@@ -776,8 +875,8 @@ class FinancialRAGEngine:
         if mkt.get("market_cap_str") and mkt.get("market_cap_str") != "Veri Yok":
             rows.append(f"| **Piyasa Değeri** | {mkt['market_cap_str']} |")
 
-        fk_str = f"{pe_val}" if pe_val is not None else "N/A"
-        pddd_str = f"{pb_val}" if pb_val is not None else "N/A"
+        fk_str = f"{pe_val:.2f}" if isinstance(pe_val, (int, float)) else "N/A"
+        pddd_str = f"{pb_val:.2f}" if isinstance(pb_val, (int, float)) else "N/A"
         rows.append(f"| **Değerleme (F/K · PD/DD)** | F/K: **{fk_str}** · PD/DD: **{pddd_str}** |")
 
         if mkt.get("rsi_14") is not None:
@@ -789,11 +888,44 @@ class FinancialRAGEngine:
                 sma_note = f" · {pos} ({float(sma50):.2f} TL)"
             rows.append(f"| **Teknik Görünüm (RSI 14)** | **{rsi_val:.1f}**{sma_note} |")
 
+        acct_std = (kap.get("accounting_standard") or bundle.get("accounting_standard") or dup.get("accounting_standard") or "TMS29").upper()
+        cpi = float(macro.get("cpi_annual_pct", 28.0))
         if dup:
+            roe_val = float(dup["roe_pct"])
+            if acct_std == "TMS29":
+                nom_roe = ((1.0 + roe_val / 100.0) * (1.0 + cpi / 100.0) - 1.0) * 100.0
+                std_badge = f" *(TMS29 Reel ≈ %{nom_roe:.1f} Nominal)*"
+            else:
+                std_badge = f" *({acct_std} Nominal)*"
             rows.append(
-                f"| **DuPont Özkaynak Kârlılığı (ROE)** | **%{dup['roe_pct']}** "
+                f"| **DuPont Özkaynak Kârlılığı (ROE)** | **%{dup['roe_pct']}**{std_badge} "
                 f"(Net Marj: %{dup['net_profit_margin_pct']} × Devir: {dup['asset_turnover']}x × Kaldıraç: {dup['equity_multiplier']}x) |"
             )
+
+        # Resmi Son Dönem KAP Bilanço Özeti satırı
+        latest_key = kap.get("latest_period")
+        latest_p = (kap.get("periods") or {}).get(latest_key, {}) if latest_key else {}
+        lm = latest_p.get("metrics_million_tl") or {}
+        lr = latest_p.get("ratios") or {}
+        if latest_key and lm:
+            kap_bits = []
+            if isinstance(lm.get("revenue"), (int, float)) and lm["revenue"] > 0:
+                yoy_r = lr.get("yoy_revenue_growth_pct")
+                yoy_r_str = f" (%{yoy_r:+.1f} YoY)" if isinstance(yoy_r, (int, float)) else ""
+                kap_bits.append(f"Hasılat: {lm['revenue']/1000:.1f} Mlr TL{yoy_r_str}")
+            if isinstance(lm.get("net_income"), (int, float)):
+                yoy_n = lr.get("yoy_net_income_growth_pct")
+                yoy_n_str = f" (%{yoy_n:+.1f} YoY)" if isinstance(yoy_n, (int, float)) else ""
+                kap_bits.append(f"Net Kâr: {lm['net_income']/1000:.1f} Mlr TL{yoy_n_str}")
+            if isinstance(lr.get("ebitda_margin_pct"), (int, float)):
+                kap_bits.append(f"FAVÖK Marjı: %{lr['ebitda_margin_pct']:.1f}")
+            if isinstance(lr.get("net_debt_to_ebitda"), (int, float)):
+                kap_bits.append(f"Net Borç/FAVÖK: {lr['net_debt_to_ebitda']:.2f}x")
+            if isinstance(lr.get("current_ratio"), (int, float)):
+                kap_bits.append(f"Cari Oran: {lr['current_ratio']:.2f}x")
+            if kap_bits:
+                rows.append(f"| **Resmi KAP Bilanço ({latest_key} · {acct_std})** | " + " · ".join(kap_bits) + " |")
+
         if alt:
             rows.append(f"| **Altman Z-Skoru (Sağlamlık)** | **{alt['z_score']}** — {alt['zone']} |")
         if rep.get("sentiment_label"):
@@ -830,37 +962,62 @@ class FinancialRAGEngine:
     @staticmethod
     def _build_strategic_decision_synthesis(bundle: Dict[str, Any]) -> str:
         """
-        Canlı fiyat, teknik göstergeler (RSI/SMA50/52H), DuPont ROE, Altman Z,
-        canlı TCMB EVDS3 TÜFE/PPF ve temel rapor sinyallerini birleştirerek
-        derin, gerekçeli, kurumsal bir **Stratejik Karar & Pozisyon Yönetimi** bölümü üretir.
+        Canlı fiyat, canlı hesaplanan F/K-PD/DD, teknik göstergeler (RSI/SMA50/52H),
+        resmi 3 dönemli KAP bilanço trendi, CFA standartlı TMS29/BDDK DuPont ROE,
+        sektör farkındalıklı Altman Z & borçluluk ve canlı TCMB EVDS3 TÜFE/PPF verilerini
+        birleştirerek tek sesli, derin, gerekçeli **Stratejik Karar & Pozisyon Yönetimi** üretir.
         """
         sym = bundle.get("ticker", "")
-        comp = bundle.get("company_name", sym)
         mkt = bundle.get("market") or {}
         rep = bundle.get("report") or {}
-        km = rep.get("key_metrics") or {}
         dup = bundle.get("dupont") or {}
         alt = bundle.get("altman") or {}
+        kap = bundle.get("kap_master") or {}
         macro = bundle.get("macro") or {}
+
+        val_info = bundle.get("computed_valuation") or FinancialRAGEngine._resolve_live_valuation_multiples(bundle)
+        pe = val_info.get("pe_ratio")
+        pb = val_info.get("pb_ratio")
 
         price = mkt.get("current_price")
         lo52 = mkt.get("fifty_two_week_low")
         hi52 = mkt.get("fifty_two_week_high")
         sma50 = mkt.get("sma_50")
         rsi = mkt.get("rsi_14")
-        pe = mkt.get("pe_ratio") if mkt.get("pe_ratio") is not None else km.get("pe_ratio")
-        pb = mkt.get("pb_ratio") if mkt.get("pb_ratio") is not None else km.get("pb_ratio")
 
         roe = float(dup.get("roe_pct", 0.0)) if dup else 0.0
         npm = float(dup.get("net_profit_margin_pct", 0.0)) if dup else 0.0
         at = float(dup.get("asset_turnover", 0.0)) if dup else 0.0
         lev = float(dup.get("equity_multiplier", 1.0)) if dup else 1.0
         z_val = float(alt.get("z_score", 2.0)) if alt else 2.0
-        z_zone = alt.get("zone", "Gri Bölge") if alt else "Gri Bölge"
-        is_bank = (dup.get("accounting_standard") == "BDDK") if dup else False
+
+        acct_std = (kap.get("accounting_standard") or bundle.get("accounting_standard") or dup.get("accounting_standard") or "TMS29").upper()
+        is_bank = acct_std in ("BDDK", "SEDDK")
+        is_tms29 = acct_std == "TMS29"
+        sector_str = str(kap.get("sector") or bundle.get("sector") or "")
+        sector_lower = sector_str.lower()
+        is_project_heavy = any(k in sector_lower for k in ("savunma", "havac", "inşaat", "taahhüt", "enerji", "telekom", "teknoloji", "sanayi", "otomotiv"))
+
+        periods = kap.get("periods") or {}
+        latest_key = kap.get("latest_period")
+        latest_p = periods.get(latest_key, {}) if latest_key else {}
+        lm = latest_p.get("metrics_million_tl") or {}
+        lr = latest_p.get("ratios") or {}
+
+        rev_mlr = (float(lm["revenue"]) / 1000.0) if isinstance(lm.get("revenue"), (int, float)) and lm["revenue"] > 0 else None
+        ni_mlr = (float(lm["net_income"]) / 1000.0) if isinstance(lm.get("net_income"), (int, float)) else None
+        eq_mlr = (float(lm["equity"]) / 1000.0) if isinstance(lm.get("equity"), (int, float)) and lm["equity"] > 0 else None
+        capex_mlr = (abs(float(lm["capex"])) / 1000.0) if isinstance(lm.get("capex"), (int, float)) and lm["capex"] != 0 else None
+        yoy_rev = lr.get("yoy_revenue_growth_pct")
+        yoy_ni = lr.get("yoy_net_income_growth_pct")
+        ebitda_m = lr.get("ebitda_margin_pct")
+        nd_ebitda = lr.get("net_debt_to_ebitda")
+        curr_ratio = lr.get("current_ratio")
 
         cpi = float(macro.get("cpi_annual_pct", 28.0))
         ppf = float(macro.get("ppf_annual_yield_pct", 46.0))
+        real_ppf = ((1.0 + ppf / 100.0) / (1.0 + cpi / 100.0) - 1.0) * 100.0
+        implied_nom_roe = ((1.0 + roe / 100.0) * (1.0 + cpi / 100.0) - 1.0) * 100.0 if is_tms29 else roe
 
         # Çok faktörlü kurumsal puanlama (-100 .. +100)
         score = 0
@@ -872,22 +1029,28 @@ class FinancialRAGEngine:
         if isinstance(pe, (int, float)) and pe > 0:
             if pe <= 8.0:
                 score += 22
-                val_sentences.append(f"**{pe:.1f}x F/K** çarpanı tarihsel BIST ortalamalarına kıyasla **iskontolu** bir fiyatlamaya işaret ediyor")
+                val_sentences.append(f"**{pe:.1f}x F/K** çarpanı tarihsel BIST ortalamalarına kıyasla **belirgin iskontolu** bir fiyatlamaya işaret ediyor")
                 pros.append(f"Cazip değerleme (F/K {pe:.1f}x)")
             elif pe <= 16.0:
                 score += 8
                 val_sentences.append(f"**{pe:.1f}x F/K** çarpanı makul ve dengeli bir fiyatlama bandında bulunuyor")
-            else:
-                score -= 14
-                val_sentences.append(f"**{pe:.1f}x F/K** çarpanı yüksek büyüme beklentisinin fiyata büyük ölçüde yansıdığını (primli değerleme) gösteriyor")
+            elif pe <= 28.0:
+                score -= 10
+                val_sentences.append(f"**{pe:.1f}x F/K** çarpanı büyüme beklentisinin fiyata büyük ölçüde yansıdığını (primli değerleme) gösteriyor")
                 cons.append(f"Primli F/K ({pe:.1f}x) hata payını daraltıyor")
+            else:
+                score -= 18
+                val_sentences.append(f"**{pe:.1f}x F/K** çarpanı piyasanın yüksek gelecek büyümesini şimdiden agresif biçimde fiyatladığını (yüksek büyüme primi) gösteriyor; bu çarpan olası bir kâr yavaşlamasında aşağı yönlü hassasiyeti artırır")
+                cons.append(f"Yüksek büyüme primi (F/K {pe:.1f}x) güvenlik marjını daraltıyor")
+
         if isinstance(pb, (int, float)) and pb > 0:
             if pb <= 1.5:
                 score += 10
                 val_sentences.append(f"PD/DD'nin **{pb:.2f}x** olması özkaynak değerine yakın güvenli bir taban sunuyor")
             elif pb >= 3.5:
-                score -= 8
-                val_sentences.append(f"PD/DD'nin **{pb:.2f}x** seviyesinde olması yüksek özsermaye kârlılığı sürdürülmedikçe aşağı yönlü çarpan daralması riski taşıyor")
+                score -= 10
+                val_sentences.append(f"PD/DD'nin **{pb:.2f}x** seviyesinde olması güçlü reel özkaynak kârlılığı korunmadığı takdirde çarpan daralması riski barındırıyor")
+                cons.append(f"Yüksek PD/DD ({pb:.2f}x) çarpan baskısı yaratabilir")
             else:
                 val_sentences.append(f"PD/DD **{pb:.2f}x** ile büyüme ve özkaynak dengesi açısından orta bantta yer alıyor")
 
@@ -905,8 +1068,8 @@ class FinancialRAGEngine:
                 tech_sentences.append(f"RSI(14) **{rsi:.1f}** ile aşırı alım bölgesinde; kısa vadede kâr realizasyonu riski yüksek.")
                 cons.append(f"RSI ({rsi:.1f}) kısa vadede şişmiş")
             elif rsi >= 60.0:
-                score += 4
-                tech_sentences.append(f"RSI(14) **{rsi:.1f}** ile alıcı ivmesinin güçlü ancak dirence yaklaştığını gösteriyor.")
+                score += 3
+                tech_sentences.append(f"RSI(14) **{rsi:.1f}** ile alıcı ivmesinin güçlü ancak kısa vadeli dirence yaklaştığını gösteriyor.")
             elif rsi <= 35.0:
                 score += 12
                 tech_sentences.append(f"RSI(14) **{rsi:.1f}** ile aşırı satım / tepki bölgesinde; kademeli toplama için teknik zemin oluşuyor.")
@@ -915,110 +1078,308 @@ class FinancialRAGEngine:
                 tech_sentences.append(f"RSI(14) **{rsi:.1f}** ile dengeli ve sağlıklı bir momentum sergiliyor.")
         if isinstance(price, (int, float)) and isinstance(sma50, (int, float)) and sma50 > 0:
             if price >= sma50:
-                score += 8
+                score += 6
                 tech_sentences.append(f"Fiyatın **50 günlük ortalama ({sma50:.2f} TL)** üzerinde kalması orta vadeli yükseliş trendini koruduğunu teyit ediyor.")
             else:
-                score -= 8
+                score -= 6
                 tech_sentences.append(f"Fiyatın **50 günlük ortalama ({sma50:.2f} TL)** altında kalması kısa vadede satıcı baskısının sürdüğüne işaret ediyor.")
 
-        # 2. Kârlılık vs Enflasyon & PPF Kıyaslaması
+        # 2. Gerçek KAP Bilanço Trendi & CFA Standartlı TMS29/BDDK Enflasyon-PPF Kıyaslaması
+        kap_sentences: List[str] = []
+        if latest_key and rev_mlr is not None and ni_mlr is not None:
+            g_parts = []
+            if isinstance(yoy_rev, (int, float)):
+                g_parts.append(f"yıllık **%{yoy_rev:+.1f}** {'reel ' if is_tms29 else ''}hasılat büyümesi (**{rev_mlr:.1f} Mlr TL**)")
+                if yoy_rev >= 15.0:
+                    score += 8
+            else:
+                g_parts.append(f"**{rev_mlr:.1f} Mlr TL** hasılat")
+            if isinstance(yoy_ni, (int, float)):
+                g_parts.append(f"yıllık **%{yoy_ni:+.1f}** {'reel ' if is_tms29 else ''}net kâr artışı (**{ni_mlr:.1f} Mlr TL**)")
+                if yoy_ni >= 20.0:
+                    score += 14
+                    pros.append(f"Güçlü {latest_key} net kâr büyümesi (%{yoy_ni:+.1f} YoY)")
+                elif yoy_ni <= -15.0:
+                    score -= 14
+                    cons.append(f"{latest_key} döneminde net kâr daralması (%{yoy_ni:+.1f} YoY)")
+            else:
+                g_parts.append(f"**{ni_mlr:.1f} Mlr TL** net kâr")
+            if isinstance(ebitda_m, (int, float)):
+                g_parts.append(f"**%{ebitda_m:.1f}** FAVÖK marjı")
+            kap_sentences.append(f"Resmi **{latest_key}** KAP finansallarına göre şirket " + ", ".join(g_parts) + " kaydetmiştir.")
+
+            # 3 dönemli net kâr marjı evrimi
+            ordered_keys = sorted(periods.keys())
+            margin_trail = []
+            for pk in ordered_keys[-3:]:
+                pm = (periods[pk].get("ratios") or {}).get("net_margin_pct")
+                if isinstance(pm, (int, float)):
+                    margin_trail.append(f"{pk}: **%{pm:.1f}**")
+            if len(margin_trail) >= 2:
+                kap_sentences.append(f"Çok dönemli net kâr marjı seyri ({' → '.join(margin_trail)}) operasyonel kârlılık kalitesini net biçimde yansıtmaktadır.")
+
         macro_sentences: List[str] = []
         if dup:
-            if roe >= ppf:
-                score += 24
-                macro_sentences.append(
-                    f"Şirketin **%{roe:.1f}** özkaynak kârlılığı (ROE), hem güncel yıllık TÜFE'nin (**%{cpi:.1f}**) "
-                    f"hem de risksiz Para Piyasası Fonu (PPF **%{ppf:.1f}**) getirisinin üzerinde kalarak **gerçek reel değer üretiyor**."
-                )
-                pros.append(f"ROE (%{roe:.1f}) hem enflasyonu hem PPF'yi yeniyor")
-            elif roe >= cpi:
-                score += 10
-                macro_sentences.append(
-                    f"Şirketin **%{roe:.1f}** özkaynak kârlılığı enflasyonu (**%{cpi:.1f}**) yenmeyi başarsa da, "
-                    f"yüksek TL faiz ortamında risksiz PPF (**%{ppf:.1f}**) alternatifinin gerisinde kalıyor."
-                )
+            if is_tms29:
+                # CFA Kuralı: TMS 29 ROE zaten enflasyondan arındırılmış REEL getiridir!
+                if roe >= real_ppf:
+                    score += 22
+                    macro_sentences.append(
+                        f"Şirket **TMS 29 (Enflasyon Muhasebesi)** kapsamında raporladığı için **%{roe:.1f}** TTM özkaynak kârlılığı "
+                        f"**enflasyondan arındırılmış reel getiridir** (zımni nominal karşılığı **~%{implied_nom_roe:.1f}**). "
+                        f"Bu performans hem **%{cpi:.1f}** TÜFE'nin hem de **%{ppf:.1f}** nominal (**%{real_ppf:.1f}** reel) risksiz PPF getirisinin "
+                        f"üzerinde kalarak güçlü reel değer üretmektedir."
+                    )
+                    pros.append(f"TMS29 Reel ROE (%{roe:.1f} ≈ %{implied_nom_roe:.1f} nominal) hem enflasyonu hem PPF'yi yeniyor")
+                elif roe >= 6.0:
+                    score += 12
+                    macro_sentences.append(
+                        f"Şirket **TMS 29 (Enflasyon Muhasebesi)** standardında raporladığı için **%{roe:.1f}** TTM özkaynak kârlılığı "
+                        f"**zaten enflasyondan arındırılmış reel getiridir** (zımni nominal karşılığı **~%{implied_nom_roe:.1f}**). "
+                        f"Dolayısıyla şirket güncel **%{cpi:.1f}** yıllık TÜFE'yi **+%{roe:.1f} reel marjla yenmektedir**; ancak "
+                        f"**%{ppf:.1f}** nominal (**%{real_ppf:.1f}** reel) risksiz PPF getirisiyle kıyaslandığında sermaye getirisi PPF bandına yakın / hafif gerisindedir."
+                    )
+                    pros.append(f"TMS29 Reel ROE (%{roe:.1f} ≈ %{implied_nom_roe:.1f} nominal) enflasyonu net biçimde yeniyor")
+                elif roe > 0.0:
+                    score += 3
+                    macro_sentences.append(
+                        f"**TMS 29** enflasyon muhasebesi altında **%{roe:.1f}** reel ROE (zımni nominal **~%{implied_nom_roe:.1f}**) "
+                        f"sermayeyi enflasyona (**%{cpi:.1f}**) karşı korusa da, **%{ppf:.1f}** nominal (**%{real_ppf:.1f}** reel) PPF alternatifinin altında kalmaktadır."
+                    )
+                    cons.append(f"Reel ROE (%{roe:.1f}) reel PPF (%{real_ppf:.1f}) getirisinin gerisinde")
+                else:
+                    score -= 20
+                    macro_sentences.append(
+                        f"**TMS 29** altında **%{roe:.1f}** düzeyindeki negatif/sıfır reel ROE, şirketin güncel **%{cpi:.1f}** enflasyon ve "
+                        f"**%{ppf:.1f}** PPF ortamında reel özkaynak aşınması yaşadığını göstermektedir."
+                    )
+                    cons.append(f"TMS29 Reel ROE (%{roe:.1f}) negatif/zayıf — reel değer kaybı riski")
             else:
-                score -= 14
-                macro_sentences.append(
-                    f"Şirketin **%{roe:.1f}** düzeyindeki özkaynak kârlılığı güncel yıllık TÜFE (**%{cpi:.1f}**) ve PPF (**%{ppf:.1f}**) "
-                    f"getirisinin altında kalıyor. Net kâr marjı **%{npm:.1f}** ile {'güçlü olsa da' if npm >= 12 else 'sınırlı kalırken'}, "
-                    f"**{at:.2f}x** aktif devir hızı sermayenin yavaş döndüğünü ve kısa vadede alternatif faiz maliyetinin hissedildiğini gösteriyor."
-                )
-                cons.append(f"ROE (%{roe:.1f}) mevcut TÜFE (%{cpi:.1f}) ve PPF (%{ppf:.1f}) altında")
+                # BDDK / SEDDK nominal muhasebe
+                if roe >= ppf:
+                    score += 22
+                    macro_sentences.append(
+                        f"**{acct_std}** nominal muhasebe kapsamında **%{roe:.1f}** özkaynak kârlılığı hem güncel yıllık TÜFE'nin (**%{cpi:.1f}**) "
+                        f"hem de risksiz PPF (**%{ppf:.1f}**) getirisinin üzerinde kalarak **gerçek reel değer üretiyor**."
+                    )
+                    pros.append(f"Nominal ROE (%{roe:.1f}) hem enflasyonu hem PPF'yi yeniyor")
+                elif roe >= cpi:
+                    score += 10
+                    macro_sentences.append(
+                        f"**{acct_std}** kapsamında **%{roe:.1f}** nominal ROE enflasyonu (**%{cpi:.1f}**) yenmeyi başarsa da, "
+                        f"yüksek TL faiz ortamında risksiz PPF (**%{ppf:.1f}**) alternatifinin gerisinde kalıyor."
+                    )
+                else:
+                    score -= 16
+                    macro_sentences.append(
+                        f"**{acct_std}** kapsamında **%{roe:.1f}** nominal ROE güncel yıllık TÜFE (**%{cpi:.1f}**) ve PPF (**%{ppf:.1f}**) "
+                        f"getirisinin altında kalarak fırsat maliyeti oluşturuyor."
+                    )
+                    cons.append(f"Nominal ROE (%{roe:.1f}) TÜFE (%{cpi:.1f}) ve PPF (%{ppf:.1f}) altında")
 
-        # 3. Bilanço Dayanıklılığı
+        # 3. Sektör Farkındalıklı Bilanço Dayanıklılığı (Net Borç/FAVÖK + Cari Oran + Altman Z)
         bal_sentences: List[str] = []
-        if not is_bank and alt:
-            if z_val >= 2.90:
+        if not is_bank:
+            healthy_leverage = (
+                isinstance(nd_ebitda, (int, float)) and nd_ebitda <= 1.8
+                and (curr_ratio is None or (isinstance(curr_ratio, (int, float)) and curr_ratio >= 1.15))
+            )
+            debt_detail_bits = []
+            if isinstance(nd_ebitda, (int, float)):
+                debt_detail_bits.append(f"**Net Borç/FAVÖK {nd_ebitda:.2f}x**")
+            if isinstance(curr_ratio, (int, float)):
+                debt_detail_bits.append(f"**Cari Oran {curr_ratio:.2f}x**")
+            if capex_mlr is not None and capex_mlr >= 1.0:
+                debt_detail_bits.append(f"**{latest_key} yatırım harcaması (CAPEX) {capex_mlr:.1f} Mlr TL**")
+            debt_prefix = (" · ".join(debt_detail_bits) + " ") if debt_detail_bits else ""
+
+            if alt and z_val >= 2.90:
                 score += 18
-                bal_sentences.append(f"**Altman Z-Skoru ({z_val:.2f} — Güvenli Bölge)** ve **{lev:.2f}x** kaldıraç oranı bilançonun finansal şoklara karşı son derece sağlam olduğunu kanıtlıyor.")
+                bal_sentences.append(
+                    f"**Altman Z-Skoru ({z_val:.2f} — Güvenli Bölge)** ve {debt_prefix}({lev:.2f}x kaldıraç) "
+                    f"bilançonun finansal şoklara karşı son derece sağlam olduğunu kanıtlıyor."
+                )
                 pros.append(f"Çok sağlam bilanço (Altman Z: {z_val:.2f})")
-            elif z_val >= 1.80:
+            elif healthy_leverage:
+                score += 10
+                if is_project_heavy and at < 0.65:
+                    bal_sentences.append(
+                        f"Bilanço tarafında {debt_prefix}sağlıklı ve yönetilebilir bir borçluluk yapısına işaret ediyor. "
+                        f"Aktif devir hızının (**{at:.2f}x**) görece düşük ve Altman Z-Skorunun (**{z_val:.2f}**) Gri Bölge bandında "
+                        f"görünmesi acil temerrüt stresinden ziyade **{sector_str or 'sanayi/proje'}** sektörüne özgü uzun teslimatlı proje/CAPEX döngüsü "
+                        f"ve alınan müşteri avanslarının kısa vadeli yükümlülük olarak sınıflandırılmasından kaynaklanmaktadır."
+                    )
+                else:
+                    bal_sentences.append(
+                        f"Bilançoda {debt_prefix}düşük finansal risk profili sunuyor; **Altman Z-Skoru ({z_val:.2f})** ve **{lev:.2f}x** kaldıraç "
+                        f"mevcut işletme sermayesi disipliniyle dengeli seyrediyor."
+                    )
+                pros.append(f"Yönetilebilir borçluluk (Net Borç/FAVÖK: {nd_ebitda:.2f}x)" if isinstance(nd_ebitda, (int, float)) else "Dengeli bilanço")
+            elif alt and z_val >= 1.80:
                 score += 2
-                bal_sentences.append(f"**Altman Z-Skoru ({z_val:.2f} — Gri Bölge)** acil bir temerrüt riski göstermese de, **{lev:.2f}x** kaldıraç ve işletme sermayesi disiplininin sonraki çeyreklerde yakından izlenmesi gerektiğini ortaya koyuyor.")
+                bal_sentences.append(
+                    f"**Altman Z-Skoru ({z_val:.2f} — Gri Bölge)** acil bir temerrüt riski göstermese de, {debt_prefix}"
+                    f"**{lev:.2f}x** kaldıraç ve işletme sermayesi disiplininin sonraki çeyreklerde yakından izlenmesi gerektiğini ortaya koyuyor."
+                )
                 cons.append(f"Altman Z ({z_val:.2f}) Gri Bölge sınırında")
-            else:
-                score -= 22
-                bal_sentences.append(f"**Altman Z-Skoru ({z_val:.2f} — Stres Bölgesi)** borçluluk ve finansman gideri baskısının kârlılığı ciddi biçimde aşındırdığına işaret ediyor; bu profil defansif yatırımcılar için yüksek risk barındırır.")
+            elif alt:
+                score -= 20
+                bal_sentences.append(
+                    f"**Altman Z-Skoru ({z_val:.2f} — Stres Bölgesi)** ve {debt_prefix}borçluluk/finansman gideri baskısının "
+                    f"kârlılığı aşındırdığına işaret ediyor; bu profil defansif yatırımcılar için yüksek risk barındırır."
+                )
                 cons.append(f"Bilanço stres bölgesi (Altman Z: {z_val:.2f})")
-        elif is_bank:
-            bal_sentences.append(f"Bankacılık (BDDK) yapısı gereği **{lev:.2f}x** aktif/özkaynak kaldıracı doğaldır; değerlendirmede net faiz marjı ve **%{roe:.1f}** ROE esas alınmalıdır.")
+        else:
+            bal_sentences.append(
+                f"Bankacılık/finans (**{acct_std}**) yapısı gereği **{lev:.2f}x** aktif/özkaynak kaldıracı doğaldır; "
+                f"değerlendirmede net faiz marjı, sermaye yeterliliği ve **%{roe:.1f}** ROE esas alınmalıdır."
+            )
 
         # 4. Net Stratejik Karar & 2 Farklı Yatırımcı Profiline Göre Yol Haritası
+        sma_hint = f"**{sma50:.2f} TL (SMA50)**" if isinstance(sma50, (int, float)) else "teknik destek bölgelerine"
         if score >= 30:
             verdict = "🟢 GÜÇLÜ AL / KADEMELİ BİRİKTİR"
-            existing_pos = f"**Elinde {sym} Bulunanlar İçin:** Temel kârlılık ve bilanço sağlamlığı pozisyonu **korumayı (TUT)** ve güçlü bilançolar sürdükçe kârlı trende eşlik etmeyi destekliyor."
-            new_entry = f"**Yeni Alım Düşünenler İçin:** Mevcut rasyolar uzun vadeli **kademeli alım** için elverişli; yine de tek fiyattan giriş yerine {f'**{sma50:.2f} TL (SMA50)** yakınına olası geri çekilmelerle' if isinstance(sma50, (int, float)) else '2–3 dilime bölerek'} maliyetlenmek risk/ödül dengesini iyileştirir."
-        elif score >= 5:
+            existing_pos = f"**Elinde {sym} Bulunanlar İçin:** Güçlü reel kârlılık büyümesi ve sağlıklı bilanço yapısı mevcut pozisyonu **korumayı (TUT)** ve trende eşlik etmeyi destekliyor."
+            new_entry = f"**Yeni Alım Düşünenler İçin:** Mevcut temel tablo uzun vadeli **kademeli alım** için elverişli; tek fiyattan giriş yerine {sma_hint} yakınına olası geri çekilmelerde 2–3 dilime bölerek maliyetlenmek risk/ödül dengesini iyileştirir."
+        elif score >= 8:
             verdict = "🟡 TUT / SEÇİCİ KADEMELİ İZLE"
-            existing_pos = f"**Elinde {sym} Bulunanlar İçin:** Panik satışı gerektiren bir bilanço bozulması görünmüyor; mevcut pozisyon **tutulabilir (TUT)**, ancak {f'RSI ({rsi:.1f}) yüksek olduğu için zirveye yakın yükselişlerde kısmi kâr realizasyonu' if isinstance(rsi, (int, float)) and rsi >= 62 else 'sonraki çeyrek marj ve nakit akışı teyidi'} değerlendirilebilir."
-            new_entry = f"**Yeni Alım Düşünenler İçin:** Mevcut seviyeden agresif tek parça alım yerine **sabırlı olunması**; {f'**{sma50:.2f} TL (SMA50)** destek bandına geri çekilmelerde' if isinstance(sma50, (int, float)) else 'daha iskontolu çarpanlarda'} veya ROE'nin enflasyon (**%{cpi:.1f}**) üzerine çıkmasıyla kademeli giriş yapılması daha sağlıklıdır."
-        elif score >= -20:
+            rich_val_note = (
+                f"operasyonel büyüme ve bilanço kalitesi çok güçlü olmakla birlikte **{pe:.1f}x F/K** ve **{pb:.2f}x PD/DD** çarpanları yüksek beklentiyi fiyata yansıttığından"
+                if (isinstance(pe, (int, float)) and pe >= 22.0 and isinstance(pb, (int, float)))
+                else "temel büyüme ve kârlılık göstergeleri dengeli seyrettiğinden"
+            )
+            existing_pos = (
+                f"**Elinde {sym} Bulunanlar İçin:** Şirketin temel ivmesi ve bilanço sağlığı panik satışı gerektirecek bir bozulma göstermiyor — "
+                f"mevcut pozisyon **korunabilir (TUT)**; ancak {rich_val_note} {sma_hint} altındaki kapanışlar risk sınırı olarak izlenebilir ve "
+                f"{f'RSI ({rsi:.1f}) dirence yaklaştığı için zirve denemelerinde kısmi kâr realizasyonu' if isinstance(rsi, (int, float)) and rsi >= 62 else 'çeyreklik marj teyidi'} değerlendirilebilir."
+            )
+            new_entry = (
+                f"**Yeni Alım Düşünenler İçin:** Mevcut fiyat/çarpan bandından agresif tek parça alım yerine **sabırlı ve seçici olunması**; "
+                f"{sma_hint} destek bandına olası geri çekilmelerde veya yeni çeyrek kârlarıyla çarpan iskontosu oluştukça kademeli giriş yapılması sermaye verimliliğini artırır."
+            )
+        elif score >= -18:
             verdict = "🟠 TEMKİNLİ TUT / YENİ ALIMDA BEKLE"
-            existing_pos = f"**Elinde {sym} Bulunanlar İçin:** Mevcut kârlılık/değerleme dengesi risksiz PPF (**%{ppf:.1f}**) alternatifine karşı fırsat maliyeti oluşturuyor. Uzun vadeli hikâyeye güvenenler {f'**{sma50:.2f} TL (SMA50)** altındaki kapanışları risk sınırı kabul ederek' if isinstance(sma50, (int, float)) else 'sıkı risk yönetimiyle'} pozisyon büyüklüğünü sınırlı tutmalı; kısa vadeli yatırımcılar tepki yükselişlerinde **kademeli ağırlık azaltmayı** değerlendirebilir."
-            new_entry = f"**Yeni Alım Düşünenler İçin:** Şu anki tablo **yeni alım için acele edilmemesini** söylüyor — değerleme iskontosu oluşmadan veya kârlılık (ROE) enflasyonu yenme patikasına girmeden kenarda beklemek sermayeyi korur."
+            existing_pos = (
+                f"**Elinde {sym} Bulunanlar İçin:** Mevcut değerleme/getiri dengesi risksiz PPF (**%{ppf:.1f}**) alternatifine karşı fırsat maliyeti oluşturuyor. "
+                f"Uzun vadeli hikâyeye güvenenler {sma_hint} altındaki kapanışları risk sınırı kabul ederek pozisyon büyüklüğünü kontrollü tutmalı; "
+                f"kısa vadeli yatırımcılar tepki yükselişlerinde **kademeli ağırlık azaltmayı** değerlendirebilir."
+            )
+            new_entry = (
+                f"**Yeni Alım Düşünenler İçin:** Şu anki risk/ödül tablosu **yeni alım için acele edilmemesini** söylüyor — "
+                f"daha cazip değerleme iskontosu oluşmadan veya kârlılık ivmesi yeni katalizörle güçlenmeden kenarda beklemek sermayeyi korur."
+            )
         else:
             verdict = "🔴 RİSKLİ / AĞIRLIK AZALT & UZAK DUR"
             existing_pos = f"**Elinde {sym} Bulunanlar İçin:** Zayıf kârlılık/bilanço sinyalleri ve yüksek alternatif faiz ortamı nedeniyle pozisyonun **azaltılması veya daha güçlü nakit üreten alternatiflere kaydırılması** rasyonel görünmektedir."
             new_entry = f"**Yeni Alım Düşünenler İçin:** Bu finansal görünümle **yeni alım önerilmez**; bilançoda borçluluk düşüşü ve net kâr marjında kalıcı toparlanma görülmeden giriş yapılmamalıdır."
 
+        # Katalizörler & Riskler (senkronize rapordan)
+        cats = [c for c in (rep.get("catalysts") or []) if c]
+        risks = [r for r in (rep.get("risk_factors") or []) if r]
+
+        val_block = (". ".join(val_sentences) + "." if val_sentences else "") + (" " + " ".join(tech_sentences) if tech_sentences else "")
+        prof_block = " ".join(kap_sentences + macro_sentences + bal_sentences)
+
         sections = [
             f"#### 💎 1. Değerleme, Fiyat Konumu & Teknik Görünüm",
-            (". ".join(val_sentences) + "." if val_sentences else "") + (" " + " ".join(tech_sentences) if tech_sentences else ""),
-            f"#### 📈 2. Kârlılık Kalitesi & Enflasyon/PPF Karşısında Reel Konum",
-            " ".join(macro_sentences) + (" " + " ".join(bal_sentences) if bal_sentences else ""),
+            val_block.strip(),
+            f"#### 📈 2. Kârlılık Kalitesi, KAP Bilanço Trendi & Enflasyon/PPF Kıyaslaması",
+            prof_block.strip(),
             f"#### 🎯 3. Stratejik Analist Kararı & Pozisyon Yönetimi — **{verdict}**",
             f"- {existing_pos}\n- {new_entry}",
         ]
-        if pros or cons:
-            summary_bullets = []
-            if pros:
-                summary_bullets.append(f"- **Güçlü Yanlar:** {' · '.join(pros)}")
-            if cons:
-                summary_bullets.append(f"- **Zayıf Yanlar / Dikkat:** {' · '.join(cons)}")
+        summary_bullets = []
+        if pros:
+            summary_bullets.append(f"- **Güçlü Yanlar:** {' · '.join(pros)}")
+        if cons:
+            summary_bullets.append(f"- **Zayıf Yanlar / Dikkat:** {' · '.join(cons)}")
+        if cats:
+            summary_bullets.append(f"- **Büyüme Katalizörleri:** {' · '.join(cats[:2])}")
+        if risks:
+            summary_bullets.append(f"- **İzlenecek Temel Riskler:** {' · '.join(risks[:2])}")
+        if summary_bullets:
             sections.append("\n".join(summary_bullets))
 
         sections.append(
-            f"*Not: Bu değerlendirme {sym} şirketinin resmi KAP tabloları, canlı piyasa çarpanları ve TCMB EVDS3 makro verilerine dayalı analitik bir yorumdur; SPK kapsamında kişisel yatırım tavsiyesi değildir (YTD).*"
+            f"*Not: Bu değerlendirme {sym} şirketinin resmi KAP tabloları ({acct_std}), canlı piyasa çarpanları ve TCMB EVDS3 makro verilerine dayalı analitik bir yorumdur; SPK kapsamında kişisel yatırım tavsiyesi değildir (YTD).*"
         )
         return "\n\n".join(s for s in sections if s and s.strip())
+
+    def _validate_qualitative_llm_intro(
+        self,
+        bundle: Dict[str, Any],
+        raw_llm_text: str,
+        header_md: str,
+    ) -> tuple[str, Optional[str]]:
+        """
+        Hibrit Kurumsal Bülten modunda MG LLM'in ürettiği kısa niteliksel yönetici özetini
+        sıkı sayısal sadakat, terim doğruluğu ve tek-ses (anti-Frankenstein) filtresinden geçirir.
+        Dönüş: (temiz_niteliksel_giriş, geçerli_think_metni_veya_None)
+        """
+        cleaned = self._clean_local_llm_response(raw_llm_text or "")
+        think_match = re.search(r"<think>(.*?)</think>", cleaned, flags=re.DOTALL | re.IGNORECASE)
+        think_inner = None
+        if think_match:
+            cand_think = think_match.group(1).strip()
+            if len(cand_think) >= 25 and not re.search(r"\bvs\.?\s+[A-Z]{4,5}\b", cand_think):
+                think_inner = cand_think
+
+        llm_body = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL | re.IGNORECASE).strip()
+
+        # Sıkı doğrulama kontrolleri:
+        # 1) Çelişen ikinci karar/şablon bloğu veya başka şirket kıyaslaması varsa reddet
+        # 2) Terim karışıklığı ("F/K ... finansal kaldıraç") varsa reddet
+        # 3) Bağlamda bulunmayan TEK BİR ondalıklı sayı (ör. hayali %18.8 ROE) varsa reddet!
+        ctx_corpus = (bundle.get("context_text") or "") + "\n" + (header_md or "")
+        llm_dec_nums = re.findall(r"\d+\.\d+", llm_body)
+        unverified_nums = [n for n in llm_dec_nums if n not in ctx_corpus]
+        low_body = self._norm_tr(llm_body)
+
+        has_peer_leak = (
+            "peer matrix" in low_body
+            or "karşılaştırma" in low_body
+            or bool(re.search(r"\bvs\.?\s+[A-Z]{4,5}\b", llm_body))
+        )
+        has_term_confusion = bool(
+            re.search(r"f/k.{0,22}kaldıraç|kaldıraç.{0,22}f/k", low_body)
+        )
+        has_competing_structure = (
+            "net karar" in low_body
+            or "'tut' stratejisi" in low_body
+            or "değerleme & fiyat konumu:" in low_body
+            or "stratejik analist kararı" in low_body
+        )
+
+        is_clean = (
+            bool(llm_body)
+            and len(llm_body) >= 65
+            and not has_peer_leak
+            and not has_term_confusion
+            and not has_competing_structure
+            and len(unverified_nums) == 0
+            and "Colab Sunucu İçi Hata" not in llm_body
+        )
+
+        if is_clean:
+            # Sadece temiz 1-2 paragraflık yönetici özeti olarak döndür (fazla satır/başlık kırp)
+            intro = re.sub(r"^#+\s+.*\n+", "", llm_body).strip()
+            return intro, think_inner
+
+        # Reddedildiyse senkronize KAP tabanlı doğrulanmış yönetici özetine düş (sıfır halüsinasyon!)
+        rep = bundle.get("report") or {}
+        fallback_intro = (rep.get("fundamental_summary") or "").strip()
+        return fallback_intro, think_inner
 
     @staticmethod
     def _build_deterministic_commentary(bundle: Dict[str, Any]) -> str:
         """MG LLM niteliksel yorumunda sayısal sapma veya yüzeysellik olursa kapsamlı kurumsal değerlendirme üretir."""
         sym = bundle.get("ticker", "")
         rep = bundle.get("report") or {}
-        cats = rep.get("catalysts") or []
-        risks = rep.get("risk_factors") or []
 
         lines = [f"### 🧠 {sym} Analist Değerlendirmesi & Stratejik Görünüm"]
         if rep.get("fundamental_summary"):
             lines.append(rep["fundamental_summary"])
         lines.append(FinancialRAGEngine._build_strategic_decision_synthesis(bundle))
-        if cats:
-            lines.append("#### 🚀 Öne Çıkan Büyüme Katalizörleri\n" + "\n".join(f"- {c}" for c in cats[:3]))
-        if risks:
-            lines.append("#### ⚠️ İzlenmesi Gereken Temel Riskler\n" + "\n".join(f"- {r}" for r in risks[:3]))
         return "\n\n".join(lines)
 
     def _should_use_hybrid_bulletin(
@@ -1049,50 +1410,25 @@ class FinancialRAGEngine:
     ) -> str:
         """
         Üstte %100 doğrulanmış canlı metrik tablosu + canlı KAP akışı,
-        altta MG LLM'in canlı niteliksel Analist Yorumunu birleştirir.
+        altta tek sesli Yönetici Özeti + CFA standartlı Stratejik Karar & Pozisyon Yönetimi üretir.
         """
         from src.agents.quant_agent import QuantAgent
 
         sym = bundle.get("ticker", "")
         header_md = self._build_verified_bulletin_header(bundle)
-        cleaned_llm = self._clean_local_llm_response(llm_raw_commentary or "")
+        qual_intro, valid_think = self._validate_qualitative_llm_intro(bundle, llm_raw_commentary, header_md)
+        synthesis_md = self._build_strategic_decision_synthesis(bundle)
 
-        # <think> bloğunu ayıkla (varsa modelinkini koru, yoksa deterministik QuantAgent üret)
-        think_match = re.search(r"<think>(.*?)</think>", cleaned_llm, flags=re.DOTALL | re.IGNORECASE)
-        llm_body = re.sub(r"<think>.*?</think>", "", cleaned_llm, flags=re.DOTALL | re.IGNORECASE).strip()
+        parts = [f"### 🧠 {sym} Analist Değerlendirmesi & Stratejik Görünüm"]
+        if qual_intro:
+            parts.append(qual_intro)
+        parts.append(synthesis_md)
+        commentary_md = "\n\n".join(parts)
 
-        # MG LLM niteliksel yorumunun güvenilirliğini denetle
-        ctx_corpus = (bundle.get("context_text") or "") + "\n" + header_md
-        llm_dec_nums = re.findall(r"\d+\.\d+", llm_body)
-        unverified_nums = [n for n in llm_dec_nums if n not in ctx_corpus]
-        hallucinated_peer = (
-            "Peer Matrix" in llm_body
-            or "Karşılaştırma" in llm_body
-            or bool(re.search(r"\bvs\.?\s+[A-Z]{4,5}\b", llm_body))
-        )
-
-        if (
-            not llm_body
-            or len(llm_body) < 80
-            or hallucinated_peer
-            or len(unverified_nums) >= 2
-            or "Colab Sunucu İçi Hata" in llm_body
-        ):
-            commentary_md = self._build_deterministic_commentary(bundle)
-            think_block = QuantAgent.build_think_reasoning(question, [sym])
+        if valid_think:
+            think_block = f"<think>\n{valid_think}\n</think>"
         else:
-            # Modelin ürettiği akıcı yorumu koru ve kurumsal başlık altında sun
-            if not llm_body.startswith("#"):
-                commentary_md = f"### 🧠 {sym} Analist Değerlendirmesi & Stratejik Görünüm\n\n{llm_body}"
-            else:
-                commentary_md = llm_body
-            if len(llm_body) < 750 or "elinde" not in llm_body.lower() or "yeni alım" not in llm_body.lower():
-                commentary_md = commentary_md + "\n\n---\n\n" + self._build_strategic_decision_synthesis(bundle)
-            # Eğer modelin <think> bloğu temiz ve yeterince uzunsa onu koru, değilse doğrulanmış olanı ekle
-            if think_match and len(think_match.group(1).strip()) >= 25 and not re.search(r"\bvs\.?\s+[A-Z]{4,5}\b", think_match.group(1)):
-                think_block = f"<think>\n{think_match.group(1).strip()}\n</think>"
-            else:
-                think_block = QuantAgent.build_think_reasoning(question, [sym])
+            think_block = QuantAgent.build_think_reasoning(question, [sym])
 
         return f"{think_block}\n{header_md}\n\n{commentary_md}".strip()
 
@@ -1466,14 +1802,13 @@ class FinancialRAGEngine:
                 )
             elif use_hybrid_bulletin:
                 fmt_instruction = (
-                    "Sen Borsa İstanbul kıdemli yatırım komitesi araştırma analistisin. Canlı piyasa tablosu kullanıcıya "
-                    "üstte ayrıca gösterilecektir; tabloyu tekrarlama ve başka şirketle kıyaslama yapma. "
-                    "Bağlamda olmayan hiçbir rakam uydurmadan, F/K çarpanını finansal kaldıraçla karıştırmadan, "
-                    "akıcı, zengin ve ikna edici kurumsal Türkçe ile şunları kapsamlıca yorumla:\n"
-                    "1) Değerleme & Fiyat Konumu (F/K, PD/DD, 52H aralık, RSI/SMA50),\n"
-                    "2) Kârlılık Kalitesi & Enflasyon/PPF Karşısında Reel Konum (DuPont ROE, Net Marj, Aktif Devir, 3 dönemli KAP trendi),\n"
-                    "3) Bilanço Dayanıklılığı, Büyüme Katalizörleri ve Temel Riskler,\n"
-                    "4) Net Stratejik Görüş (YTD): Elinde hisse tutanlar ne yapmalı (Tut/Azalt/Kâr Realize) ve yeni alım düşünenler hangi şartı/seviyeyi beklemeli?"
+                    "Sen Borsa İstanbul kıdemli yatırım komitesi araştırma analistisin. "
+                    "Canlı piyasa tablosu, 3 dönemli KAP bilanço trendi ve stratejik pozisyon kararı alt bölümde "
+                    "otomatik olarak yer alacaktır; bu yüzden sayısal tabloyu tekrarlama, başka şirketle kıyaslama yapma "
+                    "ve ayrı bir Al/Tut/Sat karar bloğu yazma. "
+                    "Yalnızca 2-3 akıcı kurumsal Türkçe cümleyle şirketin iş modelini, sektörel rekabet avantajını "
+                    "ve önümüzdeki çeyreklerde izlenecek ana katalizör/operasyonel dinamikleri özetleyen niteliksel "
+                    "bir Yönetici Özeti yaz. Bağlamda olmayan hiçbir rakam ekleme ve F/K ile finansal kaldıracı asla karıştırma."
                 )
             else:
                 fmt_instruction = (
@@ -1550,6 +1885,13 @@ class FinancialRAGEngine:
                     streamed_prefix = False
                     think_parser = ThinkStreamParser()
                     invoke_input = colab_messages if colab_messages else formatted_prompt
+                    # MG LLM Hibrit Bülten modunda üst tablo anında akar; niteliksel giriş ise
+                    # halüsinasyon/çelişki sızıntısını sıfırlamak için kısa tamponla doğrulanıp tek ses olarak basılır.
+                    buffer_mg_bulletin = bool(
+                        use_hybrid_bulletin
+                        and live_bundle
+                        and self.provider in ("colab", "mg_llm", "custom")
+                    )
 
                     # Doğrulanmış canlı piyasa & KAP tablosunu LLM ilk tokenı üretmeden anında göster (0-300 ms UX)
                     if bulletin_prefix:
@@ -1569,29 +1911,41 @@ class FinancialRAGEngine:
                                     yield {"type": "thought", "content": delta}
                             else:
                                 streamed_body += delta
-                                yield {"type": "content", "content": delta}
+                                if not buffer_mg_bulletin:
+                                    yield {"type": "content", "content": delta}
 
                     for ev_kind, delta in think_parser.flush():
                         if ev_kind == "thought" and delta.strip():
                             yield {"type": "thought", "content": delta}
                         elif ev_kind == "content" and delta:
                             streamed_body += delta
-                            yield {"type": "content", "content": delta}
+                            if not buffer_mg_bulletin:
+                                yield {"type": "content", "content": delta}
 
                     if raw_streamed.strip() and streamed_body.strip():
-                        # MG LLM v1 kısa/yüzeysel yanıt verdiyse veya CJK/terim bozulması varsa
-                        # doğrulanmış derin Stratejik Karar & Pozisyon Yönetimi bölümünü altına ekle
-                        extra_verdict = ""
-                        if use_hybrid_bulletin and live_bundle:
-                            needs_depth = (
-                                len(streamed_body.strip()) < 750
-                                or "elinde" not in streamed_body.lower()
-                                or "yeni alım" not in streamed_body.lower()
+                        if buffer_mg_bulletin:
+                            header_snapshot = self._build_verified_bulletin_header(live_bundle)
+                            qual_intro, _ = self._validate_qualitative_llm_intro(
+                                live_bundle, raw_streamed, header_snapshot
                             )
-                            if needs_depth:
-                                extra_verdict = "\n\n---\n\n" + self._build_strategic_decision_synthesis(live_bundle)
-                                yield {"type": "content", "content": extra_verdict}
-                        combined = (bulletin_prefix if streamed_prefix else "") + streamed_body + extra_verdict
+                            synthesis_md = self._build_strategic_decision_synthesis(live_bundle)
+                            unified_body = (
+                                (qual_intro + "\n\n" + synthesis_md) if qual_intro else synthesis_md
+                            )
+                            yield {"type": "content", "content": unified_body}
+                            combined = (bulletin_prefix if streamed_prefix else "") + unified_body
+                        else:
+                            extra_verdict = ""
+                            if use_hybrid_bulletin and live_bundle:
+                                needs_depth = (
+                                    len(streamed_body.strip()) < 750
+                                    or "elinde" not in streamed_body.lower()
+                                    or "yeni alım" not in streamed_body.lower()
+                                )
+                                if needs_depth:
+                                    extra_verdict = "\n\n" + self._build_strategic_decision_synthesis(live_bundle)
+                                    yield {"type": "content", "content": extra_verdict}
+                            combined = (bulletin_prefix if streamed_prefix else "") + streamed_body + extra_verdict
                         full_answer = QuantAgent.ensure_think_block(combined, question, detected_tickers)
                         stream_success = True
                         break

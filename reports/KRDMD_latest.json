@@ -2,8 +2,8 @@
   "ticker": "KRDMD",
   "company_name": "Kardemir Karabük Demir Çelik Sanayi D",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Kardemir Karabük Demir Çelik Sanayi D, 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Kardemir Karabük Demir Çelik Sanayi D (KRDMD), resmi 2026-9A (TMS29) KAP finansal tablolarında 60.6 Milyar TL hasılat (yıllık %-3.1) ve 6.6 Milyar TL net kâr (yıllık %+630.9) açıkladı. Şirket %5.3 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %8.7 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında -0.24x Net Borç/FAVÖK ve 1.40x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.54,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,

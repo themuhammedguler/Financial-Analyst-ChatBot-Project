@@ -2,14 +2,14 @@
   "ticker": "TURSG",
   "company_name": "Türkiye Sigorta A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Türkiye Sigorta A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Türkiye Sigorta A.Ş. (TURSG), resmi 2026-9A (SEDDK) KAP finansal tablolarında 60.2 Milyar TL hasılat (yıllık %+38.9) ve 8.1 Milyar TL net kâr (yıllık %-44.0) açıkladı. Şirket %20.0 SEDDK nominal özkaynak kârlılığı (ROE), kâr marjı trendinde yatay eğilimi sergilemektedir. Sektörel düzenlemeler çerçevesinde sermaye yapısı ve borçluluk profili 'Düşük/Yönetilebilir' bandında izlenmektedir.",
+  "sentiment_score": 0.01,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Azalış",
-    "debt_to_equity": "Yüksek",
+    "net_profit_margin_trend": "Yatay",
+    "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Elementer Sigorta",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

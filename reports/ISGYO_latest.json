@@ -2,9 +2,9 @@
   "ticker": "ISGYO",
   "company_name": "İş Gayrimenkul Yatırım Ortaklığı A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "İş Gayrimenkul Yatırım Ortaklığı A.Ş., portföyündeki AVM, ofis ve konut projelerinin yüksek kira gelirleri ve düzenli ekspertiz değer artışları ile sağlam bir bilanço yapısını korumaktadır. Net aktif değerine (NAD) göre işlem gören yüksek iskonto yatırım fırsatı sunmaktadır.",
-  "sentiment_score": 0.6,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "İş Gayrimenkul Yatırım Ortaklığı A.Ş. (ISGYO), resmi 2026-9A (TMS29) KAP finansal tablolarında 4.7 Milyar TL hasılat (yıllık %+55.3) ve -0.3 Milyar TL net kâr (yıllık %+12.9) açıkladı. Şirket %-1.5 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %31.6 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında -0.17x Net Borç/FAVÖK ve 3.24x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.14,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 4.5,
     "pb_ratio": 0.85,

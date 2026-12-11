@@ -36,8 +36,11 @@ def test_dividend_metrics_tuprs():
     assert "takeaway" in metrics
 
 
-def test_dividend_metrics_non_dividend():
-    # THYAO typically does not pay dividend (0% yield in default profile)
+def test_dividend_metrics_non_dividend(monkeypatch):
+    # THYAO default profile has 0% yield; isolate from live Yahoo dividend announcements
+    fake_ticker = MagicMock()
+    fake_ticker.info = {}
+    monkeypatch.setattr("yfinance.Ticker", lambda *_a, **_kw: fake_ticker)
     metrics = calculate_dividend_metrics("THYAO")
     assert metrics["ticker"] == "THYAO"
     assert "Temettü Dağıtmıyor" in metrics["category"]

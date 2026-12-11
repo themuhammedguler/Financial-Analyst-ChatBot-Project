@@ -2,9 +2,9 @@
   "ticker": "SASA",
   "company_name": "SASA Polyester Sanayi A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "SASA, global polimer ve polyester piyasalarındaki aşırı kapasite arzı ve Asya dampingli fiyat rekabeti nedeniyle baskı altındadır. Devam eden devasa PTA tesisi yatırımlarının borçluluk ve finansman giderleri üzerindeki yükü kârlılığı olumsuz etkilemektedir.",
-  "sentiment_score": -0.32,
-  "sentiment_label": "Negatif",
+  "fundamental_summary": "SASA Polyester Sanayi A.Ş. (SASA), resmi 2026-9A (TMS29) KAP finansal tablolarında 66.3 Milyar TL hasılat (yıllık %+32.2) ve -1.4 Milyar TL net kâr (yıllık %+89.5) açıkladı. Şirket %-4.8 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %7.2 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 20.80x Net Borç/FAVÖK ve 0.62x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": -0.03,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 24.5,
     "pb_ratio": 2.8,

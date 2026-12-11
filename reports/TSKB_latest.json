@@ -2,9 +2,9 @@
   "ticker": "TSKB",
   "company_name": "Türkiye Sınai Kalkınma Bankası A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Türkiye Sınai Kalkınma Bankası A.Ş., 2024 yılı bilançosunda güçlü sermaye yeterlilik rasyosu (%18+) ve sağlam aktif kalitesi sergilemiştir. Net faiz marjındaki sıkı para politikası kaynaklı baskıya rağmen, komisyon gelirlerindeki kuvvetli büyüme kârlılığı desteklemektedir.",
-  "sentiment_score": 0.65,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Türkiye Sınai Kalkınma Bankası A.Ş. (TSKB), resmi 2026-9A (BDDK) KAP finansal tablolarında 33.8 Milyar TL hasılat (yıllık %+24.4) ve 8.6 Milyar TL net kâr (yıllık %-8.0) açıkladı. Şirket %19.8 BDDK nominal özkaynak kârlılığı (ROE), kâr marjı trendinde azalış eğilimi sergilemektedir. Sektörel düzenlemeler çerçevesinde sermaye yapısı ve borçluluk profili 'Düşük/Yönetilebilir' bandında izlenmektedir.",
+  "sentiment_score": 0.19,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 4.2,
     "pb_ratio": 0.95,

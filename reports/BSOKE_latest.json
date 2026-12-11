@@ -2,9 +2,9 @@
   "ticker": "BSOKE",
   "company_name": "Batısöke Söke Çimento Sanayii T.A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Batısöke Söke Çimento Sanayii T.A.Ş., deprem bölgesi yeniden inşa projeleri, kentsel dönüşüm ve altyapı yatırımları sayesinde iç pazarda kuvvetli satış hacmini muhafaza etmektedir. Alternatif yakıt kullanımı klinker maliyetlerini kontrol altında tutmaktadır.",
-  "sentiment_score": 0.62,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Batısöke Söke Çimento Sanayii T.A.Ş. (BSOKE), resmi 2026-9A (TMS29) KAP finansal tablolarında 5.5 Milyar TL hasılat (yıllık %+3.9) ve -0.5 Milyar TL net kâr (yıllık %-102.2) açıkladı. Şirket %-2.6 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 0.74x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": -0.57,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 8.4,
     "pb_ratio": 2.1,

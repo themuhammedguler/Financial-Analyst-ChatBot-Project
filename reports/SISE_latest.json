@@ -2,9 +2,9 @@
   "ticker": "SISE",
   "company_name": "Türkiye Şişe ve Cam Fabrikaları A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Şişecam, küresel cam sanayiindeki entegre operasyonları, ABD doğal soda külü yatırımı ve geniş coğrafi dağılımı ile güçlü bir endüstriyel devdir. Enerji maliyetlerindeki normalleşme ve küresel mimari cam talebi kârlılığı desteklemektedir.",
-  "sentiment_score": 0.64,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Türkiye Şişe ve Cam Fabrikaları A.Ş. (SISE), resmi 2026-9A (TMS29) KAP finansal tablolarında 195.4 Milyar TL hasılat (yıllık %-7.2) ve 5.4 Milyar TL net kâr (yıllık %-27.9) açıkladı. Şirket %2.8 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %0.8 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 77.81x Net Borç/FAVÖK ve 2.21x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": -0.34,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 8.0,
     "pb_ratio": 1.45,

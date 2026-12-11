@@ -2,13 +2,13 @@
   "ticker": "ZOREN",
   "company_name": "Zorlu Enerji Elektrik Üretim A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Zorlu Enerji Elektrik Üretim A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Zorlu Enerji Elektrik Üretim A.Ş. (ZOREN), resmi 2026-9A (TMS29) KAP finansal tablolarında 21.4 Milyar TL hasılat (yıllık %-31.1) ve -8.0 Milyar TL net kâr (yıllık %-37.5) açıkladı. Şirket %-26.1 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %8.7 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 24.43x Net Borç/FAVÖK ve 0.87x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": -0.9,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Azalış",
+    "net_profit_margin_trend": "Artış",
     "debt_to_equity": "Yüksek",
     "extra_metrics": {
       "sector": "Elektrik Üretim",

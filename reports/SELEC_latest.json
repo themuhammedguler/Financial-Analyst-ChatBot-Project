@@ -2,8 +2,8 @@
   "ticker": "SELEC",
   "company_name": "Selçuk Ecza Deposu Ticaret ve Sanayi A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Selçuk Ecza Deposu Ticaret ve Sanayi A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Selçuk Ecza Deposu Ticaret ve Sanayi A.Ş. (SELEC), resmi 2026-9A (TMS29) KAP finansal tablolarında 175.0 Milyar TL hasılat (yıllık %+9.0) ve 2.7 Milyar TL net kâr (yıllık %+462.4) açıkladı. Şirket %7.6 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %4.4 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında -0.09x Net Borç/FAVÖK ve 1.37x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.6,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,

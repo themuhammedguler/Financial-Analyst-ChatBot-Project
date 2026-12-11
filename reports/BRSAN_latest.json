@@ -2,13 +2,13 @@
   "ticker": "BRSAN",
   "company_name": "Borusan Boru",
   "report_date": "2024-12-31",
-  "fundamental_summary": "Borusan Boru, 2024 yılında hasılat ve brüt kârda güçlü bir büyüme sergilemiştir. Nakit ve nakit benzerlerinde önemli bir artış kaydedilirken, borçluluk seviyeleri de yükselmiştir. Faaliyet giderlerindeki artış ve brüt kar marjındaki hafif düşüş, net karlılık üzerinde baskı oluşturabilir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Borusan Boru (BRSAN), resmi 2026-9A (TMS29) KAP finansal tablolarında 74.1 Milyar TL hasılat (yıllık %+143.1) ve 3.9 Milyar TL net kâr (yıllık %+84.8) açıkladı. Şirket %8.1 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
+  "sentiment_score": 0.65,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 14.8,
     "pb_ratio": 2.1,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Orta",
     "extra_metrics": {}
   },

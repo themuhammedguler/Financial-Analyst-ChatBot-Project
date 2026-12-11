@@ -2,8 +2,8 @@
   "ticker": "GWIND",
   "company_name": "Galata Wind Enerji A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Galata Wind Enerji A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Galata Wind Enerji A.Ş. (GWIND), resmi 2026-9A (TMS29) KAP finansal tablolarında 2.0 Milyar TL hasılat (yıllık %-29.6) ve 2.2 Milyar TL net kâr (yıllık %+129.6) açıkladı. Şirket %10.8 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %51.1 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 2.01x Net Borç/FAVÖK ve 0.86x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": 0.46,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,

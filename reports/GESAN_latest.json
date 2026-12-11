@@ -2,14 +2,14 @@
   "ticker": "GESAN",
   "company_name": "Girişim Elektrik Sanayi Taahhüt ve Ticaret",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Girişim Elektrik Sanayi Taahhüt ve Ticaret, 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Girişim Elektrik Sanayi Taahhüt ve Ticaret (GESAN), resmi 2026-9A (TMS29) KAP finansal tablolarında 19.1 Milyar TL hasılat (yıllık %+4.0) ve 1.7 Milyar TL net kâr (yıllık %+19.5) açıkladı. Şirket %7.6 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %20.0 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 1.53x Net Borç/FAVÖK ve 1.94x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.49,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
     "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Orta",
+    "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Elektrik Santralleri",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

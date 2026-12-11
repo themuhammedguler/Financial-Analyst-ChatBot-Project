@@ -2,8 +2,8 @@
   "ticker": "GOLTS",
   "company_name": "Göltaş Göller Bölgesi Çimento Sanayi A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Göltaş Göller Bölgesi Çimento Sanayi A.Ş., deprem bölgesi yeniden inşa projeleri, kentsel dönüşüm ve altyapı yatırımları sayesinde iç pazarda kuvvetli satış hacmini muhafaza etmektedir. Alternatif yakıt kullanımı klinker maliyetlerini kontrol altında tutmaktadır.",
-  "sentiment_score": 0.62,
+  "fundamental_summary": "Göltaş Göller Bölgesi Çimento Sanayi A.Ş. (GOLTS), resmi 2026-9A (TMS29) KAP finansal tablolarında 7.1 Milyar TL hasılat (yıllık %+14.5) ve 0.4 Milyar TL net kâr (yıllık %+223.7) açıkladı. Şirket %5.0 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %8.1 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 2.83x Net Borç/FAVÖK ve 1.05x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": 0.5,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 8.4,

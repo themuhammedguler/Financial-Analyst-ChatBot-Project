@@ -2,9 +2,9 @@
   "ticker": "MIATK",
   "company_name": "Mia Teknoloji A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Mia Teknoloji A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Mia Teknoloji A.Ş. (MIATK), resmi 2026-9A (TMS29) KAP finansal tablolarında 1.6 Milyar TL hasılat (yıllık %-37.4) ve -0.2 Milyar TL net kâr (yıllık %+55.4) açıkladı. Şirket %-5.0 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %44.9 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 1.91x Net Borç/FAVÖK ve 1.91x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": -0.14,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,

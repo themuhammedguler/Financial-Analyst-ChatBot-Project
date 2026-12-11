@@ -2,13 +2,13 @@
   "ticker": "GSDHO",
   "company_name": "GSD Holding A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "GSD Holding A.Ş., portföyündeki enerji, sanayi, finans ve tüketici şirketlerinin dengeli katkısıyla dengeli bir kâr büyümesi ve yüksek net aktif değer (NAD) artışı sağlamıştır. Net nakit pozisyonu yeni stratejik yatırımlar için esneklik sunmaktadır.",
-  "sentiment_score": 0.72,
+  "fundamental_summary": "GSD Holding A.Ş. (GSDHO), resmi 2026-9A (TMS29) KAP finansal tablolarında 1.6 Milyar TL hasılat (yıllık %+10.7) ve -0.0 Milyar TL net kâr (yıllık %+85.5) açıkladı. Şirket %3.1 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında 3.54x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.3,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 4.8,
     "pb_ratio": 1.1,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Holding & Denizcilik",

@@ -2,13 +2,13 @@
   "ticker": "AGESA",
   "company_name": "Agesa Hayat ve Emeklilik A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Agesa Hayat ve Emeklilik A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Agesa Hayat ve Emeklilik A.Ş. (AGESA), resmi 2026-9A (SEDDK) KAP finansal tablolarında 6.6 Milyar TL net kâr (yıllık %+18.2) açıkladı. Şirket kâr marjı trendinde yatay eğilimi sergilemektedir. Sektörel düzenlemeler çerçevesinde sermaye yapısı ve borçluluk profili 'Düşük/Yönetilebilir' bandında izlenmektedir.",
+  "sentiment_score": 0.25,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Bireysel Emeklilik",

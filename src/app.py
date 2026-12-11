@@ -192,7 +192,12 @@ from src.user_storage import (
     load_model_settings,
     save_model_settings,
 )
-from src.chat_export import export_chat_history_markdown, export_chat_history_html, export_chat_history_pdf
+from src.chat_export import (
+    export_chat_history_markdown,
+    export_chat_history_html,
+    export_chat_history_pdf,
+    resolve_export_ticker_scope,
+)
 from src.visualizations import (
     create_quant_spider_chart,
     create_dupont_sankey_chart,
@@ -1556,35 +1561,39 @@ if active_module == "💬 AI Analist Terminali":
         st.markdown("<div style='margin-top: 18px; margin-bottom: 8px;'></div>", unsafe_allow_html=True)
         _, act_center_col, _ = st.columns([0.5, 5.4, 0.5])
         with act_center_col:
+            export_ticker, _export_scope = resolve_export_ticker_scope(
+                st.session_state.messages,
+                fallback_ticker=active_ticker or "BIST",
+            )
             exp_col1, exp_col2, exp_col3 = st.columns(3)
             with exp_col1:
-                pdf_bytes = export_chat_history_pdf(st.session_state.messages, current_ticker=active_ticker or "THYAO")
+                pdf_bytes = export_chat_history_pdf(st.session_state.messages, current_ticker=export_ticker or "THYAO")
                 st.download_button(
                     "📑 Kurumsal PDF Raporu İndir (.pdf)",
                     data=pdf_bytes,
-                    file_name=f"BIST_Kurumsal_Rapor_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf",
+                    file_name=f"BIST_Kurumsal_Rapor_{export_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf",
                     mime="application/pdf",
                     key="btn_dl_chat_pdf_bottom",
                     use_container_width=True,
                     help="Antetli, logolu, 5 eksenli Radar grafikli ve DuPont tablolu kurumsal PDF araştırma bülteni"
                 )
             with exp_col2:
-                md_export = export_chat_history_markdown(st.session_state.messages, current_ticker=active_ticker or "BIST")
+                md_export = export_chat_history_markdown(st.session_state.messages, current_ticker=export_ticker or "BIST")
                 st.download_button(
                     "📥 Seansı İndir (.md)",
                     data=md_export,
-                    file_name=f"BIST_Sohbet_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
+                    file_name=f"BIST_Sohbet_{export_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
                     mime="text/markdown",
                     key="btn_dl_chat_md_bottom",
                     use_container_width=True,
                     help="Tüm araştırma ve analiz seansını Markdown olarak indir"
                 )
             with exp_col3:
-                html_export = export_chat_history_html(st.session_state.messages, current_ticker=active_ticker or "BIST")
+                html_export = export_chat_history_html(st.session_state.messages, current_ticker=export_ticker or "BIST")
                 st.download_button(
                     "📄 Raporu İndir (.html / Yazdır)",
                     data=html_export,
-                    file_name=f"BIST_Sohbet_{active_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.html",
+                    file_name=f"BIST_Sohbet_{export_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.html",
                     mime="text/html",
                     key="btn_dl_chat_html_bottom",
                     use_container_width=True,

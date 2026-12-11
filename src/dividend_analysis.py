@@ -59,13 +59,28 @@ def calculate_dividend_metrics(ticker: str) -> Dict[str, Any]:
         t = yf.Ticker(norm_sym)
         info = getattr(t, "info", {}) or {}
 
-        # Canlı temettü verimi
-        dy_raw = info.get("dividendYield")
-        if dy_raw is not None and dy_raw > 0:
-            yield_pct = round(float(dy_raw) * 100.0, 2)
-            # Yfinance bazen 0.05 bazen 5.0 verir
-            if yield_pct < 0.2:
-                yield_pct = round(yield_pct * 100.0, 2)
+        # Canlı temettü verimi (yfinance 0.2.50+ dividendYield'i doğrudan yüzde olarak 0.12 -> %0.12 dönebilir;
+        # belirsizliği önlemek için önce dividendRate / currentPrice oranını kullan)
+        dr_raw = info.get("dividendRate")
+        px_raw = info.get("currentPrice") or info.get("regularMarketPrice")
+        if isinstance(dr_raw, (int, float)) and isinstance(px_raw, (int, float)) and dr_raw > 0 and px_raw > 0:
+            calc_dy = (float(dr_raw) / float(px_raw)) * 100.0
+            if 0.0 < calc_dy <= 35.0:
+                yield_pct = round(calc_dy, 2)
+        else:
+            dy_raw = info.get("dividendYield")
+            if dy_raw is not None and dy_raw > 0:
+                val = float(dy_raw)
+                # yfinance yeni sürümlerde yüzde (0.12 => %0.12, 4.5 => %4.5), eski sürümlerde ondalık (0.045 => %4.5)
+                if val > 0.25:
+                    yield_pct = round(val, 2)
+                else:
+                    # 0.12 gibi sınır değerlerde eski/yeni ayrımı: trailingAnnualDividendYield varsa karşılaştır
+                    t_dy = info.get("trailingAnnualDividendYield")
+                    if isinstance(t_dy, (int, float)) and t_dy > 0:
+                        yield_pct = round(float(t_dy) * 100.0, 2)
+                    else:
+                        yield_pct = round(val, 2)
 
         # Dağıtma Oranı
         pr_raw = info.get("payoutRatio")

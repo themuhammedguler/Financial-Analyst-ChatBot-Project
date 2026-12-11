@@ -2,14 +2,14 @@
   "ticker": "AGROT",
   "company_name": "Agrotech Yüksek Teknoloji ve Yatırım A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Agrotech Yüksek Teknoloji ve Yatırım A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Agrotech Yüksek Teknoloji ve Yatırım A.Ş. (AGROT), resmi 2026-9A (TMS29) KAP finansal tablolarında 1481.6 Milyar TL hasılat (yıllık %-38.5) ve -159.0 Milyar TL net kâr (yıllık %+66.6) açıkladı. Şirket %13176.4 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
+  "sentiment_score": 0.39,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
     "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Düşük/Yönetilebilir",
+    "debt_to_equity": "Orta",
     "extra_metrics": {
       "sector": "Tarım & Bilişim",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

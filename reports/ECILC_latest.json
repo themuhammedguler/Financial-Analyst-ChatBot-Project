@@ -2,9 +2,9 @@
   "ticker": "ECILC",
   "company_name": "Eczacıbaşı İlaç Sanayi ve Finansal Yatırımlar A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Eczacıbaşı İlaç Sanayi ve Finansal Yatırımlar A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Eczacıbaşı İlaç Sanayi ve Finansal Yatırımlar A.Ş. (ECILC), resmi 2026-9A (TMS29) KAP finansal tablolarında 7.9 Milyar TL hasılat (yıllık %-12.3) ve -2.5 Milyar TL net kâr (yıllık %-175.0) açıkladı. Şirket %-5.2 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %-1.3 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 1.33x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": -0.83,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,

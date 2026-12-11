@@ -2,14 +2,14 @@
   "ticker": "LOGO",
   "company_name": "Logo Yazılım Sanayi ve Ticaret A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Logo Yazılım Sanayi ve Ticaret A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Logo Yazılım Sanayi ve Ticaret A.Ş. (LOGO), resmi 2026-9A (TMS29) KAP finansal tablolarında 5.3 Milyar TL hasılat (yıllık %+3.7) ve 0.8 Milyar TL net kâr (yıllık %-52.4) açıkladı. Şirket %11.6 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %26.1 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında -0.48x Net Borç/FAVÖK ve 0.80x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": -0.07,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
     "net_profit_margin_trend": "Azalış",
-    "debt_to_equity": "Düşük/Yönetilebilir",
+    "debt_to_equity": "Orta",
     "extra_metrics": {
       "sector": "Kurumsal Yazılım",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

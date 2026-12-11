@@ -2,8 +2,8 @@
   "ticker": "GENIL",
   "company_name": "Gen İlaç ve Sağlık Ürünleri Sanayi A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Gen İlaç ve Sağlık Ürünleri Sanayi A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Gen İlaç ve Sağlık Ürünleri Sanayi A.Ş. (GENIL), resmi 2026-9A (TMS29) KAP finansal tablolarında 20.5 Milyar TL hasılat (yıllık %+10.3) ve 1.1 Milyar TL net kâr (yıllık %+23.3) açıkladı. Şirket %7.3 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %17.8 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 1.05x Net Borç/FAVÖK ve 1.23x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.49,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,

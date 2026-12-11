@@ -2,13 +2,13 @@
   "ticker": "VESBE",
   "company_name": "Vestel Beyaz Eşya Sanayi ve Ticaret A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Vestel Beyaz Eşya Sanayi ve Ticaret A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Vestel Beyaz Eşya Sanayi ve Ticaret A.Ş. (VESBE), resmi 2026-9A (TMS29) KAP finansal tablolarında 40.8 Milyar TL hasılat (yıllık %-45.1) ve -3.4 Milyar TL net kâr (yıllık %+21.2) açıkladı. Şirket %-12.7 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %-12.4 FAVÖK marjı, kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında 0.96x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": -0.55,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Orta",
     "extra_metrics": {
       "sector": "Beyaz Eşya",

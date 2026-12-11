@@ -2,9 +2,9 @@
   "ticker": "ASELS",
   "company_name": "Aselsan",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Şirketin son dönem finansal tabloları, net dönem karında bir düşüş ve borçluluk seviyelerinde artış eğilimi göstermektedir. Özellikle ticari alacaklardaki değer düşüklüğü karşılıkları ve temerrüt eden alacaklardaki yükseliş, kredi risklerinin arttığına işaret etmektedir. Özkaynaklarda artış görülse de, genel karlılık ve finansal risk göstergeleri olumsuz bir tablo çizmektedir.",
-  "sentiment_score": -0.45,
-  "sentiment_label": "Negatif",
+  "fundamental_summary": "Aselsan (ASELS), resmi 2026-9A (TMS29) KAP finansal tablolarında 151.5 Milyar TL hasılat (yıllık %+28.5) ve 26.3 Milyar TL net kâr (yıllık %+75.3) açıkladı. Şirket %12.3 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %31.1 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 0.88x Net Borç/FAVÖK ve 1.45x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.85,
+  "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 18.5,
     "pb_ratio": 2.65,
@@ -17,8 +17,8 @@
     "Ar-Ge yatırımlarıyla teknolojik üstünlük ve yeni ürün geliştirme kapasitesinin pazar payını artırması"
   ],
   "risk_factors": [
-    "Artan kredi riski ve temerrüt eden alacaklardaki yükselişin finansal performansı olumsuz etkileme potansiyeli",
-    "Yüksek borçluluk seviyesi ve finansman maliyetlerindeki artışın şirketin karlılığı üzerindeki baskısı"
+    "Yüksek TL faiz ortamı ve enflasyon muhasebesi (TMS 29) kaynaklı parasal pozisyon etkilerinin marjlar üzerindeki olası dalgalanmaları",
+    "Küresel talep koşulları, döviz kuru hareketleri ve yatırım harcamalarının (CAPEX) kısa vadeli serbest nakit akışı üzerindeki etkileri"
   ],
   "recent_disclosures": [
     {

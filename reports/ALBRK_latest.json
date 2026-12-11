@@ -2,13 +2,13 @@
   "ticker": "ALBRK",
   "company_name": "Albaraka Türk Katılım Bankası A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Albaraka Türk Katılım Bankası A.Ş., 2024 yılı bilançosunda güçlü sermaye yeterlilik rasyosu (%18+) ve sağlam aktif kalitesi sergilemiştir. Net faiz marjındaki sıkı para politikası kaynaklı baskıya rağmen, komisyon gelirlerindeki kuvvetli büyüme kârlılığı desteklemektedir.",
-  "sentiment_score": 0.65,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Albaraka Türk Katılım Bankası A.Ş. (ALBRK), resmi 2026-9A (BDDK) KAP finansal tablolarında -0.0 Milyar TL net kâr (yıllık %-100.3) açıkladı. Şirket kâr marjı trendinde yatay eğilimi sergilemektedir. Sektörel düzenlemeler çerçevesinde sermaye yapısı ve borçluluk profili 'Düşük/Yönetilebilir' bandında izlenmektedir.",
+  "sentiment_score": -0.18,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 4.2,
     "pb_ratio": 0.95,
-    "net_profit_margin_trend": "Azalış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Bankacılık",

@@ -2,13 +2,13 @@
   "ticker": "ARCLK",
   "company_name": "Arçelik A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Arçelik A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Arçelik A.Ş. (ARCLK), resmi 2026-9A (TMS29) KAP finansal tablolarında 435.3 Milyar TL hasılat (yıllık %-11.5) ve -4.6 Milyar TL net kâr (yıllık %+44.6) açıkladı. Şirket %-8.5 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %1.3 FAVÖK marjı, kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında 28.91x Net Borç/FAVÖK ve 0.94x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": -0.47,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Yüksek",
     "extra_metrics": {
       "sector": "Beyaz Eşya & Tüketim",

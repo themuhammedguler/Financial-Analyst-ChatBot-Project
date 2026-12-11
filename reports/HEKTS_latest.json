@@ -2,14 +2,14 @@
   "ticker": "HEKTS",
   "company_name": "Hektaş Ticaret T.A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Hektaş, tarım sektöründeki kuraklık baskısı, ertelenen çiftçi alımları ve artan finansman giderleri sebebiyle operasyonel kârlılıkta ciddi daralma yaşamıştır. Yüksek işletme sermayesi ihtiyacı ve borç yükü hisse üzerinde baskı oluşturmaktadır.",
-  "sentiment_score": -0.38,
+  "fundamental_summary": "Hektaş Ticaret T.A.Ş. (HEKTS), resmi 2026-9A (TMS29) KAP finansal tablolarında 5.7 Milyar TL hasılat (yıllık %-11.4) ve -3.3 Milyar TL net kâr (yıllık %-0.6) açıkladı. Şirket %-24.9 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %-6.3 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 0.57x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": -0.35,
   "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 32.0,
     "pb_ratio": 3.4,
-    "net_profit_margin_trend": "Sabit",
-    "debt_to_equity": "Orta",
+    "net_profit_margin_trend": "Artış",
+    "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Tarım & Gübre",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

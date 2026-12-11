@@ -2,14 +2,14 @@
   "ticker": "BIMAS",
   "company_name": "BİM Mağazalar",
   "report_date": "2024-12-31",
-  "fundamental_summary": "BİM Mağazalar'ın son dönem finansal tabloları, varlıklarında artış gözlemlenmesine rağmen kârlılıkta ciddi bir düşüş eğilimi sergilemektedir. Dönem net kârı azalmış, hasılat kaleminde negatif değerler ve net parasal pozisyon kayıpları raporlanmıştır. Şirketin finansman giderleri artarken, geçmiş yıllar kârlarında da kayıplar kaydedilmiştir. Bu durum, operasyonel performans ve gelir yaratma kabiliyetinde önemli zorluklara işaret etmektedir.",
-  "sentiment_score": -0.7,
-  "sentiment_label": "Negatif",
+  "fundamental_summary": "BİM Mağazalar (BIMAS), resmi 2026-9A (TMS29) KAP finansal tablolarında 720.5 Milyar TL hasılat (yıllık %+193.2) ve 26.4 Milyar TL net kâr (yıllık %+152.4) açıkladı. Şirket %20.9 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
+  "sentiment_score": 0.88,
+  "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 13.4,
     "pb_ratio": 2.85,
     "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Düşük/Yönetilebilir",
+    "debt_to_equity": "Orta",
     "extra_metrics": {}
   },
   "catalysts": [

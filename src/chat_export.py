@@ -19,13 +19,55 @@ def _format_markdown_text(text: str) -> str:
     return text.strip()
 
 
+def resolve_export_ticker_scope(
+    messages: List[Dict[str, Any]],
+    fallback_ticker: str = "BIST",
+) -> tuple[str, str]:
+    """
+    Sohbet geçmişinde gerçekte incelenen BIST hisse kodlarını tespit eder.
+    Böylece sol menüde THYAO seçiliyken Aselsan sorulduğunda indirilen rapor
+    yanlışlıkla 'THYAO' değil doğru olarak 'ASELS' başlığı ve dosya adıyla çıkar.
+
+    Dönüş: (primary_ticker_for_filename, display_scope_label)
+    """
+    from src.config import TICKER_TO_COMPANY
+
+    _tr_map = str.maketrans("İIĞÜŞÖÇ", "iığüşöç")
+    found: List[str] = []
+
+    def _add(sym: str) -> None:
+        s = (sym or "").upper().replace(".IS", "").strip()
+        if s and s != "BIST" and s in TICKER_TO_COMPANY and s not in found:
+            found.append(s)
+
+    for msg in messages or []:
+        if msg.get("ticker"):
+            _add(str(msg.get("ticker")))
+        content = str(msg.get("content") or "")
+        # Önce başlık desenine bak: "📊 ASELS (Aselsan)" veya "### 🧠 ASELS"
+        for m in re.finditer(r"(?:📊|🧠)\s*([A-Z]{4,5})\b", content):
+            _add(m.group(1))
+        low = content.translate(_tr_map).lower()
+        for tkr, comp in TICKER_TO_COMPANY.items():
+            if re.search(rf"\b{re.escape(tkr.lower())}\b", low) or comp.translate(_tr_map).lower() in low:
+                _add(tkr)
+
+    if found:
+        primary = found[0]
+        scope_label = " · ".join(found[:4]) if len(found) > 1 else found[0]
+        return primary, scope_label
+
+    fb = (fallback_ticker or "BIST").upper().replace(".IS", "").strip() or "BIST"
+    return fb, fb
+
+
 def export_chat_history_markdown(
     messages: List[Dict[str, Any]],
     current_ticker: str = "BIST"
 ) -> str:
     """Sohbet geçmişini profesyonel bir finansal araştırma notu (Markdown) formatına çevirir."""
     now_str = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
-    clean_ticker = current_ticker.upper().replace(".IS", "").strip() or "BIST"
+    _primary_sym, clean_ticker = resolve_export_ticker_scope(messages, fallback_ticker=current_ticker)
 
     total_turns = sum(1 for m in messages if m.get("role") == "user")
 
@@ -34,7 +76,7 @@ def export_chat_history_markdown(
         f"**Oluşturulma Tarihi:** {now_str}  ",
         f"**Odak Şirket / Kapsam:** {clean_ticker}  ",
         f"**Soru & Yanıt Seansı:** {total_turns} Adet İnceleme  ",
-        f"**Üretim Motoru:** BIST Finansal Analist Chatbot (Gemini 3.5 Flash-Lite / Hibrit RAG)",
+        f"**Üretim Motoru:** BIST Finansal Analist Chatbot (MG LLM / Hibrit KAP RAG)",
         "",
         "---",
         "",
@@ -52,8 +94,27 @@ def export_chat_history_markdown(
             lines.append(f"> **{content}**")
             lines.append("")
         elif role == "assistant":
+            clean_body = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL | re.IGNORECASE).strip()
             lines.append(f"### 🤖 BIST Finansal Analist Değerlendirmesi")
-            lines.append(content)
+            lines.append(clean_body)
+            src_list = msg.get("sources") or []
+            struct_list = msg.get("structured_sources") or []
+            if src_list or struct_list:
+                lines.append("")
+                lines.append("**📌 Referans Alınan KAP Raporları & Canlı Kaynaklar:**")
+                for s in src_list[:5]:
+                    fn = s.get("file_name") or s.get("file") or ""
+                    pg = s.get("page", "-")
+                    comp = s.get("company", "")
+                    url = s.get("kap_url") or s.get("url") or ""
+                    link_txt = f" — [Resmi KAP PDF]({url})" if url else ""
+                    lines.append(f"- **PDF:** {comp} · `{fn}` (Sayfa: {pg}){link_txt}")
+                for ss in struct_list[:4]:
+                    badge = ss.get("badge", "Kaynak")
+                    title = ss.get("title", "")
+                    url = ss.get("url", "")
+                    link_txt = f" ([Link]({url}))" if url else ""
+                    lines.append(f"- **{badge}:** {title}{link_txt}")
             lines.append("")
             lines.append("---")
             lines.append("")
@@ -78,17 +139,40 @@ def export_chat_history_html(
 ) -> str:
     """Sohbet geçmişini profesyonel kurumsal araştırma notu formatında (HTML/CSS) sunar."""
     now_str = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
-    clean_ticker = current_ticker.upper().replace(".IS", "").strip() or "BIST 100"
+    _primary_sym, clean_ticker = resolve_export_ticker_scope(messages, fallback_ticker=current_ticker)
     total_turns = sum(1 for m in messages if m.get("role") == "user")
 
-    # Markdown -> HTML çevirici (Tablolar, başlıklar, kalın, maddeler + <think> temizliği)
+    # Markdown -> HTML çevirici (Tablolar, başlıklar, kalın, italik, linkler, <hr>, <ul><li> + <think> temizliği)
+    def _inline_md(s: str) -> str:
+        # Markdown linkler [metin](url) — yalnızca güvenli http/https bağlantıları
+        s = re.sub(
+            r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
+            r"<a href='\2' target='_blank' rel='noopener' style='color:#38BDF8; text-decoration:none;'>\1</a>",
+            s,
+        )
+        s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+        s = re.sub(r"(?<!\*)\*([^*\n]+?)\*(?!\*)", r"<em>\1</em>", s)
+        return s
+
     def simple_md_to_html(text: str) -> str:
         clean = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL | re.IGNORECASE).strip()
+        # Tek satıra yapışmış ● madde işaretlerini yeni satıra ayır
+        clean = re.sub(r"(?<!\n)\s*[•●]\s+", "\n- ", clean)
         escaped = html.escape(clean)
-        escaped = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', escaped)
 
         paragraphs: List[str] = []
         table_lines: List[str] = []
+        list_items: List[str] = []
+
+        def _flush_list() -> None:
+            if not list_items:
+                return
+            paragraphs.append(
+                "<ul style='margin:6px 0 12px 0; padding-left:20px;'>"
+                + "".join(list_items)
+                + "</ul>"
+            )
+            list_items.clear()
 
         def _flush_table() -> None:
             if not table_lines:
@@ -107,7 +191,7 @@ def export_chat_history_html(
                 t_html.append(
                     "<thead><tr>"
                     + "".join(
-                        f"<th style='text-align:left; padding:8px 10px; background:#0F172A; border:1px solid #1E293B; color:#38BDF8;'>{c}</th>"
+                        f"<th style='text-align:left; padding:8px 10px; background:#0F172A; border:1px solid #1E293B; color:#38BDF8;'>{_inline_md(c)}</th>"
                         for c in rows[0]
                     )
                     + "</tr></thead><tbody>"
@@ -116,7 +200,7 @@ def export_chat_history_html(
                     t_html.append(
                         "<tr>"
                         + "".join(
-                            f"<td style='padding:7px 10px; border:1px solid #1E293B; color:#E2E8F0;'>{c}</td>"
+                            f"<td style='padding:7px 10px; border:1px solid #1E293B; color:#E2E8F0;'>{_inline_md(c)}</td>"
                             for c in r
                         )
                         + "</tr>"
@@ -129,20 +213,75 @@ def export_chat_history_html(
             line = raw_line.strip()
             if not line:
                 _flush_table()
+                _flush_list()
                 continue
             if line.startswith("|") and line.endswith("|") and line.count("|") >= 2:
+                _flush_list()
                 table_lines.append(line)
                 continue
             _flush_table()
-            if line.startswith("- ") or line.startswith("* ") or line.startswith("● "):
-                paragraphs.append(f"<li style='margin:4px 0;'>{line[2:]}</li>")
+            if re.fullmatch(r"(?:-{3,}|\*{3,}|_{3,})", line):
+                _flush_list()
+                paragraphs.append("<hr style='border:none; border-top:1px solid #1E293B; margin:14px 0;'>")
+            elif line.startswith("- ") or line.startswith("* ") or line.startswith("● ") or line.startswith("• "):
+                list_items.append(f"<li style='margin:4px 0; line-height:1.55;'>{_inline_md(line[2:].strip())}</li>")
             elif line.startswith("#"):
-                clean_h = line.lstrip("#").strip()
+                _flush_list()
+                clean_h = _inline_md(line.lstrip("#").strip())
                 paragraphs.append(f"<h4 style='color: #38BDF8; margin-top: 14px; margin-bottom: 6px;'>{clean_h}</h4>")
             else:
-                paragraphs.append(f"<p style='margin: 6px 0; line-height: 1.6;'>{line}</p>")
+                _flush_list()
+                paragraphs.append(f"<p style='margin: 6px 0; line-height: 1.6;'>{_inline_md(line)}</p>")
         _flush_table()
+        _flush_list()
         return "".join(paragraphs)
+
+    def _render_sources_html(msg: Dict[str, Any]) -> str:
+        src_list = msg.get("sources") or []
+        struct_list = msg.get("structured_sources") or []
+        if not src_list and not struct_list:
+            return ""
+        items_html: List[str] = []
+        for idx, s in enumerate(src_list[:6], 1):
+            comp = html.escape(str(s.get("company") or ""))
+            fn = html.escape(str(s.get("file_name") or s.get("file") or ""))
+            pg = html.escape(str(s.get("page", "-")))
+            period = html.escape(str(s.get("period") or ""))
+            std = html.escape(str(s.get("standard") or ""))
+            url = str(s.get("kap_url") or s.get("url") or "").strip()
+            link_tag = (
+                f" <a href='{html.escape(url)}' target='_blank' rel='noopener' style='color:#38BDF8; text-decoration:none;'>[Resmi KAP PDF ↗]</a>"
+                if url.startswith(("http://", "https://"))
+                else ""
+            )
+            meta_bits = " | ".join(b for b in (fn, f"Sayfa: {pg}" if pg else "", " · ".join(x for x in (period, std) if x)) if b)
+            items_html.append(
+                f"<li style='margin:4px 0; font-size:12px; color:#CBD5E1;'>"
+                f"<strong>PDF Kaynak {idx}:</strong> {comp}{link_tag}"
+                f"<div style='color:#94A3B8; font-size:11px;'>{meta_bits}</div></li>"
+            )
+        for ss in struct_list[:4]:
+            badge = html.escape(str(ss.get("badge") or "Kaynak"))
+            title = html.escape(str(ss.get("title") or ""))
+            detail = html.escape(str(ss.get("detail") or "")[:140])
+            url = str(ss.get("url") or "").strip()
+            link_tag = (
+                f" <a href='{html.escape(url)}' target='_blank' rel='noopener' style='color:#38BDF8; text-decoration:none;'>[Kaynağa Git ↗]</a>"
+                if url.startswith(("http://", "https://"))
+                else ""
+            )
+            items_html.append(
+                f"<li style='margin:4px 0; font-size:12px; color:#CBD5E1;'>"
+                f"<strong>{badge}:</strong> {title}{link_tag}"
+                f"{f'<div style=\"color:#94A3B8; font-size:11px;\">{detail}</div>' if detail else ''}</li>"
+            )
+        if not items_html:
+            return ""
+        return (
+            "<div style='margin-top:14px; padding:12px 14px; background:#0B1120; border:1px solid #1E293B; border-radius:8px;'>"
+            "<div style='font-size:12px; font-weight:600; color:#38BDF8; margin-bottom:6px;'>📌 Referans Alınan KAP Raporları &amp; Canlı Kaynaklar</div>"
+            "<ul style='margin:0; padding-left:18px;'>" + "".join(items_html) + "</ul></div>"
+        )
 
     html_blocks = []
     turn_idx = 1
@@ -165,7 +304,7 @@ def export_chat_history_html(
             </div>
             """)
         elif role == "assistant":
-            body_html = simple_md_to_html(content)
+            body_html = simple_md_to_html(content) + _render_sources_html(msg)
             html_blocks.append(f"""
             <div class="message-card assistant-card">
                 <div class="card-header">

@@ -2,13 +2,13 @@
   "ticker": "TAVHL",
   "company_name": "TAV Havalimanları Holding A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "TAV Havalimanları Holding A.Ş., uluslararası yolcu trafiğindeki güçlü talep ve artan filo kapasitesiyle 2024 döneminde rekor yolcu doluluk oranlarına ve yüksek FAVÖK marjına ulaşmıştır. Güçlü nakit üretimi net borçluluğu azaltırken likidite tamponunu güçlendirmiştir.",
-  "sentiment_score": 0.76,
+  "fundamental_summary": "TAV Havalimanları Holding A.Ş. (TAVHL), resmi 2026-9A (TMS29) KAP finansal tablolarında 77.8 Milyar TL hasılat (yıllık %+27.8) ve 10.5 Milyar TL net kâr (yıllık %+125.6) açıkladı. Şirket %9.7 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %34.7 FAVÖK marjı, kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında -0.21x Net Borç/FAVÖK ve 1.26x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.75,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 5.4,
     "pb_ratio": 1.25,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Ulaştırma / Havacılık",

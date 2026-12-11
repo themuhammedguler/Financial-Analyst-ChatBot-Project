@@ -2,14 +2,14 @@
   "ticker": "CIMSA",
   "company_name": "Çimsa Çimento Sanayi ve Ticaret A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Çimsa Çimento Sanayi ve Ticaret A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Çimsa Çimento Sanayi ve Ticaret A.Ş. (CIMSA), resmi 2026-9A (TMS29) KAP finansal tablolarında 41.8 Milyar TL hasılat (yıllık %-2.7) ve 3.9 Milyar TL net kâr (yıllık %+28.0) açıkladı. Şirket %9.7 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %10.5 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 1.05x Net Borç/FAVÖK ve 0.89x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": 0.5,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
     "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Düşük/Yönetilebilir",
+    "debt_to_equity": "Orta",
     "extra_metrics": {
       "sector": "Beyaz Çimento",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

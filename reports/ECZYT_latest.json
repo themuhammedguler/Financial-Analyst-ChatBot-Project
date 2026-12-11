@@ -2,13 +2,13 @@
   "ticker": "ECZYT",
   "company_name": "Eczacıbaşı Yatırım Holding Ortaklığı A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Eczacıbaşı Yatırım Holding Ortaklığı A.Ş., portföyündeki enerji, sanayi, finans ve tüketici şirketlerinin dengeli katkısıyla dengeli bir kâr büyümesi ve yüksek net aktif değer (NAD) artışı sağlamıştır. Net nakit pozisyonu yeni stratejik yatırımlar için esneklik sunmaktadır.",
-  "sentiment_score": 0.72,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Eczacıbaşı Yatırım Holding Ortaklığı A.Ş. (ECZYT), resmi 2026-9A (TMS29) KAP finansal tablolarında -0.8 Milyar TL net kâr (yıllık %-164.9) açıkladı. Şirket %-3.9 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında -8.21x Net Borç/FAVÖK ve 47.91x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": -0.33,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 4.8,
     "pb_ratio": 1.1,
-    "net_profit_margin_trend": "Azalış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Yatırım Holding",

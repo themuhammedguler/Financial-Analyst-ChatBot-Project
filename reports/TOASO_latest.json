@@ -2,13 +2,13 @@
   "ticker": "TOASO",
   "company_name": "Tofaş Türk Otomobil Fabrikası A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Tofaş, Stellantis Türkiye dağıtım ağının bünyeye katılması ve 'K0' hafif ticari araç üretim projesi yatırımlarıyla operasyonel gücünü artırmaktadır. Güçlü nakit pozisyonu ve iç pazar liderliği sağlam bir temel oluşturmaktadır.",
-  "sentiment_score": 0.65,
+  "fundamental_summary": "Tofaş Türk Otomobil Fabrikası A.Ş. (TOASO), resmi 2026-9A (TMS29) KAP finansal tablolarında 11.0 Milyar TL net kâr (yıllık %+188.6) açıkladı. Şirket %21.3 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında 4.04x Net Borç/FAVÖK ve 1.46x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": 0.31,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 2.6,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Yüksek",
     "extra_metrics": {
       "sector": "Otomotiv",

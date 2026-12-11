@@ -2,9 +2,9 @@
   "ticker": "EKGYO",
   "company_name": "Emlak Konut GYO",
   "report_date": "2024-12-31",
-  "fundamental_summary": "Emlak Konut GYO, 2024 yılında güçlü bir finansal performans sergilemiştir. Hasılatında %24'lük bir artış kaydedilirken, net dönem karı %161 oranında önemli ölçüde yükselmiştir. Şirketin yatırım amaçlı gayrimenkul portföyü de net defter değeri bazında %33 artarak varlık büyümesini desteklemiştir. Bu göstergeler, şirketin operasyonel verimliliğini ve karlılığını artırma potansiyelini ortaya koymaktadır.",
-  "sentiment_score": 0.8,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Emlak Konut GYO (EKGYO), resmi 2026-9A (TMS29) KAP finansal tablolarında 73.6 Milyar TL hasılat (yıllık %-13.6) ve 2.9 Milyar TL net kâr (yıllık %-78.6) açıkladı. Şirket %-2.8 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %28.0 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında -0.34x Net Borç/FAVÖK ve 1.96x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": -0.63,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.8,
     "pb_ratio": 0.72,

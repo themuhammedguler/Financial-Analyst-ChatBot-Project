@@ -2,14 +2,14 @@
   "ticker": "ANSGR",
   "company_name": "Anadolu Anonim Türk Sigorta Şirketi",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Anadolu Anonim Türk Sigorta Şirketi, 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Anadolu Anonim Türk Sigorta Şirketi (ANSGR), resmi 2026-9A (SEDDK) KAP finansal tablolarında 61.5 Milyar TL hasılat (yıllık %+37.1) ve 11.6 Milyar TL net kâr (yıllık %+29.0) açıkladı. Şirket %35.3 SEDDK nominal özkaynak kârlılığı (ROE), kâr marjı trendinde azalış eğilimi sergilemektedir. Sektörel düzenlemeler çerçevesinde sermaye yapısı ve borçluluk profili 'Düşük/Yönetilebilir' bandında izlenmektedir.",
+  "sentiment_score": 0.67,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Yüksek",
+    "net_profit_margin_trend": "Azalış",
+    "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Elementer Sigorta",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

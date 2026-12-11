@@ -2,8 +2,8 @@
   "ticker": "ALFAS",
   "company_name": "Alfa Solar Enerji Sanayi ve Ticaret A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Alfa Solar Enerji Sanayi ve Ticaret A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Alfa Solar Enerji Sanayi ve Ticaret A.Ş. (ALFAS), resmi 2026-9A (TMS29) KAP finansal tablolarında 7.6 Milyar TL hasılat (yıllık %+0.8) ve 0.3 Milyar TL net kâr (yıllık %+1983.8) açıkladı. Şirket %5.1 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %0.6 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 34.14x Net Borç/FAVÖK ve 1.01x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": 0.26,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,

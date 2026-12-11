@@ -2,14 +2,14 @@
   "ticker": "AEFES",
   "company_name": "Anadolu Efes Biracılık ve Malt Sanayii",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Anadolu Efes Biracılık ve Malt Sanayii, 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Anadolu Efes Biracılık ve Malt Sanayii (AEFES), resmi 2026-9A (TMS29) KAP finansal tablolarında 251.6 Milyar TL hasılat (yıllık %+183.5) ve 23.2 Milyar TL net kâr (yıllık %+178.3) açıkladı. Şirket %17.3 FAVÖK marjı, kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
+  "sentiment_score": 0.4,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Artış",
-    "debt_to_equity": "Düşük/Yönetilebilir",
+    "net_profit_margin_trend": "Yatay",
+    "debt_to_equity": "Orta",
     "extra_metrics": {
       "sector": "İçecek Sanayi",
       "data_source": "BIST-100 Fundamental Engine & KAP Reports"

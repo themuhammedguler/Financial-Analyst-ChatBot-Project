@@ -2,13 +2,13 @@
   "ticker": "REEDR",
   "company_name": "Reeder Teknoloji Sanayi ve Ticaret A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Reeder Teknoloji Sanayi ve Ticaret A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Reeder Teknoloji Sanayi ve Ticaret A.Ş. (REEDR), resmi 2026-9A (TMS29) KAP finansal tablolarında 1.0 Milyar TL hasılat (yıllık %-42.0) ve -0.7 Milyar TL net kâr (yıllık %+65.0) açıkladı. Şirket %3.0 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %-16.5 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 1.61x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.19,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Azalış",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Tüketici Elektroniği",

@@ -2,8 +2,8 @@
   "ticker": "CCOLA",
   "company_name": "Coca-Cola İçecek A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Coca-Cola İçecek, Orta Asya ve Pakistan operasyonlarının güçlü katkısı ve etkin fiyatlama stratejisiyle uluslararası hacim büyümesini sürdürmüştür. Yüksek nakit dönüşüm oranı ve güçlü FAVÖK marjı şirketi BIST'in en kaliteli büyüme hisselerinden biri yapmaktadır.",
-  "sentiment_score": 0.82,
+  "fundamental_summary": "Coca-Cola İçecek A.Ş. (CCOLA), resmi 2026-9A (TMS29) KAP finansal tablolarında 198.5 Milyar TL hasılat (yıllık %+5.4) ve 22.5 Milyar TL net kâr (yıllık %+23.1) açıkladı. Şirket %17.2 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %19.6 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 0.26x Net Borç/FAVÖK ve 1.22x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.79,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 13.2,

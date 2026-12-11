@@ -2,9 +2,9 @@
   "ticker": "TUPRS",
   "company_name": "Tüpraş",
   "report_date": "2024-12-31",
-  "fundamental_summary": "Tüpraş, 2024 yılında 2023'e kıyasla hasılat ve kârlılıkta ciddi düşüşler yaşamıştır; brüt kar ve net kar önemli ölçüde azalmıştır. Şirketin toplam varlıkları gerilerken, kısa vadeli yükümlülüklerdeki belirgin azalma ve maddi duran varlıklardaki artış finansal yapının güçlendiğini ve yatırım faaliyetlerinin devam ettiğini göstermektedir. Ancak, operasyonel performansdaki zayıflık dikkat çekicidir.",
-  "sentiment_score": -0.6,
-  "sentiment_label": "Negatif",
+  "fundamental_summary": "Tüpraş (TUPRS), resmi 2026-9A (TMS29) KAP finansal tablolarında 1174.1 Milyar TL hasılat (yıllık %+51.2) ve 121.3 Milyar TL net kâr (yıllık %+328.5) açıkladı. Şirket %23.4 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %12.3 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında -1.06x Net Borç/FAVÖK ve 1.38x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.9,
+  "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 6.8,
     "pb_ratio": 1.32,

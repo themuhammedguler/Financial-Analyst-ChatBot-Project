@@ -2,13 +2,13 @@
   "ticker": "YEOTK",
   "company_name": "YEO Teknoloji Enerji ve Endüstri A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "YEO Teknoloji Enerji ve Endüstri A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "YEO Teknoloji Enerji ve Endüstri A.Ş. (YEOTK), resmi 2026-9A (TMS29) KAP finansal tablolarında 17.5 Milyar TL hasılat (yıllık %+31.3) ve 1.5 Milyar TL net kâr (yıllık %+64.2) açıkladı. Şirket %32.0 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %21.8 FAVÖK marjı, kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında 0.46x Net Borç/FAVÖK ve 1.15x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.88,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
-    "net_profit_margin_trend": "Artış",
+    "net_profit_margin_trend": "Yatay",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Otomasyon & Yeşil Enerji",

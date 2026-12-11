@@ -2,13 +2,13 @@
   "ticker": "ISCTR",
   "company_name": "Türkiye İş Bankası A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Türkiye İş Bankası, geniş şube ve dijital ağından sağladığı tabana yaygın mevduat gücü ve dengeli kredi kompozisyonu ile sektörün en sağlam bilanço yapılarından birine sahiptir. Güçlü iştirak portföyü (Şişecam, TSKB, Anadolu Sigorta) bankaya ilave değer katmaktadır.",
-  "sentiment_score": 0.71,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Türkiye İş Bankası A.Ş. (ISCTR), resmi 2026-9A (BDDK) KAP finansal tablolarında 760.3 Milyar TL hasılat (yıllık %+23.6) ve 59.1 Milyar TL net kâr (yıllık %-2.0) açıkladı. Şirket %16.1 BDDK nominal özkaynak kârlılığı (ROE), kâr marjı trendinde azalış eğilimi sergilemektedir. Sektörel düzenlemeler çerçevesinde sermaye yapısı ve borçluluk profili 'Düşük/Yönetilebilir' bandında izlenmektedir.",
+  "sentiment_score": 0.19,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 4.1,
     "pb_ratio": 0.9,
-    "net_profit_margin_trend": "Sabit",
+    "net_profit_margin_trend": "Azalış",
     "debt_to_equity": "Düşük/Yönetilebilir",
     "extra_metrics": {
       "sector": "Bankacılık",

@@ -2,8 +2,8 @@
   "ticker": "KCAER",
   "company_name": "Kocaer Çelik Sanayi ve Ticaret A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Kocaer Çelik Sanayi ve Ticaret A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
+  "fundamental_summary": "Kocaer Çelik Sanayi ve Ticaret A.Ş. (KCAER), resmi 2026-9A (TMS29) KAP finansal tablolarında 19.8 Milyar TL hasılat (yıllık %-11.3) ve 0.9 Milyar TL net kâr (yıllık %+49.9) açıkladı. Şirket %4.9 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %9.1 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 0.35x Net Borç/FAVÖK ve 1.15x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Düşük/Yönetilebilir' düzeyindedir.",
+  "sentiment_score": 0.54,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,

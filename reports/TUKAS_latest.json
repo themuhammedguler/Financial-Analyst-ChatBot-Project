@@ -2,9 +2,9 @@
   "ticker": "TUKAS",
   "company_name": "Tukaş Gıda Sanayi ve Ticaret A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Tukaş Gıda Sanayi ve Ticaret A.Ş., 2024 yılı boyunca operasyonel verimlilik ve pazar payı kazanımlarıyla güçlü ciro artışı ve dengeli bir kârlılık profili kaydetmiştir. İhracat pazarlarındaki çeşitlilik ve sağlam işletme sermayesi yapısı finansal direnci desteklemektedir.",
-  "sentiment_score": 0.55,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Tukaş Gıda Sanayi ve Ticaret A.Ş. (TUKAS), resmi 2026-9A (TMS29) KAP finansal tablolarında 8.8 Milyar TL hasılat (yıllık %+5.7) ve -0.7 Milyar TL net kâr (yıllık %-148.6) açıkladı. Şirket %-7.8 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %23.5 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 2.70x Net Borç/FAVÖK ve 1.59x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": -0.87,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,
