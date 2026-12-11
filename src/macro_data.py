@@ -143,42 +143,62 @@ def _fetch_tcmb_today_xml(timeout: float = 5.0) -> Dict[str, float]:
     return out
 
 
-def _fetch_evds_latest(api_key: str, timeout: float = 6.0) -> Dict[str, Any]:
-    """Resmi TCMB EVDS2 API'sinden TÜFE (TP.FG.J0), USD/TRY ve TLREF çeker."""
+def _fetch_evds_latest(api_key: str, timeout: float = 8.0) -> Dict[str, Any]:
+    """Resmi TCMB EVDS3 API'sinden canlı USD/TRY, EUR/TRY, Yıllık TÜFE ve TLREF/Politika Faizi çeker."""
     end_dt = datetime.now(timezone.utc)
-    start_dt = end_dt - timedelta(days=410)
-    s_str = start_dt.strftime("%d-%m-%Y")
+    s_1y = (end_dt - timedelta(days=410)).strftime("%d-%m-%Y")
+    s_2y = (end_dt - timedelta(days=730)).strftime("%d-%m-%Y")
+    s_2m = (end_dt - timedelta(days=60)).strftime("%d-%m-%Y")
     e_str = end_dt.strftime("%d-%m-%Y")
-    url = (
-        f"https://evds2.tcmb.gov.tr/service/evds/"
-        f"series=TP.DK.USD.S.YTL-TP.DK.EUR.S.YTL-TP.FG.J0-TP.BISTTLREF.ORAN"
-        f"&startDate={s_str}&endDate={e_str}&type=json"
-    )
-    resp = requests.get(url, headers={"key": api_key}, timeout=timeout)
-    resp.raise_for_status()
-    items = resp.json().get("items", [])
-    if not items:
-        raise ValueError("EVDS boş veri döndürdü")
+    base = "https://evds3.tcmb.gov.tr/igmevdsms-dis"
+    headers = {"key": api_key, "Accept": "application/json", "User-Agent": "Mozilla/5.0"}
 
-    usd_vals = [float(x["TP_DK_USD_S_YTL"]) for x in items if x.get("TP_DK_USD_S_YTL") not in (None, "", "ND")]
-    eur_vals = [float(x["TP_DK_EUR_S_YTL"]) for x in items if x.get("TP_DK_EUR_S_YTL") not in (None, "", "ND")]
-    cpi_vals = [float(x["TP_FG_J0"]) for x in items if x.get("TP_FG_J0") not in (None, "", "ND")]
-    tlref_vals = [float(x["TP_BISTTLREF_ORAN"]) for x in items if x.get("TP_BISTTLREF_ORAN") not in (None, "", "ND")]
+    def _get_items(query: str) -> list[dict[str, Any]]:
+        r = requests.get(f"{base}/{query}&type=json", headers=headers, timeout=timeout)
+        r.raise_for_status()
+        if not r.text.strip().startswith("{"):
+            raise ValueError("EVDS3 JSON yerine HTML döndürdü")
+        return r.json().get("items", [])
 
     res: Dict[str, Any] = {}
+
+    # 1. Günlük USD/TRY & EUR/TRY (1Y seri)
+    fx_items = _get_items(f"series=TP.DK.USD.S.YTL-TP.DK.EUR.S.YTL&startDate={s_1y}&endDate={e_str}")
+    usd_vals = [float(x["TP_DK_USD_S_YTL"]) for x in fx_items if x.get("TP_DK_USD_S_YTL") not in (None, "", "ND")]
+    eur_vals = [float(x["TP_DK_EUR_S_YTL"]) for x in fx_items if x.get("TP_DK_EUR_S_YTL") not in (None, "", "ND")]
     if usd_vals:
         res["usd_try"] = round(usd_vals[-1], 4)
-        if len(usd_vals) >= 20 and usd_vals[0] > 0:
-            res["usd_try_1y_change_pct"] = round(((usd_vals[-1] / usd_vals[0]) - 1.0) * 100.0, 2)
+        # ~252 iş günü önceki değere göre tam 1Y değişim
+        ref_idx = max(0, len(usd_vals) - 252)
+        if usd_vals[ref_idx] > 0:
+            res["usd_try_1y_change_pct"] = round(((usd_vals[-1] / usd_vals[ref_idx]) - 1.0) * 100.0, 2)
     if eur_vals:
         res["eur_try"] = round(eur_vals[-1], 4)
-    if len(cpi_vals) >= 13 and cpi_vals[-13] > 0:
-        res["cpi_annual_pct"] = round(((cpi_vals[-1] / cpi_vals[-13]) - 1.0) * 100.0, 2)
-    if tlref_vals:
-        rate = round(tlref_vals[-1], 2)
-        res["policy_rate_pct"] = rate
-        # Bileşik günlük PPF getirisi ≈ ((1 + r/365)^365 - 1) - %1.5 yönetim ücreti
-        res["ppf_annual_yield_pct"] = round((((1.0 + (rate / 100.0) / 365.0) ** 365) - 1.0) * 100.0 - 1.5, 2)
+
+    # 2. Yıllık TÜFE (2026 güncel serisi TP.TUFE1YI.T1 -> fallback TP.FG.J0)
+    for cpi_code, field_key in (("TP.TUFE1YI.T1", "TP_TUFE1YI_T1-3"), ("TP.FG.J0", "TP_FG_J0-3")):
+        try:
+            cpi_items = _get_items(f"series={cpi_code}&formulas=3&startDate={s_2y}&endDate={e_str}")
+            cpi_yoy = [float(x[field_key]) for x in cpi_items if x.get(field_key) not in (None, "", "ND")]
+            if cpi_yoy:
+                res["cpi_annual_pct"] = round(cpi_yoy[-1], 2)
+                break
+        except Exception:
+            continue
+
+    # 3. TLREF & TCMB 1 Hafta Repo Politika Faizi
+    try:
+        tlref_items = _get_items(f"series=TP.BISTTLREF.ORAN&startDate={s_2m}&endDate={e_str}")
+        tlref_vals = [float(x["TP_BISTTLREF_ORAN"]) for x in tlref_items if x.get("TP_BISTTLREF_ORAN") not in (None, "", "ND")]
+        if tlref_vals:
+            rate = round(tlref_vals[-1], 2)
+            res["policy_rate_pct"] = rate
+            res["ppf_annual_yield_pct"] = round((((1.0 + (rate / 100.0) / 365.0) ** 365) - 1.0) * 100.0 - 1.5, 2)
+    except Exception:
+        pass
+
+    if not res:
+        raise ValueError("EVDS3 boş veri döndürdü")
     return res
 
 
@@ -227,11 +247,11 @@ def get_live_macro_snapshot(force_refresh: bool = False, db_path: Path = MACRO_C
             try:
                 evds_data = _fetch_evds_latest(evds_key)
                 snap.update(evds_data)
-                sources.append("TCMB EVDS2 (Canlı)")
+                sources.append("TCMB EVDS3 (Canlı)")
             except Exception as exc:
-                logger.debug("TCMB EVDS2 hatası, açık kaynağa düşülüyor: %s", exc)
+                logger.debug("TCMB EVDS3 hatası, açık kaynağa düşülüyor: %s", exc)
 
-        if "TCMB EVDS2 (Canlı)" not in sources:
+        if "TCMB EVDS3 (Canlı)" not in sources:
             try:
                 xml_fx = _fetch_tcmb_today_xml()
                 if "USD" in xml_fx:
@@ -253,7 +273,7 @@ def get_live_macro_snapshot(force_refresh: bool = False, db_path: Path = MACRO_C
                 if "eur_try" not in snap or not sources:
                     if "eur_try" in yf_data:
                         snap["eur_try"] = yf_data["eur_try"]
-                if "usd_try_1y_change_pct" in yf_data and "TCMB EVDS2 (Canlı)" not in sources:
+                if "usd_try_1y_change_pct" in yf_data and "TCMB EVDS3 (Canlı)" not in sources:
                     snap["usd_try_1y_change_pct"] = yf_data["usd_try_1y_change_pct"]
                 if "bist100_1y_return_pct" in yf_data:
                     snap["bist100_1y_return_pct"] = yf_data["bist100_1y_return_pct"]
