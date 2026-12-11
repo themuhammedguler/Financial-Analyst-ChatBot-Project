@@ -51,6 +51,22 @@ def test_resolve_mg_llm_endpoint_prioritizes_modal_url(monkeypatch):
     assert ep == "https://demo--mg-llm-bist-vllm-serve.modal.run/v1"
 
 
+def test_modal_zero_wakeup_health_guard_makes_zero_http_calls(monkeypatch):
+    """Modal Serverless aktifken check_live=True olsa bile GPU'yu uyandıran /health isteği ATILMAMALI."""
+    import requests as _req
+
+    monkeypatch.setenv("MG_LLM_MODAL_URL", "https://demo--mg-llm-bist-vllm-serve.modal.run/v1")
+
+    def _forbid_http(*args, **kwargs):
+        raise AssertionError("Modal serverless için /health pingi atılmamalıydı!")
+
+    monkeypatch.setattr(_req, "get", _forbid_http)
+    st = LLMProviderHub.get_mg_llm_schedule_status(check_live=True)
+    assert st["mode"] == "modal_serverless"
+    assert st["is_server_online"] is True
+    assert "7/24" in st["status_badge"]
+
+
 def test_modal_vllm_launch_command_and_lora_validation(tmp_path: Path):
     cmd = get_vllm_launch_command(port=8000)
     assert "--enable-lora" in cmd

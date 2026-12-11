@@ -129,6 +129,23 @@ class LLMProviderHub:
         is_within_schedule = MG_LLM_ACTIVE_START_HOUR <= hour_trt < MG_LLM_ACTIVE_END_HOUR
         window_str = f"{MG_LLM_ACTIVE_START_HOUR:02d}:00 – {MG_LLM_ACTIVE_END_HOUR:02d}:00"
         endpoint = LLMProviderHub.resolve_mg_llm_endpoint(base_url)
+        is_modal_serverless = ".modal.run" in endpoint.lower() or bool(
+            LLMProviderHub._get_secret_or_env("MG_LLM_MODAL_URL")
+        )
+
+        # Maliyet Koruması (Zero-Wakeup): Modal.com scale-to-zero uç noktasına sayfa açılışında
+        # ASLA /health pingi atma; aksi halde keep_alive veya ziyaretler L4 GPU'yu boşa uyandırır!
+        if is_modal_serverless:
+            return {
+                "is_within_schedule": True,
+                "current_hour_trt": hour_trt,
+                "active_window_str": "7/24 Serverless",
+                "endpoint_url": endpoint,
+                "is_server_online": True,
+                "ping_message": "Modal Serverless L4 (İstek anında uyanır · Boşta $0)",
+                "status_badge": "⚡ MG LLM Bulut (7/24 Hazır)",
+                "mode": "modal_serverless",
+            }
 
         is_online = False
         ping_msg = ""
