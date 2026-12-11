@@ -190,7 +190,7 @@ def compute_effective_exposure(holdings: List[Dict[str, Any]]) -> Dict[str, Any]
 
 def _deterministic_fallback_series(symbol: str, days: int = 252) -> pd.Series:
     """Ağ erişimi kapalıyken veya test ortamında tutarlı günlük fiyat serisi üretir."""
-    seed = int(hashlib.md5(symbol.encode("utf-8")).hexdigest()[:8], 16)
+    seed = int(hashlib.sha256(symbol.encode("utf-8")).hexdigest()[:8], 16)
     rng = np.random.default_rng(seed)
     dates = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=days)
     mu = 0.0012 + (seed % 7) * 0.00015

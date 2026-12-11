@@ -82,7 +82,7 @@ def test_llmops_kpis_timeseries_and_dpo_flywheel(tmp_path: Path):
 
 
 def test_mask_sensitive_and_system_health_matrix():
-    masked = mask_sensitive_text("Bana 0532 123 45 67 veya user@domain.com ve mg-bist-2026-x9k4m2p8-secret yaz")
+    masked = mask_sensitive_text("Bana 0532 123 45 67 veya user@domain.com ve mg-bist-demo-placeholder-00000 yaz")
     assert "[PHONE_MASKED]" in masked
     assert "[EMAIL_MASKED]" in masked
     assert "[SECRET_MASKED]" in masked
