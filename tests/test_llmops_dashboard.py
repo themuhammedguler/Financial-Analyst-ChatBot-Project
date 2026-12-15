@@ -67,6 +67,10 @@ def test_llmops_kpis_timeseries_and_dpo_flywheel(tmp_path: Path):
     assert int(ts.iloc[0]["requests"]) == 2
     fig = create_llmops_latency_chart(ts)
     assert fig.layout.dragmode is False
+    assert fig.layout.yaxis.tickformat == "d"
+    assert fig.layout.yaxis.dtick == 1
+    assert fig.layout.yaxis2.exponentformat == "none"
+    assert fig.layout.yaxis2.ticksuffix == " sn"
 
     flagged = get_low_rated_or_flagged_traces(db_path=db)
     assert len(flagged) == 1

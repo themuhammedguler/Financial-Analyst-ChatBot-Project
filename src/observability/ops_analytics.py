@@ -14,6 +14,7 @@ ve kullanıcı geri bildirimlerini (`user_feedback`) analiz ederek:
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sqlite3
@@ -557,41 +558,56 @@ def get_system_health_matrix() -> List[Dict[str, str]]:
 
 
 def create_llmops_latency_chart(ts_df: pd.DataFrame) -> go.Figure:
-    """Günlük sorgu hacmi, ortalama & P95 gecikme trend grafiği (SLA referans çizgili, zoom-kilitli)."""
+    """Günlük sorgu hacmi (tam sayı eksen) ve Ortalama/P95 yanıt süresi (saniye, SI 'k' ön eki kapalı)."""
     fig = go.Figure()
+    max_req = 4
+    max_sec = 5.0
     if not ts_df.empty:
+        req_vals = [int(v) for v in ts_df["requests"].tolist()]
+        avg_ms_vals = [float(v) for v in ts_df["avg_ms"].tolist()]
+        p95_ms_vals = [float(v) for v in ts_df["p95_ms"].tolist()]
+        avg_sec_vals = [round(v / 1000.0, 2) for v in avg_ms_vals]
+        p95_sec_vals = [round(v / 1000.0, 2) for v in p95_ms_vals]
+
+        max_req = max(4, max(req_vals) + 1)
+        peak_sec = max(p95_sec_vals + avg_sec_vals) if (p95_sec_vals or avg_sec_vals) else 0.0
+        max_sec = max(4.0, math.ceil(peak_sec * 1.25))
+
         fig.add_trace(
             go.Bar(
                 x=ts_df["day"],
-                y=ts_df["requests"],
+                y=req_vals,
                 name="Sorgu Sayısı",
                 marker_color="rgba(56, 189, 248, 0.72)",
                 marker_line=dict(color="#38BDF8", width=1),
-                hovertemplate="<b>%{x}</b><br>Sorgu: %{y}<extra></extra>",
+                width=0.38 if len(ts_df) <= 3 else None,
+                hovertemplate="<b>%{x}</b><br>Sorgu: %{y:d} adet<extra></extra>",
             )
         )
         fig.add_trace(
             go.Scatter(
                 x=ts_df["day"],
-                y=ts_df["avg_ms"],
-                name="Ortalama Süre (ms)",
+                y=avg_sec_vals,
+                customdata=avg_ms_vals,
+                name="Ortalama Süre (sn)",
                 yaxis="y2",
                 mode="lines+markers",
                 line=dict(color="#10B981", width=2, dash="dot"),
-                marker=dict(size=6),
-                hovertemplate="<b>%{x}</b><br>Ort: %{y:,.0f} ms<extra></extra>",
+                marker=dict(size=7),
+                hovertemplate="<b>%{x}</b><br>Ort: %{y:.2f} sn (%{customdata:,.0f} ms)<extra></extra>",
             )
         )
         fig.add_trace(
             go.Scatter(
                 x=ts_df["day"],
-                y=ts_df["p95_ms"],
-                name="P95 Gecikme (ms)",
+                y=p95_sec_vals,
+                customdata=p95_ms_vals,
+                name="P95 Süre (sn)",
                 yaxis="y2",
                 mode="lines+markers",
                 line=dict(color="#F59E0B", width=2.6),
-                marker=dict(size=7),
-                hovertemplate="<b>%{x}</b><br>P95: %{y:,.0f} ms<extra></extra>",
+                marker=dict(size=8),
+                hovertemplate="<b>%{x}</b><br>P95: %{y:.2f} sn (%{customdata:,.0f} ms)<extra></extra>",
             )
         )
     else:
@@ -600,20 +616,41 @@ def create_llmops_latency_chart(ts_df: pd.DataFrame) -> go.Figure:
             xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False,
             font=dict(size=13, color="#94A3B8"),
         )
+
+    req_dtick = 1 if max_req <= 10 else max(1, math.ceil(max_req / 5))
     fig.update_layout(
-        title=dict(text="Günlük Sorgu Hacmi · Ortalama & P95 Yanıt Süresi (ms)", font=dict(size=13.5, color="#F8FAFC"), x=0.01, y=0.97),
+        title=dict(text="Günlük Sorgu Hacmi · Ortalama & P95 Yanıt Süresi (sn)", font=dict(size=13.5, color="#F8FAFC"), x=0.01, y=0.97),
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(15,23,42,0.42)",
         height=340,
-        margin=dict(l=46, r=54, t=72, b=36),
+        margin=dict(l=46, r=58, t=72, b=36),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11)),
-        yaxis=dict(title="Sorgu", fixedrange=True, gridcolor="rgba(148,163,184,0.12)"),
-        yaxis2=dict(title="Gecikme (ms)", overlaying="y", side="right", fixedrange=True, showgrid=False),
+        yaxis=dict(
+            title="Sorgu (Adet)",
+            fixedrange=True,
+            rangemode="tozero",
+            range=[0, max_req],
+            dtick=req_dtick,
+            tickformat="d",
+            gridcolor="rgba(148,163,184,0.12)",
+        ),
+        yaxis2=dict(
+            title="Yanıt Süresi (sn)",
+            overlaying="y",
+            side="right",
+            fixedrange=True,
+            rangemode="tozero",
+            range=[0, max_sec],
+            ticksuffix=" sn",
+            exponentformat="none",
+            separatethousands=True,
+            showgrid=False,
+        ),
         dragmode=False,
         hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
     )
-    fig.update_xaxes(fixedrange=True)
+    fig.update_xaxes(fixedrange=True, type="category")
     return fig
 
 
@@ -655,20 +692,23 @@ def create_provider_donut_chart(by_provider: Dict[str, int]) -> go.Figure:
 
 
 def create_top_tickers_bar_chart(top_tickers: List[Tuple[str, int]]) -> go.Figure:
-    """En çok sorgulanan BIST hisseleri yatay çubuk grafiği (zoom-kilitli)."""
+    """En çok sorgulanan BIST hisseleri yatay çubuk grafiği (tam sayı eksen, zoom-kilitli)."""
     fig = go.Figure()
+    max_x = 4
     if top_tickers:
         rev = list(reversed(top_tickers[:8]))
+        x_vals = [int(v) for _, v in rev]
+        max_x = max(4, max(x_vals) + 1)
         fig.add_trace(
             go.Bar(
-                x=[int(v) for _, v in rev],
+                x=x_vals,
                 y=[str(k) for k, _ in rev],
                 orientation="h",
                 marker=dict(color="#38BDF8", line=dict(color="#0284C7", width=1)),
-                text=[str(v) for _, v in rev],
+                text=[str(v) for v in x_vals],
                 textposition="outside",
                 textfont=dict(color="#E2E8F0", size=11),
-                hovertemplate="<b>%{y}</b><br>Sorgu: %{x}<extra></extra>",
+                hovertemplate="<b>%{y}</b><br>Sorgu: %{x:d} adet<extra></extra>",
             )
         )
     else:
@@ -676,6 +716,7 @@ def create_top_tickers_bar_chart(top_tickers: List[Tuple[str, int]]) -> go.Figur
             text="Henüz hisse sorgusu yok", xref="paper", yref="paper", x=0.5, y=0.5,
             showarrow=False, font=dict(size=12, color="#94A3B8"),
         )
+    x_dtick = 1 if max_x <= 10 else max(1, math.ceil(max_x / 5))
     fig.update_layout(
         title=dict(text="En Çok Analiz Edilen BIST Hisseleri", font=dict(size=13, color="#F8FAFC"), x=0.02, y=0.96),
         template="plotly_dark",
@@ -683,7 +724,7 @@ def create_top_tickers_bar_chart(top_tickers: List[Tuple[str, int]]) -> go.Figur
         plot_bgcolor="rgba(15,23,42,0.35)",
         height=270,
         margin=dict(l=56, r=32, t=46, b=28),
-        xaxis=dict(fixedrange=True, gridcolor="rgba(148,163,184,0.12)", title=""),
+        xaxis=dict(fixedrange=True, rangemode="tozero", range=[0, max_x], dtick=x_dtick, tickformat="d", gridcolor="rgba(148,163,184,0.12)", title=""),
         yaxis=dict(fixedrange=True, title=""),
         dragmode=False,
         hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
@@ -692,11 +733,12 @@ def create_top_tickers_bar_chart(top_tickers: List[Tuple[str, int]]) -> go.Figur
 
 
 def create_sla_buckets_chart(buckets: Dict[str, int]) -> go.Figure:
-    """Yanıt süresi SLA bantları dağılım grafiği (zoom-kilitli)."""
+    """Yanıt süresi SLA bantları dağılım grafiği (tam sayı eksen, zoom-kilitli)."""
     fig = go.Figure()
     labels = list(buckets.keys())
     vals = [int(buckets[k]) for k in labels]
     colors = ["#10B981", "#38BDF8", "#F59E0B", "#EF4444"]
+    max_y = max(4, (max(vals) + 1) if vals else 4)
     if sum(vals) > 0:
         fig.add_trace(
             go.Bar(
@@ -706,7 +748,7 @@ def create_sla_buckets_chart(buckets: Dict[str, int]) -> go.Figure:
                 text=[str(v) for v in vals],
                 textposition="outside",
                 textfont=dict(color="#E2E8F0", size=11),
-                hovertemplate="<b>%{x}</b><br>Sorgu: %{y}<extra></extra>",
+                hovertemplate="<b>%{x}</b><br>Sorgu: %{y:d} adet<extra></extra>",
             )
         )
     else:
@@ -714,6 +756,7 @@ def create_sla_buckets_chart(buckets: Dict[str, int]) -> go.Figure:
             text="Gecikme verisi bekleniyor", xref="paper", yref="paper", x=0.5, y=0.5,
             showarrow=False, font=dict(size=12, color="#94A3B8"),
         )
+    y_dtick = 1 if max_y <= 10 else max(1, math.ceil(max_y / 5))
     fig.update_layout(
         title=dict(text="Yanıt Süresi SLA Bant Dağılımı", font=dict(size=13, color="#F8FAFC"), x=0.02, y=0.96),
         template="plotly_dark",
@@ -722,7 +765,7 @@ def create_sla_buckets_chart(buckets: Dict[str, int]) -> go.Figure:
         height=270,
         margin=dict(l=40, r=18, t=46, b=36),
         xaxis=dict(fixedrange=True, tickfont=dict(size=10.5)),
-        yaxis=dict(fixedrange=True, gridcolor="rgba(148,163,184,0.12)"),
+        yaxis=dict(fixedrange=True, rangemode="tozero", range=[0, max_y], dtick=y_dtick, tickformat="d", gridcolor="rgba(148,163,184,0.12)"),
         dragmode=False,
         hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
     )

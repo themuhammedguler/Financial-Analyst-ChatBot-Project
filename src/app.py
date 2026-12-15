@@ -3431,11 +3431,15 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
         unsafe_allow_html=True,
     )
 
-    # 6 Kurumsal KPI Kartı
+    # 6 Kurumsal KPI Kartı (1000 ms üstünü otomatik saniye 'sn' cinsinden okunaklı göster)
+    def _fmt_lat(val_ms: float) -> str:
+        v = float(val_ms or 0.0)
+        return f"{v / 1000.0:.2f} sn" if v >= 1000.0 else f"{v:,.0f} ms"
+
     ok1, ok2, ok3, ok4, ok5, ok6 = st.columns(6)
     ok1.metric("Toplam Sorgu", f"{kpis['total_requests']}", delta=f"Hata: {kpis['error_requests']} (%{kpis['error_rate_pct']:.1f})", delta_color="inverse")
-    ok2.metric("P95 Yanıt Süresi", f"{kpis['p95_latency_ms']:,.0f} ms", delta=f"P50: {kpis['p50_latency_ms']:,.0f} ms", delta_color="off")
-    ok3.metric("Ortalama TTFT", f"{kpis['avg_ttft_ms']:,.0f} ms", delta=f"İlk Token Hızı", delta_color="off")
+    ok2.metric("P95 Yanıt Süresi", _fmt_lat(kpis["p95_latency_ms"]), delta=f"P50: {_fmt_lat(kpis['p50_latency_ms'])}", delta_color="off")
+    ok3.metric("Ortalama TTFT", _fmt_lat(kpis["avg_ttft_ms"]), delta="İlk Token Hızı", delta_color="off")
     ok4.metric("Önbellek (Cache)", f"%{kpis['cache_hit_rate_pct']:.1f}", delta="0 ms isabet", delta_color="off")
     ok5.metric("Guard Doğrulama", f"%{kpis['guard_pass_rate_pct']:.1f}", delta=f"{kpis['guard_checked']} denetim", delta_color="off")
     ok6.metric("👍 Memnuniyet", f"%{kpis['satisfaction_rate_pct']:.1f}", delta=f"{kpis['feedback_positive']}👍 / {kpis['feedback_negative']}👎", delta_color="off")
