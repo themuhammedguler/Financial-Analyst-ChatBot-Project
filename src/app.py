@@ -1512,6 +1512,7 @@ if active_module == "💬 AI Analist Terminali":
                 captured_tickers = []
                 rewritten_q = prompt_to_process
                 captured_guard = {}
+                captured_cache_hit = False
 
                 if not in_guard.allowed:
                     full_response = f"🛡️ **Güvenlik Denetimi:** {in_guard.blocked_reason}"
@@ -1566,6 +1567,7 @@ if active_module == "💬 AI Analist Terminali":
                                 captured_tickers = event.get("detected_tickers", [])
                                 rewritten_q = event.get("rewritten_query", prompt_to_process)
                                 captured_guard = event.get("guard_result", {})
+                                captured_cache_hit = bool(event.get("cache_hit", False))
 
                     if full_response.strip():
                         out_guard = validate_financial_output(full_response)
@@ -1586,9 +1588,11 @@ if active_module == "💬 AI Analist Terminali":
                         ticker=captured_tickers[0] if captured_tickers else active_ticker,
                         ttft_ms=live_ttft_ms,
                         total_latency_ms=(time.perf_counter() - live_t0) * 1000.0,
+                        cache_hit=captured_cache_hit,
                         input_chars=len(in_guard.sanitized_text),
                         output_chars=len(full_response),
                         status="ok",
+                        metadata={"guard_passed": bool(captured_guard.get("is_safe", True))},
                     )
 
                 if captured_guard and captured_guard.get("status_badge"):
@@ -3544,7 +3548,7 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
 
         st.divider()
         st.markdown("##### 🔧 Yönetici Operasyon Araçları")
-        adm_c1, adm_c2 = st.columns(2)
+        adm_c1, adm_c2, adm_c3 = st.columns(3)
         with adm_c1:
             if st.button(
                 "♻️ Modal 404 Devre Kesiciyi Sıfırla",
@@ -3560,16 +3564,28 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                 st.rerun()
         with adm_c2:
             if st.button(
-                "♻️ Tüm Dış API Devre Kesicilerini Sıfırla",
+                "♻️ Dış API Devre Kesicilerini Sıfırla",
                 use_container_width=True,
                 disabled=not _ops_is_admin,
-                help="Yahoo Finance, TEFAS, KAP ve TCMB devre kesicilerini CLOSED durumuna getirir.",
+                help="Yahoo Finance, TEFAS, KAP ve TCMB devre kesicilerini sağlıklı duruma getirir.",
                 key="ops_reset_api_breakers",
             ):
                 from src.network import KAP_API_BREAKER, MARKET_DATA_BREAKER, TCMB_API_BREAKER, TEFAS_API_BREAKER
                 for _brk in (MARKET_DATA_BREAKER, TEFAS_API_BREAKER, KAP_API_BREAKER, TCMB_API_BREAKER):
                     _brk.record_success()
                 st.toast("✅ Tüm API devre kesicileri sıfırlandı!")
+                st.rerun()
+        with adm_c3:
+            if st.button(
+                "🧹 24s Hisse Önbelleğini Temizle",
+                use_container_width=True,
+                disabled=not _ops_is_admin,
+                help="24 saatlik hisse bazlı niteliksel özet önbelleğini sıfırlar.",
+                key="ops_clear_qual_cache",
+            ):
+                from src.rag.qualitative_cache import clear_qualitative_cache
+                n_del = clear_qualitative_cache()
+                st.toast(f"🧹 {n_del} önbellek kaydı temizlendi!")
                 st.rerun()
         if not _ops_is_admin:
             st.caption("ℹ️ Devre kesici sıfırlama düğmeleri güvenlik gereği yalnızca **Admin** oturumunda aktiftir (sol alttan giriş yapabilirsiniz).")

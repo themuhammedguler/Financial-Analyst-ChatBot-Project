@@ -543,6 +543,17 @@ def get_system_health_matrix() -> List[Dict[str, str]]:
     else:
         rows.append({"Bileşen": "🗄️ Telemetri & DPO SQLite (WAL)", "Durum": "🟡 Yeni Oluşacak", "Detay": "İlk sorguda otomatik başlatılır"})
 
+    try:
+        from src.rag.qualitative_cache import get_qualitative_cache_stats
+        qc = get_qualitative_cache_stats()
+        rows.append({
+            "Bileşen": "🧠 24s Hisse Niteliksel Önbelleği",
+            "Durum": "🟢 Aktif",
+            "Detay": f"{qc['active_entries']} hisse sıcak · {qc['backend']} (0 GPU maliyeti)",
+        })
+    except Exception:
+        pass
+
     # 5. Circuit Breakers
     for label, brk in (
         ("📈 Yahoo Finance Devre Kesici", MARKET_DATA_BREAKER),

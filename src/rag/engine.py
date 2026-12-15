@@ -1870,21 +1870,58 @@ class FinancialRAGEngine:
         full_answer = ""
         stream_success = False
         streamed_prefix_sent = False
+        qual_cache_hit = False
         last_error = ""
         from src.agents.quant_agent import QuantAgent
         from src.rag.stream_utils import StreamMetricsTracker, ThinkStreamParser
+        from src.rag.qualitative_cache import (
+            get_cached_qualitative_intro,
+            set_cached_qualitative_intro,
+        )
 
         metrics_tracker = StreamMetricsTracker()
         bulletin_prefix = ""
+        qual_period_key = ""
         if use_hybrid_bulletin and live_bundle:
             bulletin_prefix = (
                 self._build_verified_bulletin_header(live_bundle)
                 + f"\n\n### 🧠 {detected_tickers[0]} Analist Değerlendirmesi & Stratejik Görünüm\n\n"
             )
+            qual_period_key = str((live_bundle.get("kap_master") or {}).get("latest_period") or "")
+
+        # 0. ZERO-WAKEUP 24 SAATLİK HİSSE-BAZLI NİTELİKSEL ÖNBELLEK (FinOps Koruma)
+        # Canlı fiyat/RSI/F/K/KAP/TMS29 kararı HER ZAMAN anlık canlı hesaplanır; yalnızca gün içinde
+        # değişmeyen MG LLM niteliksel özeti önbellekten alınarak Modal GPU boşuna uyandırılmaz!
+        if (
+            use_hybrid_bulletin
+            and live_bundle
+            and self.provider in ("colab", "mg_llm", "custom")
+        ):
+            try:
+                cached_qual = get_cached_qualitative_intro(detected_tickers[0], period_key=qual_period_key)
+                if cached_qual and (cached_qual.get("intro_text") or "").strip():
+                    qual_cache_hit = True
+                    yield {"type": "status", "message": "⚡ 24 saatlik hisse önbelleği isabet aldı — canlı fiyat & KAP verileriyle anında sentezleniyor (0 GPU maliyeti)..."}
+                    synthesis_md = self._build_strategic_decision_synthesis(live_bundle)
+                    unified_body = cached_qual["intro_text"].strip() + "\n\n" + synthesis_md
+                    combined = bulletin_prefix + unified_body
+                    cached_think = (cached_qual.get("think_text") or "").strip()
+                    if cached_think:
+                        for t_line in cached_think.split("\n"):
+                            if t_line.strip():
+                                yield {"type": "thought", "content": t_line.strip()}
+                        full_answer = f"<think>\n{cached_think}\n</think>\n{combined}"
+                    else:
+                        full_answer = QuantAgent.ensure_think_block(combined, question, detected_tickers)
+                    yield {"type": "content", "content": combined}
+                    streamed_prefix_sent = True
+                    stream_success = True
+            except Exception as exc:
+                logger.debug("[RAGEngine] Niteliksel önbellek okuma atlandı: %s", exc)
 
         # 1. GERÇEK ZAMANLI TOKEN-BY-TOKEN SSE STREAMING (Gemini + Modal vLLM + SSE Colab + Ollama)
         enable_mg_stream = os.getenv("MG_LLM_ENABLE_STREAMING", "true").strip().lower() in {"1", "true", "yes"}
-        should_try_stream = (not modal_breaker_open) and (
+        should_try_stream = (not stream_success) and (not modal_breaker_open) and (
             (self.provider not in ("colab", "mg_llm", "custom")) or enable_mg_stream
         )
 
@@ -1946,9 +1983,23 @@ class FinancialRAGEngine:
                             LLMProviderHub.mark_modal_endpoint_online(_ep_now)
                         if buffer_mg_bulletin:
                             header_snapshot = self._build_verified_bulletin_header(live_bundle)
-                            qual_intro, _ = self._validate_qualitative_llm_intro(
+                            qual_intro, valid_think = self._validate_qualitative_llm_intro(
                                 live_bundle, raw_streamed, header_snapshot
                             )
+                            # Yalnızca MG LLM'in doğrulamadan geçen özgün niteliksel özetini 24 saatlik önbelleğe al
+                            fallback_ref = ((live_bundle.get("report") or {}).get("fundamental_summary") or "").strip()
+                            if qual_intro and qual_intro != fallback_ref:
+                                try:
+                                    set_cached_qualitative_intro(
+                                        ticker=detected_tickers[0],
+                                        intro_text=qual_intro,
+                                        think_text=valid_think or "",
+                                        period_key=qual_period_key,
+                                        provider=self.provider,
+                                        model=model_to_use,
+                                    )
+                                except Exception as _ce:
+                                    logger.debug("[RAGEngine] Niteliksel önbellek yazma atlandı: %s", _ce)
                             synthesis_md = self._build_strategic_decision_synthesis(live_bundle)
                             unified_body = (
                                 (qual_intro + "\n\n" + synthesis_md) if qual_intro else synthesis_md
@@ -2096,6 +2147,7 @@ class FinancialRAGEngine:
             "detected_tickers": detected_tickers,
             "rewritten_query": rewritten_query,
             "guard_result": guard_result,
+            "cache_hit": qual_cache_hit,
         }
 
     def _clean_local_llm_response(self, text: str) -> str:
