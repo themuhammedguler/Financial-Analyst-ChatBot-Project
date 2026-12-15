@@ -551,8 +551,12 @@ def get_system_health_matrix() -> List[Dict[str, str]]:
         ("🏛️ TCMB Makro Devre Kesici", TCMB_API_BREAKER),
     ):
         st_name = brk.state
-        badge = "🟢 CLOSED" if st_name == "CLOSED" else ("🟡 HALF_OPEN" if st_name == "HALF_OPEN" else "🔴 OPEN (Fallback)")
-        rows.append({"Bileşen": label, "Durum": badge, "Detay": f"Servis: {brk.service_name}"})
+        badge = (
+            "🟢 Sağlıklı (Normal)"
+            if st_name == "CLOSED"
+            else ("🟡 Test Ediliyor" if st_name == "HALF_OPEN" else "🔴 Sigorta Attı (Yedek)")
+        )
+        rows.append({"Bileşen": label, "Durum": badge, "Detay": f"Servis: {brk.service_name} · Devre: {st_name}"})
 
     return rows
 
