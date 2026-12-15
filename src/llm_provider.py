@@ -12,6 +12,7 @@ arasında kesintisiz geçiş ve gerçek zamanlı token akışı (streaming) sağ
 from __future__ import annotations
 
 import logging
+import time
 from typing import Optional, Dict, Any, Tuple
 import requests
 
@@ -66,7 +67,83 @@ MG_LLM_ACTIVE_END_HOUR = int(os.getenv("MG_LLM_END_HOUR", "20"))
 
 
 class LLMProviderHub:
-    """Farklı model sağlayıcılarını (MG LLM Cloudflare->WSL2 Nginx->Tailscale->Colab Gateway ve Gemini) tek çatı altında yöneten fabrika sınıfı."""
+    """Farklı model sağlayıcılarını (MG LLM Modal Serverless / Colab Gateway ve Gemini) tek çatı altında yöneten fabrika sınıfı."""
+
+    # Modal 404 devre kesicisi: Modal uygulaması durdurulmuşsa (HTTP 404 / invalid function call),
+    # Secrets silinmese bile rozet anında "🔴 MG LLM Aktif Değil"e düşer ve boşuna 404 beklenmez.
+    _MODAL_OFFLINE_STATE: Dict[str, Dict[str, Any]] = {}
+    _MODAL_BREAKER_EPOCH: int = 0
+    MODAL_404_COOLDOWN_SECONDS: float = float(os.getenv("MG_LLM_MODAL_404_COOLDOWN", "600"))
+
+    @staticmethod
+    def _normalize_modal_key(endpoint: str) -> str:
+        clean = (endpoint or "").strip().lower().rstrip("/")
+        if clean.endswith("/v1"):
+            clean = clean[:-3]
+        return clean
+
+    @staticmethod
+    def is_modal_not_found_error(exc_or_msg: Any) -> bool:
+        """Modal.com uygulamasının durdurulduğunu gösteren HTTP 404 / invalid function call hatasını tanır."""
+        msg = str(exc_or_msg or "").lower()
+        status_code = getattr(exc_or_msg, "status_code", None)
+        if status_code == 404:
+            return True
+        return any(
+            sig in msg
+            for sig in (
+                "modal-http: invalid function call",
+                "invalid function call",
+                "error code: 404",
+                "status code: 404",
+                "404 not found",
+                "notfounderror",
+            )
+        )
+
+    @classmethod
+    def mark_modal_endpoint_offline(
+        cls,
+        endpoint: str,
+        reason: str = "Modal uygulaması durdurulmuş (HTTP 404)",
+        cooldown_seconds: Optional[float] = None,
+    ) -> None:
+        key = cls._normalize_modal_key(endpoint)
+        if not key:
+            return
+        ttl = cls.MODAL_404_COOLDOWN_SECONDS if cooldown_seconds is None else max(5.0, float(cooldown_seconds))
+        cls._MODAL_OFFLINE_STATE[key] = {
+            "until": time.monotonic() + ttl,
+            "reason": reason,
+        }
+        cls._MODAL_BREAKER_EPOCH += 1
+        logger.warning("[LLMProvider] Modal 404 devre kesicisi açıldı (%s sn): %s — %s", int(ttl), key, reason)
+
+    @classmethod
+    def mark_modal_endpoint_online(cls, endpoint: str) -> None:
+        key = cls._normalize_modal_key(endpoint)
+        if key and key in cls._MODAL_OFFLINE_STATE:
+            cls._MODAL_OFFLINE_STATE.pop(key, None)
+            cls._MODAL_BREAKER_EPOCH += 1
+            logger.info("[LLMProvider] Modal 404 devre kesicisi sıfırlandı (canlı): %s", key)
+
+    @classmethod
+    def get_modal_offline_info(cls, endpoint: str) -> Optional[Dict[str, Any]]:
+        key = cls._normalize_modal_key(endpoint)
+        if not key:
+            return None
+        entry = cls._MODAL_OFFLINE_STATE.get(key)
+        if not entry:
+            return None
+        if time.monotonic() >= float(entry.get("until", 0.0)):
+            cls._MODAL_OFFLINE_STATE.pop(key, None)
+            cls._MODAL_BREAKER_EPOCH += 1
+            return None
+        return entry
+
+    @classmethod
+    def get_modal_breaker_epoch(cls) -> int:
+        return cls._MODAL_BREAKER_EPOCH
 
     @staticmethod
     def _get_secret_or_env(key: str, default: str = "") -> str:
@@ -133,9 +210,23 @@ class LLMProviderHub:
             LLMProviderHub._get_secret_or_env("MG_LLM_MODAL_URL")
         )
 
-        # Maliyet Koruması (Zero-Wakeup): Modal.com scale-to-zero uç noktasına sayfa açılışında
-        # ASLA /health pingi atma; aksi halde keep_alive veya ziyaretler L4 GPU'yu boşa uyandırır!
+        # Maliyet Koruması (Zero-Wakeup) + 404 Devre Kesicisi:
+        # Modal.com scale-to-zero uç noktasına sayfa açılışında ASLA /health pingi atma;
+        # ancak gerçek bir istekte HTTP 404 (durdurulmuş uygulama) tespit edildiyse rozeti
+        # Secrets silinmese bile otomatik "🔴 MG LLM Aktif Değil"e düşür!
         if is_modal_serverless:
+            offline_info = LLMProviderHub.get_modal_offline_info(endpoint)
+            if offline_info:
+                return {
+                    "is_within_schedule": True,
+                    "current_hour_trt": hour_trt,
+                    "active_window_str": "7/24 Serverless",
+                    "endpoint_url": endpoint,
+                    "is_server_online": False,
+                    "ping_message": offline_info.get("reason", "Modal uygulaması durdurulmuş (HTTP 404)"),
+                    "status_badge": MG_LLM_OFFLINE_BADGE,
+                    "mode": "modal_offline_404",
+                }
             return {
                 "is_within_schedule": True,
                 "current_hour_trt": hour_trt,
@@ -153,7 +244,8 @@ class LLMProviderHub:
             # Yalnızca tek bir hızlı /health kontrolü yap (kapalıysa çift timeout ile arayüzü kilitleme)
             try:
                 base_root = endpoint[:-3] if endpoint.endswith("/v1") else endpoint.rstrip("/")
-                h_resp = requests.get(f"{base_root}/health", timeout=max(0.5, float(timeout)))
+                req_timeout = max(0.5, float(timeout))
+                h_resp = requests.get(f"{base_root}/health", timeout=req_timeout)  # nosec B113
                 if h_resp.status_code == 200:
                     is_online = True
                     ping_msg = "MG LLM Canlı Sunucu Aktif"

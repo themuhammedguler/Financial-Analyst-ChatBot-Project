@@ -1830,10 +1830,17 @@ class FinancialRAGEngine:
                 HumanMessage(content=user_msg_text),
             ]
 
+        _ep_now = ""
+        modal_is_target = False
+        modal_breaker_open = False
         if self.provider in ("colab", "mg_llm", "custom"):
             from src.llm_provider import LLMProviderHub
             _ep_now = LLMProviderHub.resolve_mg_llm_endpoint(self.base_url)
-            if ".modal.run" in _ep_now.lower():
+            modal_is_target = ".modal.run" in _ep_now.lower()
+            modal_breaker_open = bool(modal_is_target and LLMProviderHub.get_modal_offline_info(_ep_now))
+            if modal_breaker_open:
+                yield {"type": "status", "message": "🔴 MG LLM Bulut (Modal) kapalı (404) — doğrulanmış KAP & canlı piyasa motoru yanıt üretiyor..."}
+            elif modal_is_target:
                 yield {"type": "status", "message": "⚡ MG LLM Bulut L4 GPU yanıt üretiyor (uykudaysa ilk uyanma ~25–30 sn, sonraki sorular <1 sn)..."}
             else:
                 yield {"type": "status", "message": "⚡ MG LLM finansal analist yanıtı hazırlanıyor ve doğrulanıyor..."}
@@ -1854,6 +1861,7 @@ class FinancialRAGEngine:
 
         full_answer = ""
         stream_success = False
+        streamed_prefix_sent = False
         last_error = ""
         from src.agents.quant_agent import QuantAgent
         from src.rag.stream_utils import StreamMetricsTracker, ThinkStreamParser
@@ -1868,7 +1876,9 @@ class FinancialRAGEngine:
 
         # 1. GERÇEK ZAMANLI TOKEN-BY-TOKEN SSE STREAMING (Gemini + Modal vLLM + SSE Colab + Ollama)
         enable_mg_stream = os.getenv("MG_LLM_ENABLE_STREAMING", "true").strip().lower() in {"1", "true", "yes"}
-        should_try_stream = (self.provider not in ("colab", "mg_llm", "custom")) or enable_mg_stream
+        should_try_stream = (not modal_breaker_open) and (
+            (self.provider not in ("colab", "mg_llm", "custom")) or enable_mg_stream
+        )
 
         if should_try_stream:
             if self.provider not in ("colab", "mg_llm", "custom"):
@@ -1883,7 +1893,6 @@ class FinancialRAGEngine:
                     llm = self.get_llm(model=model_to_use, streaming=True, max_retries=1)
                     raw_streamed = ""
                     streamed_body = ""
-                    streamed_prefix = False
                     think_parser = ThinkStreamParser()
                     invoke_input = colab_messages if colab_messages else formatted_prompt
                     # MG LLM Hibrit Bülten modunda üst tablo anında akar; niteliksel giriş ise
@@ -1895,9 +1904,9 @@ class FinancialRAGEngine:
                     )
 
                     # Doğrulanmış canlı piyasa & KAP tablosunu LLM ilk tokenı üretmeden anında göster (0-300 ms UX)
-                    if bulletin_prefix:
+                    if bulletin_prefix and not streamed_prefix_sent:
                         yield {"type": "content", "content": bulletin_prefix}
-                        streamed_prefix = True
+                        streamed_prefix_sent = True
 
                     for chunk in llm.stream(invoke_input):
                         raw_c = chunk.content if hasattr(chunk, "content") else chunk
@@ -1924,6 +1933,9 @@ class FinancialRAGEngine:
                                 yield {"type": "content", "content": delta}
 
                     if raw_streamed.strip() and streamed_body.strip():
+                        if modal_is_target:
+                            from src.llm_provider import LLMProviderHub
+                            LLMProviderHub.mark_modal_endpoint_online(_ep_now)
                         if buffer_mg_bulletin:
                             header_snapshot = self._build_verified_bulletin_header(live_bundle)
                             qual_intro, _ = self._validate_qualitative_llm_intro(
@@ -1934,7 +1946,7 @@ class FinancialRAGEngine:
                                 (qual_intro + "\n\n" + synthesis_md) if qual_intro else synthesis_md
                             )
                             yield {"type": "content", "content": unified_body}
-                            combined = (bulletin_prefix if streamed_prefix else "") + unified_body
+                            combined = (bulletin_prefix if streamed_prefix_sent else "") + unified_body
                         else:
                             extra_verdict = ""
                             if use_hybrid_bulletin and live_bundle:
@@ -1946,17 +1958,25 @@ class FinancialRAGEngine:
                                 if needs_depth:
                                     extra_verdict = "\n\n" + self._build_strategic_decision_synthesis(live_bundle)
                                     yield {"type": "content", "content": extra_verdict}
-                            combined = (bulletin_prefix if streamed_prefix else "") + streamed_body + extra_verdict
+                            combined = (bulletin_prefix if streamed_prefix_sent else "") + streamed_body + extra_verdict
                         full_answer = QuantAgent.ensure_think_block(combined, question, detected_tickers)
                         stream_success = True
                         break
                 except Exception as e:
                     last_error = str(e)
+                    if modal_is_target:
+                        from src.llm_provider import LLMProviderHub
+                        if LLMProviderHub.is_modal_not_found_error(e):
+                            LLMProviderHub.mark_modal_endpoint_offline(
+                                _ep_now, reason="Modal uygulaması durdurulmuş (HTTP 404)"
+                            )
+                            modal_breaker_open = True
+                            break
                     logger.debug("[RAGEngine] Model '%s' streaming hatası, senkron fallback deneniyor: %s", model_to_use, e)
                     continue
 
         # Colab / Özel JSON sunucusu veya streaming kesintisi için doğrudan senkron çağrı
-        if not stream_success:
+        if not stream_success and not modal_breaker_open:
             for model_to_use in models_to_try:
                 try:
                     llm = self.get_llm(model=model_to_use, streaming=False, max_retries=1)
@@ -1965,6 +1985,9 @@ class FinancialRAGEngine:
                     raw_c = res.content if hasattr(res, "content") else res
                     ans = extract_text_from_content(raw_c)
                     if ans and ans.strip():
+                        if modal_is_target:
+                            from src.llm_provider import LLMProviderHub
+                            LLMProviderHub.mark_modal_endpoint_online(_ep_now)
                         # finish_reason denetimi (Token tavanına takılma kontrolü)
                         finish_reason = None
                         if hasattr(res, "response_metadata") and isinstance(res.response_metadata, dict):
@@ -1999,14 +2022,26 @@ class FinancialRAGEngine:
                                     yield {"type": "thought", "content": t_line.strip()}
 
                         full_answer = ans
-                        yield {"type": "content", "content": ans}
+                        if streamed_prefix_sent and bulletin_prefix and bulletin_prefix.strip() in visible_body:
+                            rest_body = visible_body.split(bulletin_prefix.strip(), 1)[-1].lstrip()
+                            yield {"type": "content", "content": rest_body}
+                        else:
+                            yield {"type": "content", "content": ans}
                         stream_success = True
                         break
                 except Exception as sync_e:
                     last_error = str(sync_e)
+                    if modal_is_target:
+                        from src.llm_provider import LLMProviderHub
+                        if LLMProviderHub.is_modal_not_found_error(sync_e):
+                            LLMProviderHub.mark_modal_endpoint_offline(
+                                _ep_now, reason="Modal uygulaması durdurulmuş (HTTP 404)"
+                            )
+                            modal_breaker_open = True
+                            break
                     continue
 
-        # MG LLM (Laptop -> Colab) kapalıysa veya model boş döndüyse kesintisiz doğrulanmış yanıt üret
+        # MG LLM (Modal / Colab) kapalıysa veya model boş döndüyse kesintisiz doğrulanmış yanıt üret
         if not stream_success and (self.provider in ("colab", "mg_llm", "custom") or use_hybrid_bulletin):
             if use_hybrid_bulletin and live_bundle:
                 fallback_ans = self._compose_hybrid_bulletin(live_bundle, "", question)
@@ -2019,7 +2054,12 @@ class FinancialRAGEngine:
                         if t_line.strip():
                             yield {"type": "thought", "content": t_line.strip()}
                 full_answer = fallback_ans
-                yield {"type": "content", "content": fallback_ans}
+                vis_fb = re.sub(r"<think>.*?</think>", "", fallback_ans, flags=re.DOTALL | re.IGNORECASE).strip()
+                if streamed_prefix_sent and bulletin_prefix and bulletin_prefix.strip() in vis_fb:
+                    rest_fb = vis_fb.split(bulletin_prefix.strip(), 1)[-1].lstrip()
+                    yield {"type": "content", "content": rest_fb}
+                else:
+                    yield {"type": "content", "content": fallback_ans}
                 stream_success = True
 
         if not stream_success:

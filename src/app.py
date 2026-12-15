@@ -750,8 +750,8 @@ def load_report_generator():
 
 
 @st.cache_data(ttl=60, show_spinner=False)
-def get_cached_mg_llm_status(base_url: Optional[str]) -> Dict[str, Any]:
-    """MG LLM /health durumunu 60 sn önbellekli ve 1.5 sn kısa timeout ile sorgular."""
+def get_cached_mg_llm_status(base_url: Optional[str], breaker_epoch: int = 0) -> Dict[str, Any]:
+    """MG LLM /health durumunu 60 sn önbellekli ve 1.5 sn kısa timeout ile sorgular (404 devre kesicisi anında geçersiz kılar)."""
     from src.llm_provider import LLMProviderHub
 
     return LLMProviderHub.get_mg_llm_schedule_status(
@@ -1088,7 +1088,7 @@ with st.sidebar:
         custom_base_url = None
 
     if active_module == "💬 AI Analist Terminali" and provider_choice == "mg_llm":
-        mg_schedule_info = get_cached_mg_llm_status(custom_base_url)
+        mg_schedule_info = get_cached_mg_llm_status(custom_base_url, LLMProviderHub.get_modal_breaker_epoch())
     else:
         mg_schedule_info = LLMProviderHub.get_mg_llm_schedule_status(base_url=custom_base_url, check_live=False)
 
