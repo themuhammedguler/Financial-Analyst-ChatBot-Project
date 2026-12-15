@@ -3,6 +3,7 @@ import sys
 import time
 import json
 import io
+import html as html_lib
 import base64
 from typing import Optional, List, Dict, Any
 from pathlib import Path
@@ -749,6 +750,97 @@ def load_report_generator():
     return FundamentalReportGenerator()
 
 
+@st.dialog("🔐 BIST Analytics — Hesap Erişimi")
+def _render_auth_dialog() -> None:
+    """Modern ortalanmış Giriş Yap / Hesap Oluştur penceresi."""
+    st.markdown(
+        """
+        <div style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.78));
+                    border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 12px;
+                    padding: 14px 16px; margin-bottom: 14px;">
+            <div style="font-size: 0.96rem; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">
+                Kurumsal BIST Araştırma Hesabı
+            </div>
+            <div style="font-size: 0.78rem; color: #94A3B8; line-height: 1.45;">
+                İzleme listenizi, portföyünüzü ve analiz notlarınızı hesabınıza bağlayın.
+                Misafir oturumundaki mevcut verileriniz giriş yapınca otomatik aktarılır.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    tab_login, tab_register = st.tabs(["🔑 Giriş Yap", "✨ Kayıt Ol"])
+    curr_guest_id = (st.session_state.get("auth_user") or {}).get("user_id", "")
+
+    with tab_login:
+        with st.form("modal_login_form", clear_on_submit=False):
+            login_user = st.text_input(
+                "Kullanıcı Adı",
+                placeholder="ör. molymen",
+                key="modal_login_username",
+            )
+            login_pass = st.text_input(
+                "Parola",
+                type="password",
+                placeholder="Parolanızı girin",
+                key="modal_login_password",
+            )
+            submitted_login = st.form_submit_button(
+                "🔑 Giriş Yap",
+                type="primary",
+                use_container_width=True,
+            )
+            if submitted_login:
+                ok_l, msg_l, u_obj = authenticate_user(login_user, login_pass)
+                if ok_l and u_obj:
+                    migrate_guest_data_to_user(curr_guest_id, u_obj["user_id"])
+                    st.session_state.auth_user = u_obj
+                    st.toast(f"✅ Hoş geldin, {u_obj['username']}!")
+                    st.rerun()
+                else:
+                    st.error(msg_l)
+        st.caption("🔒 5 hatalı denemede 60 saniye otomatik brute-force koruması uygulanır.")
+
+    with tab_register:
+        with st.form("modal_register_form", clear_on_submit=False):
+            reg_user = st.text_input(
+                "Kullanıcı Adı",
+                placeholder="3–32 karakter (harf, rakam, _, ., -)",
+                key="modal_reg_username",
+            )
+            reg_pass = st.text_input(
+                "Parola",
+                type="password",
+                placeholder="En az 6 karakter",
+                key="modal_reg_password",
+            )
+            reg_pass2 = st.text_input(
+                "Parola (Tekrar)",
+                type="password",
+                placeholder="Parolanızı doğrulayın",
+                key="modal_reg_password_confirm",
+            )
+            submitted_reg = st.form_submit_button(
+                "✨ Hesap Oluştur ve Başla",
+                type="primary",
+                use_container_width=True,
+            )
+            if submitted_reg:
+                if reg_pass != reg_pass2:
+                    st.error("Girdiğiniz parolalar eşleşmiyor. Lütfen kontrol edin.")
+                else:
+                    ok_r, msg_r, u_obj = register_user(reg_user, reg_pass)
+                    if ok_r and u_obj:
+                        migrate_guest_data_to_user(curr_guest_id, u_obj["user_id"])
+                        st.session_state.auth_user = u_obj
+                        st.toast(f"🎉 Hesap oluşturuldu! Hoş geldin, {u_obj['username']}.")
+                        st.rerun()
+                    else:
+                        st.error(msg_r)
+        st.caption("🛡️ Parolalar PBKDF2-SHA256 (260.000 tur) ile şifrelenerek saklanır.")
+
+
 @st.cache_data(ttl=60, show_spinner=False)
 def get_cached_mg_llm_status(base_url: Optional[str], breaker_epoch: int = 0) -> Dict[str, Any]:
     """MG LLM /health durumunu 60 sn önbellekli ve 1.5 sn kısa timeout ile sorgular (404 devre kesicisi anında geçersiz kılar)."""
@@ -1004,36 +1096,10 @@ with st.sidebar:
     </div>
     """, unsafe_allow_html=True)
 
-    # 👤 HAFİF DAHİLİ AUTH + TEK TIKLA MİSAFİR MODU (Plan 10)
+    # 👤 Oturum başlatma (Görsel hesap kartı sol menünün en altında konumlandırılır)
     if "auth_user" not in st.session_state:
         st.session_state.auth_user = create_guest_session()
     _curr_user = st.session_state.auth_user
-    _user_badge = f"👤 {_curr_user['username']}" if not _curr_user.get("is_guest") else "👤 Misafir Modu (Giriş Yap)"
-    with st.expander(_user_badge, expanded=False):
-        if _curr_user.get("is_guest"):
-            auth_mode = st.radio("İşlem", ["Giriş Yap", "Kayıt Ol"], horizontal=True, key="sb_auth_mode", label_visibility="collapsed")
-            with st.form("sb_auth_form", clear_on_submit=False):
-                u_in = st.text_input("Kullanıcı Adı", placeholder="ör. analist_mg", key="sb_auth_user")
-                p_in = st.text_input("Parola", type="password", placeholder="En az 6 karakter", key="sb_auth_pass")
-                if st.form_submit_button("🔓 Devam Et", use_container_width=True):
-                    guest_id = _curr_user.get("user_id", "")
-                    if auth_mode == "Giriş Yap":
-                        ok_a, msg_a, u_obj = authenticate_user(u_in, p_in)
-                    else:
-                        ok_a, msg_a, u_obj = register_user(u_in, p_in)
-                    if ok_a and u_obj:
-                        migrate_guest_data_to_user(guest_id, u_obj["user_id"])
-                        st.session_state.auth_user = u_obj
-                        st.toast(f"✅ Hoş geldin, {u_obj['username']}!")
-                        st.rerun()
-                    else:
-                        st.error(msg_a)
-            st.caption("Kayıt olmadan misafir olarak tüm özellikleri kullanmaya devam edebilirsiniz.")
-        else:
-            st.caption(f"Oturum: **{_curr_user['username']}** (`{_curr_user.get('role', 'user')}`)")
-            if st.button("🚪 Çıkış Yap (Misafir Moduna Dön)", use_container_width=True, key="sb_logout_btn"):
-                st.session_state.auth_user = create_guest_session()
-                st.rerun()
 
     # 🧭 1. ANA NAVİGASYON MENÜSÜ (Başlık ve Check/Daire Yok: Olduğumuz Menü Aydınlık, Diğerleri Karanlık)
     MENU_OPTIONS = [
@@ -1105,11 +1171,65 @@ with st.sidebar:
         st.rerun()
 
     # BIST-Trend-Forecaster Köprü Linki
-    st.markdown(f'''<div style="text-align: center; margin-top: 8px;">
+    st.markdown(f'''<div style="text-align: center; margin-top: 8px; margin-bottom: 12px;">
 <a href="{FORECASTER_BASE_URL}/?ticker={active_ticker if active_ticker != "BIST" else ""}" target="_blank" style="display: block; background: #172554; color: #93C5FD; padding: 7px 10px; border-radius: 6px; text-decoration: none; font-size: 0.78rem; font-weight: 600; border: 1px solid rgba(56, 189, 248, 0.25);">
 BIST-Trend-Forecaster ↗
 </a>
 </div>''', unsafe_allow_html=True)
+
+    # 👤 SOL ALT HESAP & GİRİŞ KARTI (Claude / ChatGPT tarzı alt hesap alanı + ortalanmış modal)
+    if _curr_user.get("is_guest"):
+        st.markdown(
+            """
+            <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
+                        background:rgba(15, 23, 42, 0.72); border:1px solid rgba(148, 163, 184, 0.18);
+                        border-radius:10px;">
+                <div style="width:32px; height:32px; border-radius:50%; background:rgba(56, 189, 248, 0.14);
+                            border:1px solid rgba(56, 189, 248, 0.35); color:#38BDF8; font-weight:700;
+                            font-size:0.85rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    M
+                </div>
+                <div style="min-width:0; line-height:1.25;">
+                    <div style="font-size:0.80rem; font-weight:600; color:#E2E8F0;">Misafir Modu</div>
+                    <div style="font-size:0.69rem; color:#94A3B8;">Yerel oturum aktif</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("🔐 Giriş Yap / Kayıt Ol", use_container_width=True, key="sb_open_auth_dialog", type="primary"):
+            _render_auth_dialog()
+    else:
+        _safe_uname = html_lib.escape(str(_curr_user.get("username", "Kullanıcı")))
+        _initial = html_lib.escape((str(_curr_user.get("username", "U")).strip()[:1] or "U").upper())
+        _is_adm = str(_curr_user.get("role", "user")).lower() == "admin"
+        _role_badge = (
+            "<span style='background:rgba(16,185,129,0.16); color:#34D399; border:1px solid rgba(16,185,129,0.35); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ADMIN</span>"
+            if _is_adm
+            else "<span style='background:rgba(56,189,248,0.14); color:#38BDF8; border:1px solid rgba(56,189,248,0.30); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ÜYE</span>"
+        )
+        st.markdown(
+            f"""
+            <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
+                        background:rgba(15, 23, 42, 0.85); border:1px solid rgba(16, 185, 129, 0.28);
+                        border-radius:10px;">
+                <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#0EA5E9,#10B981);
+                            color:#FFFFFF; font-weight:700; font-size:0.86rem;
+                            display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    {_initial}
+                </div>
+                <div style="min-width:0; line-height:1.3;">
+                    <div style="font-size:0.82rem; font-weight:700; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{_safe_uname}</div>
+                    <div>{_role_badge}</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("🚪 Çıkış Yap", use_container_width=True, key="sb_logout_btn"):
+            st.session_state.auth_user = create_guest_session()
+            st.toast("👋 Misafir moduna dönüldü.")
+            st.rerun()
 
 # RAG motoru diğer sekmeleri yavaşlatmamak için yalnızca AI Analist Terminali'nde soru sorulduğunda lazy-load edilir.
 
