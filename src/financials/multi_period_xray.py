@@ -67,7 +67,7 @@ def get_standard_comparison_warning(ticker_a: str, ticker_b: str) -> Optional[st
     sb = hb.get("accounting_standard", "TMS29")
     if sa != sb:
         return (
-            f"⚠️ **Muhasebe Standardı Farkı Uyarısı:** **{ticker_a.upper()}** `{sa}` standardında, "
+            f"**Muhasebe Standardı Farkı Uyarısı:****{ticker_a.upper()}**`{sa}` standardında, "
             f"**{ticker_b.upper()}** ise `{sb}` standardında raporlama yapmaktadır. "
             "Enflasyon muhasebesi (TMS 29) uygulayan sanayi şirketleri ile nominal BDDK bankaları "
             "arasında Net Kâr ve ROE kıyaslaması yapılırken bu metodoloji farkı mutlaka gözetilmelidir."

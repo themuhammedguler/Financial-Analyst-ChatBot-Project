@@ -103,13 +103,13 @@ class HallucinationGuard:
 
         if score == 1.0:
             if has_pdf_source:
-                badge = f"🛡️ %100 Resmi KAP Raporuyla Doğrulandı ({verified_count}/{total} Finansal Veri)"
+                badge = f"%100 Resmi KAP Raporuyla Doğrulandı ({verified_count}/{total} Finansal Veri)"
             else:
-                badge = f"🛡️ %100 Canlı Piyasa, KAP & Kantitatif Veriyle Doğrulandı ({verified_count}/{total} Finansal Veri)"
+                badge = f"%100 Canlı Piyasa, KAP & Kantitatif Veriyle Doğrulandı ({verified_count}/{total} Finansal Veri)"
         elif score >= 0.80:
-            badge = f"✓ Yüksek Güvenilirlik ({verified_count}/{total} Doğrulandı)"
+            badge = f"Yüksek Güvenilirlik ({verified_count}/{total} Doğrulandı)"
         else:
-            badge = f"⚠️ Dikkat: Bazı Rakamlar Doğrulanamadı ({len(unverified)} Şüpheli Veri)"
+            badge = f"Dikkat: Bazı Rakamlar Doğrulanamadı ({len(unverified)} Şüpheli Veri)"
 
         return {
             "groundedness_score": score,

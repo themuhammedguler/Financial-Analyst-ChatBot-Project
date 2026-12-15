@@ -244,7 +244,7 @@ class FundQuantAgent:
                         if corr >= 0.78 or len(common_holdings) >= 3:
                             common_txt = f" (Ortak büyük pozisyonlar: {', '.join(common_holdings[:5])})" if common_holdings else ""
                             overlap_warnings.append(
-                                f"⚠️ Yüksek Örtüşme & Konsantrasyon: {c1} ve {c2} arasında yüksek korelasyon (r={corr:.2f}){common_txt}. "
+                                f"Yüksek Örtüşme & Konsantrasyon: {c1} ve {c2} arasında yüksek korelasyon (r={corr:.2f}){common_txt}. "
                                 f"Sepette aynı coğrafya/sektör riskini çift sayıyor olabilirsiniz."
                             )
 
@@ -370,7 +370,7 @@ class FundQuantAgent:
             return ""
 
         lines = [
-            "### 💼 Doğrulanmış TEFAS Yatırım Fonu Kantitatif Karnesi (FundQuantAgent)",
+            "### Doğrulanmış TEFAS Yatırım Fonu Kantitatif Karnesi (FundQuantAgent)",
             "",
             "| Fon | Kategori | Risk | 1Y Brüt (TL) | Stopaj Sonrası Net | 1Y USD Reel | Volatilite | Sharpe | Max Drawdown | Yön. Ücreti |",
             "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -397,6 +397,6 @@ class FundQuantAgent:
             lines.append("")
             lines.extend(comp["overlap_warnings"])
         if comp["diversification_note"]:
-            lines.append(f"\n> 💡 **Kurumsal Portföy Değerlendirmesi:** {comp['diversification_note']}")
+            lines.append(f"\n> **Kurumsal Portföy Değerlendirmesi:**{comp['diversification_note']}")
 
         return "\n".join(lines)

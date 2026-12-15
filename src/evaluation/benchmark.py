@@ -80,7 +80,7 @@ class RAGBenchmark:
         """Tüm benchmark veri setini çalıştırır ve kurumsal kalite raporu üretir."""
         test_dataset = dataset or GOLDEN_FINANCIAL_DATASET
         print(f"\n=======================================================")
-        print(f"🚀 BIST Finansal RAG Benchmark Başlatılıyor ({len(test_dataset)} Test Senaryosu)")
+        print(f"BIST Finansal RAG Benchmark Başlatılıyor ({len(test_dataset)} Test Senaryosu)")
         print(f"=======================================================\n")
 
         results = []
@@ -129,7 +129,7 @@ class RAGBenchmark:
             json.dump(report, f, ensure_ascii=False, indent=2)
 
         print(f"\n=======================================================")
-        print(f"📊 BENCHMARK SONUÇLARI (HALÜSİNASYON & GÜVENİLİRLİK KARNESİ)")
+        print(f"BENCHMARK SONUÇLARI (HALÜSİNASYON & GÜVENİLİRLİK KARNESİ)")
         print(f"=======================================================")
         print(f"● Sadakat / Doğruluk Oranı (Faithfulness): {report['summary_metrics']['faithfulness_percent']}")
         print(f"● Halüsinasyon Oranı (Hallucination Rate): {report['summary_metrics']['hallucination_percent']}")

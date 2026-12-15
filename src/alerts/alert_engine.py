@@ -152,16 +152,16 @@ _TR_MAP = str.maketrans({"İ": "i", "I": "ı", "Ş": "ş", "Ğ": "ğ", "Ü": "ü
 def classify_kap_materiality(title: str, summary: str = "") -> Tuple[str, str]:
     """
     KAP bildirimini önem derecesine göre sınıflandırır.
-    Returns: `(level, badge)` -> `("HIGH", "🔴 YÜKSEK ETKİ KAP") | ("MEDIUM", "🟡 ÖDA / KAP") | ("LOW", "⚪ RUTİN")`
+    Returns: `(level, badge)` -> `("HIGH", "YÜKSEK ETKİ KAP") | ("MEDIUM", "ÖDA / KAP") | ("LOW", "RUTİN")`
     """
     text = f"{title or ''} {summary or ''}".translate(_TR_MAP).lower()
     if any(noise in text for noise in _LOW_NOISE_TERMS):
-        return "LOW", "⚪ RUTİN KAP"
+        return "LOW", "RUTİN KAP"
     if any(term in text for term in _HIGH_MATERIALITY_TERMS):
-        return "HIGH", "🔴 YÜKSEK ETKİ KAP"
+        return "HIGH", "YÜKSEK ETKİ KAP"
     if "özel durum" in text or "açıklama" in text:
-        return "MEDIUM", "🟡 ÖDA / KAP"
-    return "LOW", "⚪ RUTİN KAP"
+        return "MEDIUM", "ÖDA / KAP"
+    return "LOW", "RUTİN KAP"
 
 
 def summarize_alert_impact(
@@ -269,17 +269,17 @@ def evaluate_alerts(
 
             checks: List[Tuple[str, str, str]] = []
             if rule.price_above is not None and price >= rule.price_above:
-                checks.append(("price_above", f"🎯 Hedef Fiyat Üstü ({price:.2f} >= {rule.price_above:.2f} TL)", "🟢 FİYAT KIRILIMI"))
+                checks.append(("price_above", f"Hedef Fiyat Üstü ({price:.2f} >= {rule.price_above:.2f} TL)", "FİYAT KIRILIMI"))
             if rule.price_below is not None and price <= rule.price_below:
-                checks.append(("price_below", f"⚠️ Destek Fiyat Altı ({price:.2f} <= {rule.price_below:.2f} TL)", "🔴 DESTEK KIRILIMI"))
+                checks.append(("price_below", f"Destek Fiyat Altı ({price:.2f} <= {rule.price_below:.2f} TL)", "DESTEK KIRILIMI"))
             if rule.daily_change_abs_pct > 0 and abs(chg_pct) >= rule.daily_change_abs_pct:
                 direction = "Yükseliş" if chg_pct > 0 else "Düşüş"
-                checks.append(("daily_move", f"⚡ Sert Günlük {direction} (%{chg_pct:+.2f})", "🟠 VOLATİLİTE ALARMI"))
+                checks.append(("daily_move", f"Sert Günlük {direction} (%{chg_pct:+.2f})", "VOLATİLİTE ALARMI"))
             if isinstance(rsi, (int, float)):
                 if float(rsi) <= rule.rsi_oversold:
-                    checks.append(("rsi_oversold", f"📉 RSI Aşırı Satım Bölgesi (RSI={float(rsi):.1f} <= {rule.rsi_oversold:.0f})", "🟢 RSI FIRSAT"))
+                    checks.append(("rsi_oversold", f"RSI Aşırı Satım Bölgesi (RSI={float(rsi):.1f} <= {rule.rsi_oversold:.0f})", "RSI FIRSAT"))
                 elif float(rsi) >= rule.rsi_overbought:
-                    checks.append(("rsi_overbought", f"📈 RSI Aşırı Alım Bölgesi (RSI={float(rsi):.1f} >= {rule.rsi_overbought:.0f})", "🟠 RSI AŞIRI ALIM"))
+                    checks.append(("rsi_overbought", f"RSI Aşırı Alım Bölgesi (RSI={float(rsi):.1f} >= {rule.rsi_overbought:.0f})", "RSI AŞIRI ALIM"))
 
             for code, headline, badge in checks:
                 cd_key = f"{sym}:{code}"

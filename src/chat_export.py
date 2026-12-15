@@ -44,8 +44,8 @@ def resolve_export_ticker_scope(
         if msg.get("ticker"):
             _add(str(msg.get("ticker")))
         content = str(msg.get("content") or "")
-        # Önce başlık desenine bak: "📊 ASELS (Aselsan)" veya "### 🧠 ASELS"
-        for m in re.finditer(r"(?:📊|🧠)\s*([A-Z]{4,5})\b", content):
+        # Önce başlık desenine bak: "### ASELS (Aselsan)" veya "### ASELS Analist"
+        for m in re.finditer(r"(?:^|\n)#{2,4}\s*([A-Z]{4,5})\s*(?:\(|Analist)", content):
             _add(m.group(1))
         low = content.translate(_tr_map).lower()
         for tkr, comp in TICKER_TO_COMPANY.items():
@@ -72,7 +72,7 @@ def export_chat_history_markdown(
     total_turns = sum(1 for m in messages if m.get("role") == "user")
 
     lines = [
-        f"# 📊 BIST Finansal Araştırma & Sohbet Raporu",
+        f"# BIST Finansal Araştırma & Sohbet Raporu",
         f"**Oluşturulma Tarihi:** {now_str}  ",
         f"**Odak Şirket / Kapsam:** {clean_ticker}  ",
         f"**Soru & Yanıt Seansı:** {total_turns} Adet İnceleme  ",
@@ -80,7 +80,7 @@ def export_chat_history_markdown(
         "",
         "---",
         "",
-        "## 📑 Sohbet & Analiz Akışı",
+        "## Sohbet & Analiz Akışı",
         ""
     ]
 
@@ -90,18 +90,18 @@ def export_chat_history_markdown(
         content = msg.get("content", "").strip()
 
         if role == "user":
-            lines.append(f"### 💬 Soru {turn_idx}: Yatırımcı / Kullanıcı")
+            lines.append(f"### Soru {turn_idx}: Yatırımcı / Kullanıcı")
             lines.append(f"> **{content}**")
             lines.append("")
         elif role == "assistant":
             clean_body = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL | re.IGNORECASE).strip()
-            lines.append(f"### 🤖 BIST Finansal Analist Değerlendirmesi")
+            lines.append(f"### BIST Finansal Analist Değerlendirmesi")
             lines.append(clean_body)
             src_list = msg.get("sources") or []
             struct_list = msg.get("structured_sources") or []
             if src_list or struct_list:
                 lines.append("")
-                lines.append("**📌 Referans Alınan KAP Raporları & Canlı Kaynaklar:**")
+                lines.append("**Referans Alınan KAP Raporları & Canlı Kaynaklar:**")
                 for s in src_list[:5]:
                     fn = s.get("file_name") or s.get("file") or ""
                     pg = s.get("page", "-")
@@ -121,7 +121,7 @@ def export_chat_history_markdown(
             turn_idx += 1
 
     lines.extend([
-        "## ⚖️ Yasal Uyarı & Metodoloji",
+        "## Yasal Uyarı & Metodoloji",
         "Bu rapor **BIST Finansal Analist ChatBot** tarafından, Kamuyu Aydınlatma Platformu (KAP) verileri, "
         "finansal dipnotlar ve yfinance piyasa verileri kullanılarak otomatik araştırma amacıyla derlenmiştir. "
         "Burada yer alan analiz, yorum ve değerlendirmeler **kesinlikle yatırım danışmanlığı kapsamında değildir**. "
@@ -284,7 +284,7 @@ def export_chat_history_html(
             return ""
         return (
             "<div style='margin-top:14px; padding:12px 14px; background:#0B1120; border:1px solid #1E293B; border-radius:8px;'>"
-            "<div style='font-size:12px; font-weight:600; color:#38BDF8; margin-bottom:6px;'>📌 Referans Alınan KAP Raporları &amp; Canlı Kaynaklar</div>"
+            "<div style='font-size:12px; font-weight:600; color:#38BDF8; margin-bottom:6px;'>Referans Alınan KAP Raporları &amp; Canlı Kaynaklar</div>"
             "<ul style='margin:0; padding-left:18px;'>" + "".join(items_html) + "</ul></div>"
         )
 
@@ -300,7 +300,7 @@ def export_chat_history_html(
             html_blocks.append(f"""
             <div class="message-card user-card">
                 <div class="card-header">
-                    <span class="user-badge">👤 Soru #{turn_idx}</span>
+                    <span class="user-badge">Soru #{turn_idx}</span>
                     <span class="timestamp">Yatırımcı / Kullanıcı</span>
                 </div>
                 <div class="card-body">
@@ -313,7 +313,7 @@ def export_chat_history_html(
             html_blocks.append(f"""
             <div class="message-card assistant-card">
                 <div class="card-header">
-                    <span class="analyst-badge">🤖 BIST Finansal Analist</span>
+                    <span class="analyst-badge">BIST Finansal Analist</span>
                     <span class="timestamp">KAP & Finansal RAG Motoru</span>
                 </div>
                 <div class="card-body">
@@ -468,9 +468,9 @@ def export_chat_history_html(
             </div>
             <h1>BIST Finansal Araştırma & Sohbet Raporu</h1>
             <div class="meta-info">
-                <span>📅 <strong>Tarih:</strong> {now_str}</span>
-                <span>🏢 <strong>Kapsam:</strong> {clean_ticker}</span>
-                <span>💬 <strong>İnceleme:</strong> {total_turns} Soru-Cevap</span>
+                <span><strong>Tarih:</strong> {now_str}</span>
+                <span><strong>Kapsam:</strong> {clean_ticker}</span>
+                <span><strong>İnceleme:</strong> {total_turns} Soru-Cevap</span>
             </div>
         </div>
 

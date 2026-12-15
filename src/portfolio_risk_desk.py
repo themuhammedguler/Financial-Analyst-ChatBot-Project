@@ -155,7 +155,7 @@ def compute_effective_exposure(holdings: List[Dict[str, Any]]) -> Dict[str, Any]
 
     for sym, fund_list in stock_fund_hits.items():
         overlap_warnings.append(
-            f"🔎 **Hisse–Fon Çakışması ({sym}):** Doğrudan **%{direct_bist[sym]:.1f}** {sym} taşırken "
+            f"**Hisse–Fon Çakışması ({sym}):**Doğrudan **%{direct_bist[sym]:.1f}**{sym} taşırken "
             f"portföyündeki **{', '.join(fund_list)}** fon(lar)ı da ana varlıkları arasında {sym} barındırıyor. "
             "Tek hisse konsantrasyonun nominal görünenden daha yüksektir."
         )
@@ -164,14 +164,14 @@ def compute_effective_exposure(holdings: List[Dict[str, Any]]) -> Dict[str, Any]
         if len(codes) >= 2:
             combined_w = sum(f["weight_pct"] for f in tefas_items if f["symbol"] in codes)
             overlap_warnings.append(
-                f"🔁 **Fon–Fon Benzerliği ({' & '.join(codes)}):** Aynı tema grubunda (`{grp}`) toplam "
+                f"**Fon–Fon Benzerliği ({' & '.join(codes)}):**Aynı tema grubunda (`{grp}`) toplam "
                 f"**%{combined_w:.1f}** ağırlık birikmiş — çeşitlendirme etkisi düşebilir."
             )
 
     if fx_total >= 75.0:
-        overlap_warnings.append(f"💱 **Yüksek Döviz/Emtia Yoğunlaşması (%{fx_total:.1f}):** Reel TL değerlenmesi dönemlerinde portföy performansı baskılanabilir.")
+        overlap_warnings.append(f"**Yüksek Döviz/Emtia Yoğunlaşması (%{fx_total:.1f}):**Reel TL değerlenmesi dönemlerinde portföy performansı baskılanabilir.")
     elif buckets["Yerli BIST Hisse"] >= 80.0:
-        overlap_warnings.append(f"🏛️ **Yüksek BIST Hisse Yoğunlaşması (%{buckets['Yerli BIST Hisse']:.1f}):** Portföyün büyük bölümü BIST piyasa betasına açık; PPF/Altın/Yabancı fon tamponu sınırlı.")
+        overlap_warnings.append(f"**Yüksek BIST Hisse Yoğunlaşması (%{buckets['Yerli BIST Hisse']:.1f}):**Portföyün büyük bölümü BIST piyasa betasına açık; PPF/Altın/Yabancı fon tamponu sınırlı.")
 
     # Sıfır dışı temiz yuvarlama (toplam = 100.0)
     clean_buckets = {k: round(v, 1) for k, v in buckets.items() if v > 0.05}
@@ -480,19 +480,19 @@ def compute_var_cvar_and_stress(
 
     scenarios = [
         {
-            "name": "📉 BIST Sert Düzeltme (%-12)",
+            "name": "BIST Sert Düzeltme (%-12)",
             "impact_pct": round((w_bist * -12.0 + w_for * 1.5 + w_gold * 3.0 + w_ppf * 1.0 + w_oth * 0.5), 2),
         },
         {
-            "name": "💵 USD/TRY Kur Şoku (%+20)",
+            "name": "USD/TRY Kur Şoku (%+20)",
             "impact_pct": round((w_bist * 4.5 + w_for * 19.0 + w_gold * 20.0 + w_ppf * 0.5 + w_oth * 14.0), 2),
         },
         {
-            "name": "🌐 Küresel Teknoloji Satışı (%-15)",
+            "name": "Küresel Teknoloji Satışı (%-15)",
             "impact_pct": round((w_bist * -4.0 + w_for * -15.0 + w_gold * 5.0 + w_ppf * 1.0 + w_oth * -1.5), 2),
         },
         {
-            "name": "🦅 TCMB Şahin Faiz Şoku (+500 bps)",
+            "name": "TCMB Şahin Faiz Şoku (+500 bps)",
             "impact_pct": round((w_bist * -7.5 + w_for * -3.5 + w_gold * -2.0 + w_ppf * 3.5 + w_oth * -3.0), 2),
         },
     ]
@@ -591,9 +591,9 @@ def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
         )
 
     markers = [
-        ("⭐ Mevcut Portföy", risk.get("annual_vol_pct", 0), risk.get("annual_return_pct", 0), "#F59E0B", "star", 16),
-        ("🎯 Max-Sharpe Optimal", opt.get("max_sharpe", {}).get("vol_pct", 0), opt.get("max_sharpe", {}).get("return_pct", 0), "#10B981", "diamond", 14),
-        ("🛡️ Min-Volatilite", opt.get("min_vol", {}).get("vol_pct", 0), opt.get("min_vol", {}).get("return_pct", 0), "#38BDF8", "circle", 13),
+        ("Mevcut Portföy", risk.get("annual_vol_pct", 0), risk.get("annual_return_pct", 0), "# F59E0B", "star", 16),
+        ("Max-Sharpe Optimal", opt.get("max_sharpe", {}).get("vol_pct", 0), opt.get("max_sharpe", {}).get("return_pct", 0), "#10B981", "diamond", 14),
+        ("Min-Volatilite", opt.get("min_vol", {}).get("vol_pct", 0), opt.get("min_vol", {}).get("return_pct", 0), "#38BDF8", "circle", 13),
     ]
     for label, vx, ry, color, sym, sz in markers:
         fig.add_trace(

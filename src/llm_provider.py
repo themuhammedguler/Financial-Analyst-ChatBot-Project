@@ -59,7 +59,7 @@ DEFAULT_LAPTOP_GATEWAY_URL = os.getenv("MG_LLM_GATEWAY_URL", "https://mg-llm.tai
 DEFAULT_COLAB_URL = os.getenv("COLAB_API_URL", DEFAULT_LAPTOP_GATEWAY_URL)
 DEFAULT_LOCAL_MODEL = "qwen2.5:7b"
 MG_LLM_MODEL_ID = "mg-llm-bist-analyst"
-MG_LLM_OFFLINE_BADGE = "🔴 MG LLM Aktif Değil"
+MG_LLM_OFFLINE_BADGE = "MG LLM Aktif Değil"
 
 # MG LLM Laptop Sunucusu Aktif Çalışma Saatleri (Türkiye Saati UTC+3: Varsayılan 12:00 - 20:00)
 MG_LLM_ACTIVE_START_HOUR = int(os.getenv("MG_LLM_START_HOUR", "12"))
@@ -70,7 +70,7 @@ class LLMProviderHub:
     """Farklı model sağlayıcılarını (MG LLM Modal Serverless / Colab Gateway ve Gemini) tek çatı altında yöneten fabrika sınıfı."""
 
     # Modal 404 devre kesicisi: Modal uygulaması durdurulmuşsa (HTTP 404 / invalid function call),
-    # Secrets silinmese bile rozet anında "🔴 MG LLM Aktif Değil"e düşer ve boşuna 404 beklenmez.
+    # Secrets silinmese bile rozet anında "MG LLM Aktif Değil"e düşer ve boşuna 404 beklenmez.
     _MODAL_OFFLINE_STATE: Dict[str, Dict[str, Any]] = {}
     _MODAL_BREAKER_EPOCH: int = 0
     MODAL_404_COOLDOWN_SECONDS: float = float(os.getenv("MG_LLM_MODAL_404_COOLDOWN", "600"))
@@ -213,7 +213,7 @@ class LLMProviderHub:
         # Maliyet Koruması (Zero-Wakeup) + 404 Devre Kesicisi:
         # Modal.com scale-to-zero uç noktasına sayfa açılışında ASLA /health pingi atma;
         # ancak gerçek bir istekte HTTP 404 (durdurulmuş uygulama) tespit edildiyse rozeti
-        # Secrets silinmese bile otomatik "🔴 MG LLM Aktif Değil"e düşür!
+        # Secrets silinmese bile otomatik "MG LLM Aktif Değil"e düşür!
         if is_modal_serverless:
             offline_info = LLMProviderHub.get_modal_offline_info(endpoint)
             if offline_info:
@@ -234,7 +234,7 @@ class LLMProviderHub:
                 "endpoint_url": endpoint,
                 "is_server_online": True,
                 "ping_message": "Modal Serverless L4 (İstek anında uyanır · Boşta $0)",
-                "status_badge": "⚡ MG LLM Bulut (7/24 Hazır)",
+                "status_badge": "MG LLM Bulut (7/24 Hazır)",
                 "mode": "modal_serverless",
             }
 
@@ -253,7 +253,7 @@ class LLMProviderHub:
                 ping_msg = f"Gateway yanıt vermedi ({type(exc).__name__})"
 
         if is_online:
-            status_badge = "🟢 MG LLM Aktif"
+            status_badge = "MG LLM Aktif"
             mode = "live_gateway"
         elif is_within_schedule:
             status_badge = MG_LLM_OFFLINE_BADGE

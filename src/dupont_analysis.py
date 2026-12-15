@@ -236,17 +236,17 @@ def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, A
     if z_score >= 2.90:
         zone = "Güvenli Bölge (Safe Zone)"
         zone_color = "#10B981"
-        badge_html = f'<span style="background:rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:3px 10px; border-radius:9999px; font-weight:700;">🟢 {zone}</span>'
+        badge_html = f'<span style="background:rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
         interpretation = "Finansal dayanıklılık çok yüksek; kısa ve orta vadeli iflas veya temerrüt riski bulunmuyor."
     elif z_score >= 1.80:
         zone = "Gri Bölge (Grey Zone)"
         zone_color = "#F59E0B"
-        badge_html = f'<span style="background:rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:3px 10px; border-radius:9999px; font-weight:700;">🟡 {zone}</span>'
+        badge_html = f'<span style="background:rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
         interpretation = "Finansal yapı dengeli ancak işletme sermayesi ve borç çevirme oranları dikkatle takip edilmeli."
     else:
         zone = "Stres Bölgesi (Distress Zone)"
         zone_color = "#EF4444"
-        badge_html = f'<span style="background:rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:3px 10px; border-radius:9999px; font-weight:700;">🔴 {zone}</span>'
+        badge_html = f'<span style="background:rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
         interpretation = "Yüksek borç yükü ve zayıf kârlılık marjı finansal kırılganlığı artırıyor."
 
     bank_note = ""

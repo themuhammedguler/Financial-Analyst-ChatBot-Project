@@ -160,11 +160,11 @@ class TestKapFeedFeatures:
         assert "kap_url" in first
 
     def test_get_recent_kap_disclosures_filtered_by_ticker(self):
-        feed = get_recent_kap_disclosures(ticker_filter="THYAO")
+        feed = get_recent_kap_disclosures(ticker_filter="THYAO", allow_live=False)
         assert len(feed) >= 1
         assert all(item["ticker"] == "THYAO" for item in feed)
 
     def test_get_recent_kap_disclosures_filtered_by_category(self):
-        feed = get_recent_kap_disclosures(category_filter="Yeni İş İlişkisi")
+        feed = get_recent_kap_disclosures(category_filter="Yeni İş İlişkisi", allow_live=False)
         assert len(feed) >= 1
         assert all("Yeni İş İlişkisi" in item["category"] for item in feed)

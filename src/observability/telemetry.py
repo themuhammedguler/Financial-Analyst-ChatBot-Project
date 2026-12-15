@@ -6,7 +6,7 @@
   SQLite WAL-mode telemetri deposuna atomik olarak kaydeder.
 - `LANGFUSE_PUBLIC_KEY` ve `LANGFUSE_SECRET_KEY` ortam değişkenleri tanımlıysa (ve `langfuse` paketi
   kuruluysa) olayları otomatik olarak Langfuse izleme paneline de iletir.
-- Kullanıcı 👍/👎 geri bildirimlerini `user_feedback` tablosunda saklar ve yeni DPO (Tercih Optimizasyonu)
+- Kullanıcı /geri bildirimlerini `user_feedback` tablosunda saklar ve yeni DPO (Tercih Optimizasyonu)
   eğitim adaylarını JSONL formatında dışa aktarabilir.
 - FastAPI `/metrics` ucu için standart Prometheus text formatında canlı metrik üretir.
 """
@@ -216,7 +216,7 @@ def record_user_feedback(
     db_path: Optional[Path] = None,
 ) -> bool:
     """
-    Kullanıcının 👍 (+1) veya 👎 (-1) geri bildirimini DPO Data Flywheel deposuna kaydeder.
+    Kullanıcının (+1) veya (-1) geri bildirimini DPO Data Flywheel deposuna kaydeder.
     """
     norm_rating = 1 if int(rating) > 0 else -1
     now_iso = datetime.now(timezone.utc).isoformat()

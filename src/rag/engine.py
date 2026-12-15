@@ -614,7 +614,7 @@ class FinancialRAGEngine:
                     detail_bits.append(f"RSI(14): {float(rsi):.1f}")
                 structured_sources.append({
                     "type": "market_data",
-                    "badge": "📈 Canlı Piyasa",
+                    "badge": "Canlı Piyasa",
                     "title": f"Yahoo Finance ({sym}.IS)",
                     "detail": " | ".join(detail_bits),
                     "url": f"https://finance.yahoo.com/quote/{sym}.IS",
@@ -646,7 +646,7 @@ class FinancialRAGEngine:
                         kap_lines.append(f"• [{dt}] ({cat} | {imp}) {title}")
                         structured_sources.append({
                             "type": "kap_live",
-                            "badge": "📰 Canlı KAP",
+                            "badge": "Canlı KAP",
                             "title": f"{sym} — {cat} ({dt})",
                             "detail": title,
                             "url": link,
@@ -685,7 +685,7 @@ class FinancialRAGEngine:
                 ctx_sections.append("\n".join(rep_lines))
                 structured_sources.append({
                     "type": "report",
-                    "badge": "📑 Temel Rapor",
+                    "badge": "Temel Rapor",
                     "title": f"{sym}_latest.json ({rep.get('report_date', '-')})",
                     "detail": f"Duygu: {rep.get('sentiment_label', 'Nötr')} ({rep.get('sentiment_score', 0.0):+.2f}) | Kâr Marjı: {km.get('net_profit_margin_trend', '-')}",
                     "url": "",
@@ -708,7 +708,7 @@ class FinancialRAGEngine:
             ctx_sections.append("\n".join(q_lines))
             structured_sources.append({
                 "type": "quant",
-                "badge": "🧮 Kantitatif Motor",
+                "badge": "Kantitatif Motor",
                 "title": f"DuPont & Altman Z ({sym})",
                 "detail": f"ROE: %{dup['roe_pct']} | Net Marj: %{dup['net_profit_margin_pct']} | Altman Z: {alt['z_score']} ({alt['zone']})",
                 "url": "",
@@ -738,7 +738,7 @@ class FinancialRAGEngine:
                 bundle.setdefault("accounting_standard", std_label)
                 structured_sources.append({
                     "type": "kap_xbrl",
-                    "badge": "🩻 KAP XBRL",
+                    "badge": "KAP XBRL",
                     "title": f"3 Dönemli Bilanço ({sym} · {latest_p} · {std_label})",
                     "detail": xray_txt[:180],
                     "url": (xr.get("periods") or [{}])[-1].get("kap_url", ""),
@@ -944,7 +944,7 @@ class FinancialRAGEngine:
             )
 
         parts = [
-            f"### 📊 {sym} ({comp}) — Doğrulanmış Canlı Piyasa & Temel Göstergeler",
+            f"### {sym} ({comp}) — Doğrulanmış Canlı Piyasa & Temel Göstergeler",
             "| Finansal Gösterge | Güncel Değer |",
             "| :--- | :--- |",
             *rows,
@@ -952,7 +952,7 @@ class FinancialRAGEngine:
 
         if kaps:
             parts.append("")
-            parts.append("#### 📰 Son Canlı KAP Bildirimleri")
+            parts.append("#### Son Canlı KAP Bildirimleri")
             for k in kaps[:3]:
                 dt = k.get("Tarih", "")
                 cat = k.get("Kategori", "KAP")
@@ -1247,11 +1247,11 @@ class FinancialRAGEngine:
         # 4. Net Stratejik Karar & 2 Farklı Yatırımcı Profiline Göre Yol Haritası
         sma_hint = f"**{sma50:.2f} TL (SMA50)**" if isinstance(sma50, (int, float)) else "teknik destek bölgelerine"
         if score >= 30:
-            verdict = "🟢 GÜÇLÜ AL / KADEMELİ BİRİKTİR"
+            verdict = "GÜÇLÜ AL / KADEMELİ BİRİKTİR"
             existing_pos = f"**Elinde {sym} Bulunanlar İçin:** Güçlü reel kârlılık büyümesi ve sağlıklı bilanço yapısı mevcut pozisyonu **korumayı (TUT)** ve trende eşlik etmeyi destekliyor."
             new_entry = f"**Yeni Alım Düşünenler İçin:** Mevcut temel tablo uzun vadeli **kademeli alım** için elverişli; tek fiyattan giriş yerine {sma_hint} yakınına olası geri çekilmelerde 2–3 dilime bölerek maliyetlenmek risk/ödül dengesini iyileştirir."
         elif score >= 8:
-            verdict = "🟡 TUT / SEÇİCİ KADEMELİ İZLE"
+            verdict = "TUT / SEÇİCİ KADEMELİ İZLE"
             rich_val_note = (
                 f"operasyonel büyüme ve bilanço kalitesi çok güçlü olmakla birlikte **{pe:.1f}x F/K** ve **{pb:.2f}x PD/DD** çarpanları yüksek beklentiyi fiyata yansıttığından"
                 if (isinstance(pe, (int, float)) and pe >= 22.0 and isinstance(pb, (int, float)))
@@ -1267,7 +1267,7 @@ class FinancialRAGEngine:
                 f"{sma_hint} destek bandına olası geri çekilmelerde veya yeni çeyrek kârlarıyla çarpan iskontosu oluştukça kademeli giriş yapılması sermaye verimliliğini artırır."
             )
         elif score >= -18:
-            verdict = "🟠 TEMKİNLİ TUT / YENİ ALIMDA BEKLE"
+            verdict = "TEMKİNLİ TUT / YENİ ALIMDA BEKLE"
             existing_pos = (
                 f"**Elinde {sym} Bulunanlar İçin:** Mevcut değerleme/getiri dengesi risksiz PPF (**%{ppf:.1f}**) alternatifine karşı fırsat maliyeti oluşturuyor. "
                 f"Uzun vadeli hikâyeye güvenenler {sma_hint} altındaki kapanışları risk sınırı kabul ederek pozisyon büyüklüğünü kontrollü tutmalı; "
@@ -1278,7 +1278,7 @@ class FinancialRAGEngine:
                 f"daha cazip değerleme iskontosu oluşmadan veya kârlılık ivmesi yeni katalizörle güçlenmeden kenarda beklemek sermayeyi korur."
             )
         else:
-            verdict = "🔴 RİSKLİ / AĞIRLIK AZALT & UZAK DUR"
+            verdict = "RİSKLİ / AĞIRLIK AZALT & UZAK DUR"
             existing_pos = f"**Elinde {sym} Bulunanlar İçin:** Zayıf kârlılık/bilanço sinyalleri ve yüksek alternatif faiz ortamı nedeniyle pozisyonun **azaltılması veya daha güçlü nakit üreten alternatiflere kaydırılması** rasyonel görünmektedir."
             new_entry = f"**Yeni Alım Düşünenler İçin:** Bu finansal görünümle **yeni alım önerilmez**; bilançoda borçluluk düşüşü ve net kâr marjında kalıcı toparlanma görülmeden giriş yapılmamalıdır."
 
@@ -1290,11 +1290,11 @@ class FinancialRAGEngine:
         prof_block = " ".join(kap_sentences + macro_sentences + bal_sentences)
 
         sections = [
-            f"#### 💎 1. Değerleme, Fiyat Konumu & Teknik Görünüm",
+            f"#### 1. Değerleme, Fiyat Konumu & Teknik Görünüm",
             val_block.strip(),
-            f"#### 📈 2. Kârlılık Kalitesi, KAP Bilanço Trendi & Enflasyon/PPF Kıyaslaması",
+            f"#### 2. Kârlılık Kalitesi, KAP Bilanço Trendi & Enflasyon/PPF Kıyaslaması",
             prof_block.strip(),
-            f"#### 🎯 3. Stratejik Analist Kararı & Pozisyon Yönetimi — **{verdict}**",
+            f"#### 3. Stratejik Analist Kararı & Pozisyon Yönetimi — **{verdict}**",
             f"- {existing_pos}\n- {new_entry}",
         ]
         summary_bullets = []
@@ -1385,7 +1385,7 @@ class FinancialRAGEngine:
         sym = bundle.get("ticker", "")
         rep = bundle.get("report") or {}
 
-        lines = [f"### 🧠 {sym} Analist Değerlendirmesi & Stratejik Görünüm"]
+        lines = [f"### {sym} Analist Değerlendirmesi & Stratejik Görünüm"]
         if rep.get("fundamental_summary"):
             lines.append(rep["fundamental_summary"])
         lines.append(FinancialRAGEngine._build_strategic_decision_synthesis(bundle))
@@ -1428,7 +1428,7 @@ class FinancialRAGEngine:
         qual_intro, valid_think = self._validate_qualitative_llm_intro(bundle, llm_raw_commentary, header_md)
         synthesis_md = self._build_strategic_decision_synthesis(bundle)
 
-        parts = [f"### 🧠 {sym} Analist Değerlendirmesi & Stratejik Görünüm"]
+        parts = [f"### {sym} Analist Değerlendirmesi & Stratejik Görünüm"]
         if qual_intro:
             parts.append(qual_intro)
         parts.append(synthesis_md)
@@ -1713,10 +1713,10 @@ class FinancialRAGEngine:
         ve Hallucination Guard doğrulama skoru döner.
         """
         chat_history = chat_history or []
-        yield {"type": "status", "message": "🔍 Soru analiz ediliyor ve hisse parametreleri tespit ediliyor..."}
+        yield {"type": "status", "message": "Soru analiz ediliyor ve hisse parametreleri tespit ediliyor..."}
         rewritten_query = self.rewriter.rewrite(question, chat_history)
 
-        yield {"type": "status", "message": "📚 KAP faaliyet raporları ve dipnotlar taranıyor (FAISS + BM25)..."}
+        yield {"type": "status", "message": "KAP faaliyet raporları ve dipnotlar taranıyor (FAISS + BM25)..."}
         docs = self.retrieve_documents(
             query=rewritten_query,
             company_filter=company_filter,
@@ -1747,9 +1747,9 @@ class FinancialRAGEngine:
             return
 
         if docs:
-            yield {"type": "status", "message": f"📊 {len(docs)} ilgili finansal kaynak bulundu. Bilanço ve dipnotlar sentezleniyor..."}
+            yield {"type": "status", "message": f"{len(docs)} ilgili finansal kaynak bulundu. Bilanço ve dipnotlar sentezleniyor..."}
         else:
-            yield {"type": "status", "message": "📊 Canlı piyasa verileri, son KAP bildirimleri ve kantitatif rasyolar sentezleniyor..."}
+            yield {"type": "status", "message": "Canlı piyasa verileri, son KAP bildirimleri ve kantitatif rasyolar sentezleniyor..."}
 
         context_parts = []
         if analytic_ctx:
@@ -1847,13 +1847,13 @@ class FinancialRAGEngine:
             modal_is_target = ".modal.run" in _ep_now.lower()
             modal_breaker_open = bool(modal_is_target and LLMProviderHub.get_modal_offline_info(_ep_now))
             if modal_breaker_open:
-                yield {"type": "status", "message": "🔴 MG LLM Bulut (Modal) kapalı (404) — doğrulanmış KAP & canlı piyasa motoru yanıt üretiyor..."}
+                yield {"type": "status", "message": "MG LLM Bulut (Modal) kapalı (404) — doğrulanmış KAP & canlı piyasa motoru yanıt üretiyor..."}
             elif modal_is_target:
-                yield {"type": "status", "message": "⚡ MG LLM Bulut L4 GPU yanıt üretiyor (uykudaysa ilk uyanma ~25–30 sn, sonraki sorular <1 sn)..."}
+                yield {"type": "status", "message": "MG LLM Bulut L4 GPU yanıt üretiyor (uykudaysa ilk uyanma ~25–30 sn, sonraki sorular <1 sn)..."}
             else:
-                yield {"type": "status", "message": "⚡ MG LLM finansal analist yanıtı hazırlanıyor ve doğrulanıyor..."}
+                yield {"type": "status", "message": "MG LLM finansal analist yanıtı hazırlanıyor ve doğrulanıyor..."}
         else:
-            yield {"type": "status", "message": "⚡ Finansal analist yanıtı hazırlanıyor ve doğrulanıyor..."}
+            yield {"type": "status", "message": "Finansal analist yanıtı hazırlanıyor ve doğrulanıyor..."}
 
         # Model listesi (Gemini için yedekli fallback, yerel/özel sunucu için doğrudan seçilen model)
         if self.provider == "gemini":
@@ -1885,7 +1885,7 @@ class FinancialRAGEngine:
         if use_hybrid_bulletin and live_bundle:
             bulletin_prefix = (
                 self._build_verified_bulletin_header(live_bundle)
-                + f"\n\n### 🧠 {detected_tickers[0]} Analist Değerlendirmesi & Stratejik Görünüm\n\n"
+                + f"\n\n### {detected_tickers[0]} Analist Değerlendirmesi & Stratejik Görünüm\n\n"
             )
             qual_period_key = str((live_bundle.get("kap_master") or {}).get("latest_period") or "")
 
@@ -1901,7 +1901,7 @@ class FinancialRAGEngine:
                 cached_qual = get_cached_qualitative_intro(detected_tickers[0], period_key=qual_period_key)
                 if cached_qual and (cached_qual.get("intro_text") or "").strip():
                     qual_cache_hit = True
-                    yield {"type": "status", "message": "⚡ 24 saatlik hisse önbelleği isabet aldı — canlı fiyat & KAP verileriyle anında sentezleniyor (0 GPU maliyeti)..."}
+                    yield {"type": "status", "message": "24 saatlik hisse önbelleği isabet aldı — canlı fiyat & KAP verileriyle anında sentezleniyor (0 GPU maliyeti)..."}
                     synthesis_md = self._build_strategic_decision_synthesis(live_bundle)
                     unified_body = cached_qual["intro_text"].strip() + "\n\n" + synthesis_md
                     combined = bulletin_prefix + unified_body
@@ -2123,7 +2123,7 @@ class FinancialRAGEngine:
 
         if not stream_success:
             provider_label = "Gemini API" if self.provider == "gemini" else f"Özel Model Sağlayıcısı ({self.provider})"
-            err_msg = f"\n\n⚠️ {provider_label} yanıt üretirken bir sorunla karşılaştı: {last_error if last_error else 'Kota aşımı veya zaman aşımı'}. Lütfen ayarlarınızı kontrol ediniz."
+            err_msg = f"\n\n{provider_label} yanıt üretirken bir sorunla karşılaştı: {last_error if last_error else 'Kota aşımı veya zaman aşımı'}. Lütfen ayarlarınızı kontrol ediniz."
             full_answer = err_msg
             yield {"type": "content", "content": err_msg}
 
@@ -2321,8 +2321,8 @@ class FinancialRAGEngine:
             """Doğrulanmış temel rapor + deterministik DuPont/Altman bloğunu okunaklı kurumsal bültene dönüştürür."""
             formatted = (
                 ctx_text
-                .replace("--- [DOĞRULANMIŞ TEMEL ARAŞTIRMA RAPORU (", "### 📊 Temel Araştırma Özeti (")
-                .replace("--- [DETERMİNİSTİK FİNANSAL HESAPLAMA (", "### 🧮 Kantitatif Finansal Analiz (")
+                .replace("--- [DOĞRULANMIŞ TEMEL ARAŞTIRMA RAPORU (", "### Temel Araştırma Özeti (")
+                .replace("--- [DETERMİNİSTİK FİNANSAL HESAPLAMA (", "### Kantitatif Finansal Analiz (")
                 .replace(")] ---", ")\n")
                 .replace("] ---", "\n")
                 .replace("• ", "- ")

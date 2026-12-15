@@ -256,8 +256,8 @@ def get_circular_image(img: Image.Image) -> Image.Image:
     circular.putalpha(mask)
     return circular
 
-CHATBOT_AVATAR = "💼"
-PAGE_FAVICON = "📈"
+CHATBOT_AVATAR = None
+PAGE_FAVICON = None
 LOGO_B64 = ""
 
 try:
@@ -279,11 +279,11 @@ try:
         _loaded_img.resize((96, 96)).save(_buffered, format="PNG")
         LOGO_B64 = base64.b64encode(_buffered.getvalue()).decode()
 except Exception:
-    CHATBOT_AVATAR = "💼"
-    PAGE_FAVICON = "📈"
+    CHATBOT_AVATAR = None
+    PAGE_FAVICON = None
 
 ASSISTANT_AVATAR = CHATBOT_AVATAR
-USER_AVATAR = "👤"
+USER_AVATAR = None
 
 # --- SAYFA YAPILANDIRMASI ---
 st.set_page_config(
@@ -758,7 +758,7 @@ def load_report_generator():
     return FundamentalReportGenerator()
 
 
-@st.dialog("🔐 BIST Analytics — Hesap Erişimi")
+@st.dialog("BIST Analytics — Hesap Erişimi")
 def _render_auth_dialog() -> None:
     """Modern ortalanmış Giriş Yap / Hesap Oluştur penceresi."""
     st.markdown(
@@ -778,7 +778,7 @@ def _render_auth_dialog() -> None:
         unsafe_allow_html=True,
     )
 
-    tab_login, tab_register = st.tabs(["🔑 Giriş Yap", "✨ Kayıt Ol"])
+    tab_login, tab_register = st.tabs(["Giriş Yap", "Kayıt Ol"])
     curr_guest_id = (st.session_state.get("auth_user") or {}).get("user_id", "")
 
     with tab_login:
@@ -795,7 +795,7 @@ def _render_auth_dialog() -> None:
                 key="modal_login_password",
             )
             submitted_login = st.form_submit_button(
-                "🔑 Giriş Yap",
+                "Giriş Yap",
                 type="primary",
                 use_container_width=True,
             )
@@ -804,11 +804,11 @@ def _render_auth_dialog() -> None:
                 if ok_l and u_obj:
                     migrate_guest_data_to_user(curr_guest_id, u_obj["user_id"])
                     st.session_state.auth_user = u_obj
-                    st.toast(f"✅ Hoş geldin, {u_obj['username']}!")
+                    st.toast(f"Hoş geldin, {u_obj['username']}!")
                     st.rerun()
                 else:
                     st.error(msg_l)
-        st.caption("🔒 5 hatalı denemede 60 saniye otomatik brute-force koruması uygulanır.")
+        st.caption("5 hatalı denemede 60 saniye otomatik brute-force koruması uygulanır.")
 
     with tab_register:
         with st.form("modal_register_form", clear_on_submit=False):
@@ -830,7 +830,7 @@ def _render_auth_dialog() -> None:
                 key="modal_reg_password_confirm",
             )
             submitted_reg = st.form_submit_button(
-                "✨ Hesap Oluştur ve Başla",
+                "Hesap Oluştur ve Başla",
                 type="primary",
                 use_container_width=True,
             )
@@ -842,11 +842,11 @@ def _render_auth_dialog() -> None:
                     if ok_r and u_obj:
                         migrate_guest_data_to_user(curr_guest_id, u_obj["user_id"])
                         st.session_state.auth_user = u_obj
-                        st.toast(f"🎉 Hesap oluşturuldu! Hoş geldin, {u_obj['username']}.")
+                        st.toast(f"Hesap oluşturuldu! Hoş geldin, {u_obj['username']}.")
                         st.rerun()
                     else:
                         st.error(msg_r)
-        st.caption("🛡️ Parolalar PBKDF2-SHA256 (260.000 tur) ile şifrelenerek saklanır.")
+        st.caption("Parolalar PBKDF2-SHA256 (260.000 tur) ile şifrelenerek saklanır.")
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -1071,7 +1071,7 @@ def render_analyst_response(content: str, msg_key: str = "live"):
     """Asistan mesajını CoT (Düşünce Süreci) expander'ı ve temiz kurumsal analist metniyle çizer."""
     thought, clean_text = parse_cot_response(content)
     if thought:
-        with st.expander("💭 Analistin Akıl Yürütme Süreci (Chain of Thought)", expanded=False):
+        with st.expander("Analistin Akıl Yürütme Süreci (Chain of Thought)", expanded=False):
             st.markdown(
                 f"""<div style="font-size:0.84rem; color:#94A3B8; background:rgba(15,23,42,0.65); padding:12px 14px; border-radius:8px; border-left:3px solid #38BDF8; font-family:monospace; white-space:pre-wrap; line-height:1.6;">{thought}</div>""",
                 unsafe_allow_html=True
@@ -1093,7 +1093,7 @@ def render_analyst_response(content: str, msg_key: str = "live"):
 
 # --- KENAR ÇUBUĞU (SIDEBAR) ---
 with st.sidebar:
-    sidebar_brand_icon = f'<img src="data:image/png;base64,{LOGO_B64}" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);">' if LOGO_B64 else '<span style="font-size: 1.5rem;">📊</span>'
+    sidebar_brand_icon = f'<img src="data:image/png;base64,{LOGO_B64}"style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);">' if LOGO_B64 else '<span style="font-size: 1.5rem;"></span>'
     st.markdown(f"""
     <div style="padding: 12px 14px; margin-bottom: 12px; background: linear-gradient(135deg, #0F172A, #1E293B); border: 1px solid #1E293B; border-radius: 10px; display: flex; align-items: center; gap: 12px;">
         {sidebar_brand_icon}
@@ -1104,24 +1104,24 @@ with st.sidebar:
     </div>
     """, unsafe_allow_html=True)
 
-    # 👤 Oturum başlatma (Görsel hesap kartı sol menünün en altında konumlandırılır)
+    # Oturum başlatma (Görsel hesap kartı sol menünün en altında konumlandırılır)
     if "auth_user" not in st.session_state:
         st.session_state.auth_user = create_guest_session()
     _curr_user = st.session_state.auth_user
 
-    # 🧭 1. ANA NAVİGASYON MENÜSÜ (Başlık ve Check/Daire Yok: Olduğumuz Menü Aydınlık, Diğerleri Karanlık)
+    # 1. ANA NAVİGASYON MENÜSÜ (Başlık ve Check/Daire Yok: Olduğumuz Menü Aydınlık, Diğerleri Karanlık)
     MENU_OPTIONS = [
-        "💬 AI Analist Terminali",
-        "💼 TEFAS Fon Terminali",
-        "📈 Fiyat & Mum Grafiği",
-        "⚖️ Çift Şirket Kıyaslama",
-        "⚡ Makro What-If Simülatörü",
-        "💼 Portföy Risk Simülatörü",
-        "🗺️ Piyasa Haritası & Screener",
-        "📢 Canlı KAP Akışı & Radar",
-        "📌 İzleme Listesi & Not Defteri",
-        "📑 Temel Analiz & Rapor Merkezi",
-        "📡 LLMOps & DPO Merkezi",
+        "AI Analist Terminali",
+        "TEFAS Fon Terminali",
+        "Fiyat & Mum Grafiği",
+        "Çift Şirket Kıyaslama",
+        "Makro What-If Simülatörü",
+        "Portföy Risk Simülatörü",
+        "Piyasa Haritası & Screener",
+        "Canlı KAP Akışı & Radar",
+        "İzleme Listesi & Not Defteri",
+        "Temel Analiz & Rapor Merkezi",
+        "LLMOps & DPO Merkezi",
     ]
     if "active_module" not in st.session_state or st.session_state.active_module not in MENU_OPTIONS:
         st.session_state.active_module = MENU_OPTIONS[0]
@@ -1140,19 +1140,19 @@ with st.sidebar:
 
     active_module = st.session_state.active_module
 
-    # ⚙️ 2. MODEL VE ÇIKARIM YÖNETİMİ (Anlık Menü Geçişi: Yalnızca AI Analist Terminali + MG LLM'de 60 sn önbellekli /health)
+    # 2. MODEL VE ÇIKARIM YÖNETİMİ (Anlık Menü Geçişi: Yalnızca AI Analist Terminali + MG LLM'de 60 sn önbellekli /health)
     from src.llm_provider import LLMProviderHub, MG_LLM_MODEL_ID
     saved_model_cfg = load_model_settings()
-    MODEL_DISPLAY_OPTIONS = ["🚀 MG LLM", "✨ Gemini 3.5 Flash"]
+    MODEL_DISPLAY_OPTIONS = ["MG LLM", "Gemini 3.5 Flash"]
 
     if "selected_chat_model" not in st.session_state:
         saved_prov = saved_model_cfg.get("provider", "mg_llm")
         st.session_state.selected_chat_model = (
-            "🚀 MG LLM" if saved_prov in ("mg_llm", "colab") else "✨ Gemini 3.5 Flash"
+            "MG LLM" if saved_prov in ("mg_llm", "colab") else "Gemini 3.5 Flash"
         )
 
     active_chat_model_label = st.session_state.selected_chat_model
-    if active_chat_model_label == "🚀 MG LLM":
+    if active_chat_model_label == "MG LLM":
         provider_choice = "mg_llm"
         model_option = MG_LLM_MODEL_ID
         custom_base_url = LLMProviderHub.resolve_mg_llm_endpoint(saved_model_cfg.get("colab_url"))
@@ -1161,7 +1161,7 @@ with st.sidebar:
         model_option = ADVANCED_LLM_MODEL
         custom_base_url = None
 
-    if active_module == "💬 AI Analist Terminali" and provider_choice == "mg_llm":
+    if active_module == "AI Analist Terminali" and provider_choice == "mg_llm":
         mg_schedule_info = get_cached_mg_llm_status(custom_base_url, LLMProviderHub.get_modal_breaker_epoch())
     else:
         mg_schedule_info = LLMProviderHub.get_mg_llm_schedule_status(base_url=custom_base_url, check_live=False)
@@ -1173,8 +1173,8 @@ with st.sidebar:
 
     st.divider()
 
-    # 🗑️ HIZLI EYLEMLER
-    if st.button("➕ Yeni Sohbet Başlat", use_container_width=True, help="Sohbet ekranını temizler ve yeni bir analiz başlatır"):
+    # HIZLI EYLEMLER
+    if st.button("Yeni Sohbet Başlat", use_container_width=True, help="Sohbet ekranını temizler ve yeni bir analiz başlatır"):
         st.session_state.messages = []
         st.rerun()
 
@@ -1185,7 +1185,7 @@ BIST-Trend-Forecaster ↗
 </a>
 </div>''', unsafe_allow_html=True)
 
-    # 👤 SOL ALT HESAP & GİRİŞ KARTI (Claude / ChatGPT tarzı alt hesap alanı + ortalanmış modal)
+    # SOL ALT HESAP & GİRİŞ KARTI (Claude / ChatGPT tarzı alt hesap alanı + ortalanmış modal)
     if _curr_user.get("is_guest"):
         st.markdown(
             """
@@ -1205,7 +1205,7 @@ BIST-Trend-Forecaster ↗
             """,
             unsafe_allow_html=True,
         )
-        if st.button("🔐 Giriş Yap / Kayıt Ol", use_container_width=True, key="sb_open_auth_dialog", type="primary"):
+        if st.button("Giriş Yap / Kayıt Ol", use_container_width=True, key="sb_open_auth_dialog", type="primary"):
             _render_auth_dialog()
     else:
         _safe_uname = html_lib.escape(str(_curr_user.get("username", "Kullanıcı")))
@@ -1234,9 +1234,9 @@ BIST-Trend-Forecaster ↗
             """,
             unsafe_allow_html=True,
         )
-        if st.button("🚪 Çıkış Yap", use_container_width=True, key="sb_logout_btn"):
+        if st.button("Çıkış Yap", use_container_width=True, key="sb_logout_btn"):
             st.session_state.auth_user = create_guest_session()
-            st.toast("👋 Misafir moduna dönüldü.")
+            st.toast("Misafir moduna dönüldü.")
             st.rerun()
 
 # RAG motoru diğer sekmeleri yavaşlatmamak için yalnızca AI Analist Terminali'nde soru sorulduğunda lazy-load edilir.
@@ -1253,8 +1253,8 @@ if (
     st.session_state.messages = []
 
 # Diğer sekmelerde (Sohbet dışındaki modüllerde) üst kurumsal başlığı göster
-if active_module != "💬 AI Analist Terminali":
-    main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;">📈</span>'
+if active_module != "AI Analist Terminali":
+    main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}"style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;"></span>'
     st.markdown(f"""
     <div class="main-header" style="display: flex; align-items: center;">
         {main_header_icon}
@@ -1266,7 +1266,7 @@ if active_module != "💬 AI Analist Terminali":
     """, unsafe_allow_html=True)
 
 # --- SAYFA VE MODÜL YÖNETİMİ ---
-if active_module == "💬 AI Analist Terminali":
+if active_module == "AI Analist Terminali":
     selected_quick_prompt = None
     is_empty_chat = (len(st.session_state.messages) == 0)
 
@@ -1275,7 +1275,7 @@ if active_module == "💬 AI Analist Terminali":
         hero_avatar_html = (
             f'<img src="data:image/png;base64,{LOGO_B64}" class="claude-hero-logo">'
             if LOGO_B64
-            else '<div style="font-size: 3.2rem; margin-bottom: 10px;">📈</div>'
+            else '<div style="font-size: 3.2rem; margin-bottom: 10px;"></div>'
         )
         if url_ticker:
             comp_title = url_company_name if url_company_name else url_ticker
@@ -1287,7 +1287,7 @@ if active_module == "💬 AI Analist Terminali":
         active_badge_txt = (
             mg_schedule_info["status_badge"]
             if provider_choice == "mg_llm"
-            else "✨ Aktif Model: Gemini 3.5 Flash"
+            else "Aktif Model: Gemini 3.5 Flash"
         )
 
         st.markdown(
@@ -1310,17 +1310,17 @@ if active_module == "💬 AI Analist Terminali":
             if url_ticker:
                 comp_name_short = url_company_name if url_company_name else url_ticker
                 starter_cards = [
-                    (f"🧬 {url_ticker} DuPont & Altman Z-Skoru", f"{url_ticker} hissesinin DuPont kârlılık sürücüleri ve finansal sağlamlık Z-skoru nedir?"),
-                    (f"🦅 {url_ticker} Parasal Sıkılaşma Analizi", f"{url_ticker} hissesini TCMB'nin parasal sıkılaşma ve reel değerlenen TL rejiminde değerlendir. Operasyonel marjlar, net döviz pozisyonu ve işletme sermayesi yönetimi finansallara nasıl yansıyor?"),
-                    (f"📅 {url_ticker} 2020–2026 Trend & Projeksiyon", f"{url_ticker} 2020-2026 finansal trendi ve 2025T-2026T projeksiyonları nedir?"),
-                    (f"💰 {url_ticker} Temettü & Serbest Nakit Akışı", f"{url_ticker} temettü verimi ve kâr dağıtım güvenliği ne durumdadır?"),
+                    (f"{url_ticker} DuPont & Altman Z-Skoru", f"{url_ticker} hissesinin DuPont kârlılık sürücüleri ve finansal sağlamlık Z-skoru nedir?"),
+                    (f"{url_ticker} Parasal Sıkılaşma Analizi", f"{url_ticker} hissesini TCMB'nin parasal sıkılaşma ve reel değerlenen TL rejiminde değerlendir. Operasyonel marjlar, net döviz pozisyonu ve işletme sermayesi yönetimi finansallara nasıl yansıyor?"),
+                    (f"{url_ticker} 2020–2026 Trend & Projeksiyon", f"{url_ticker} 2020-2026 finansal trendi ve 2025T-2026T projeksiyonları nedir?"),
+                    (f"{url_ticker} Temettü & Serbest Nakit Akışı", f"{url_ticker} temettü verimi ve kâr dağıtım güvenliği ne durumdadır?"),
                 ]
             else:
                 starter_cards = [
-                    ("🥊 THYAO vs PGSUS — DuPont & Kaldıraç Düellosu", "THYAO ile PGSUS hisselerini DuPont kârlılık marjları, net kâr marjı, finansal kaldıraç ve Altman Z-skoru açısından detaylı karşılaştır. Yanıtında mutlaka karşılaştırma tablosu sun."),
-                    ("🏦 AKBNK vs GARAN — Bankacılık Rasyo & NIM Analizi", "AKBNK ile GARAN bankalarını Net Faiz Marjı (NIM), Takipteki Krediler Oranı (NPL), Sermaye Yeterlilik Rasyosu (SYR) ve Özkaynak Kârlılığı (ROE) metrikleriyle kıyasla. Yüksek faiz ortamından hangisi daha defansif çıkar?"),
-                    ("⛽ TUPRS — Parasal Sıkılaşma & Reel TL Rejimi", "TUPRS hissesini TCMB'nin parasal sıkılaşma ve reel değerlenen TL rejiminde değerlendir. Rafineri marjları, net döviz pozisyonu ve işletme sermayesi yönetimi şirketin finansallarına nasıl yansıyor?"),
-                    ("🛒 BIMAS, MGROS, SOKM — 3'lü Perakende Matrisi", "BIMAS, MGROS ve SOKM hisselerini mağaza büyümesi, VAFÖK marjı, stok devir hızı ve negatif işletme sermayesi avantajı açısından 3'lü bir matrisle kıyasla. En güçlü nakit akışı profiline hangi perakendeci sahip?"),
+                    ("THYAO vs PGSUS — DuPont & Kaldıraç Düellosu", "THYAO ile PGSUS hisselerini DuPont kârlılık marjları, net kâr marjı, finansal kaldıraç ve Altman Z-skoru açısından detaylı karşılaştır. Yanıtında mutlaka karşılaştırma tablosu sun."),
+                    ("AKBNK vs GARAN — Bankacılık Rasyo & NIM Analizi", "AKBNK ile GARAN bankalarını Net Faiz Marjı (NIM), Takipteki Krediler Oranı (NPL), Sermaye Yeterlilik Rasyosu (SYR) ve Özkaynak Kârlılığı (ROE) metrikleriyle kıyasla. Yüksek faiz ortamından hangisi daha defansif çıkar?"),
+                    ("TUPRS — Parasal Sıkılaşma & Reel TL Rejimi", "TUPRS hissesini TCMB'nin parasal sıkılaşma ve reel değerlenen TL rejiminde değerlendir. Rafineri marjları, net döviz pozisyonu ve işletme sermayesi yönetimi şirketin finansallarına nasıl yansıyor?"),
+                    ("BIMAS, MGROS, SOKM — 3'lü Perakende Matrisi", "BIMAS, MGROS ve SOKM hisselerini mağaza büyümesi, VAFÖK marjı, stok devir hızı ve negatif işletme sermayesi avantajı açısından 3'lü bir matrisle kıyasla. En güçlü nakit akışı profiline hangi perakendeci sahip?"),
                 ]
 
             row1_c1, row1_c2 = st.columns(2)
@@ -1359,7 +1359,7 @@ if active_module == "💬 AI Analist Terminali":
             )
             if chosen_model != st.session_state.selected_chat_model:
                 st.session_state.selected_chat_model = chosen_model
-                new_prov = "mg_llm" if chosen_model == "🚀 MG LLM" else "gemini"
+                new_prov = "mg_llm" if chosen_model == "MG LLM" else "gemini"
                 save_model_settings({
                     "provider": new_prov,
                     "gemini_model": ADVANCED_LLM_MODEL,
@@ -1377,7 +1377,7 @@ if active_module == "💬 AI Analist Terminali":
             else:
                 st.markdown(
                     "<div style='text-align:right; font-size:0.75rem; color:#38BDF8; padding-top:6px;'>"
-                    "☁️ Gemini 3.5 Flash • KAP RAG Aktif</div>",
+                    "Gemini 3.5 Flash • KAP RAG Aktif</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -1411,9 +1411,9 @@ if active_module == "💬 AI Analist Terminali":
                 has_live_srcs = bool(msg.get("structured_sources"))
                 if has_pdf_srcs or has_live_srcs:
                     expander_title = (
-                        "📌 Referans Alınan KAP Raporları & Canlı Kaynaklar"
+                        "Referans Alınan KAP Raporları & Canlı Kaynaklar"
                         if (has_pdf_srcs and has_live_srcs)
-                        else ("📌 Referans Alınan KAP Raporları & Sayfalar" if has_pdf_srcs else "📌 Kullanılan Canlı Veri Kaynakları")
+                        else ("Referans Alınan KAP Raporları & Sayfalar" if has_pdf_srcs else "Kullanılan Canlı Veri Kaynakları")
                     )
                     with st.expander(expander_title):
                         for s_idx, src in enumerate(msg.get("sources") or []):
@@ -1435,7 +1435,7 @@ if active_module == "💬 AI Analist Terminali":
                                 unsafe_allow_html=True
                             )
                         for l_src in (msg.get("structured_sources") or []):
-                            l_badge = l_src.get("badge", "📊 Veri Kaynağı")
+                            l_badge = l_src.get("badge", "Veri Kaynağı")
                             l_title = l_src.get("title", "")
                             l_detail = l_src.get("detail", "")
                             l_url = l_src.get("url", "")
@@ -1450,7 +1450,7 @@ if active_module == "💬 AI Analist Terminali":
                                 </div>""",
                                 unsafe_allow_html=True
                             )
-                # Asistan mesajı için 'Notlarıma Kaydet' ve 👍/👎 DPO Geri Bildirim butonları
+                # Asistan mesajı için 'Notlarıma Kaydet've / DPO Geri Bildirim butonları
                 if msg.get("role") == "assistant":
                     msg_trace_id = msg.get("trace_id") or f"hist-{m_idx}"
                     msg_ticker = msg.get("ticker") or (active_ticker if active_ticker != "BIST" else "BIST")
@@ -1461,17 +1461,17 @@ if active_module == "💬 AI Analist Terminali":
                     )
                     note_save_col1, fb_up_col, fb_down_col, _ = st.columns([1.4, 0.55, 0.55, 2.5])
                     with note_save_col1:
-                        if st.button("💾 Notlarıma Kaydet", key=f"btn_save_note_{m_idx}", help="Bu analizi kalıcı not defterinize ekler"):
+                        if st.button("Notlarıma Kaydet", key=f"btn_save_note_{m_idx}", help="Bu analizi kalıcı not defterinize ekler"):
                             _, clean_note_text = parse_cot_response(msg["content"])
                             add_saved_note(
                                 ticker=msg_ticker,
                                 title=f"{msg_ticker} Analist Değerlendirmesi",
                                 content=clean_note_text or msg["content"]
                             )
-                            st.toast(f"✅ {msg_ticker} analist değerlendirmesi kalıcı not defterinize kaydedildi!")
+                            st.toast(f"{msg_ticker} analist değerlendirmesi kalıcı not defterinize kaydedildi!")
                             st.rerun()
                     with fb_up_col:
-                        if st.button("👍", key=f"btn_fb_up_{m_idx}", help="Yanıt faydalıydı (DPO eğitim havuzuna pozitif sinyal ekler)"):
+                        if st.button("Faydalı", key=f"btn_fb_up_{m_idx}", help="Yanıt faydalıydı (DPO eğitim havuzuna pozitif sinyal ekler)"):
                             record_user_feedback(
                                 trace_id=msg_trace_id,
                                 rating=1,
@@ -1480,9 +1480,9 @@ if active_module == "💬 AI Analist Terminali":
                                 provider=msg.get("model_label", active_chat_model_label),
                                 model=msg.get("model_label", active_chat_model_label),
                             )
-                            st.toast("👍 Teşekkürler! Pozitif geri bildirim MLOps değerlendirme havuzuna kaydedildi.")
+                            st.toast("Teşekkürler! Pozitif geri bildirim MLOps değerlendirme havuzuna kaydedildi.")
                     with fb_down_col:
-                        if st.button("👎", key=f"btn_fb_down_{m_idx}", help="Yanıtta eksiklik/hata var (DPO iyileştirme havuzuna kaydeder)"):
+                        if st.button("Eksik", key=f"btn_fb_down_{m_idx}", help="Yanıtta eksiklik/hata var (DPO iyileştirme havuzuna kaydeder)"):
                             record_user_feedback(
                                 trace_id=msg_trace_id,
                                 rating=-1,
@@ -1491,7 +1491,7 @@ if active_module == "💬 AI Analist Terminali":
                                 provider=msg.get("model_label", active_chat_model_label),
                                 model=msg.get("model_label", active_chat_model_label),
                             )
-                            st.toast("👎 Geri bildiriminiz model iyileştirme (DPO) kuyruğuna kaydedildi.")
+                            st.toast("Geri bildiriminiz model iyileştirme (DPO) kuyruğuna kaydedildi.")
 
         # Eğer yeni bir soru işleniyorsa, asistan cevabını canlı streaming ile üret
         if prompt_to_process:
@@ -1515,7 +1515,7 @@ if active_module == "💬 AI Analist Terminali":
                 captured_cache_hit = False
 
                 if not in_guard.allowed:
-                    full_response = f"🛡️ **Güvenlik Denetimi:** {in_guard.blocked_reason}"
+                    full_response = f"**Güvenlik Denetimi:** {in_guard.blocked_reason}"
                     st.warning(full_response)
                     record_inference_event(
                         trace_id=live_trace_id,
@@ -1576,7 +1576,7 @@ if active_module == "💬 AI Analist Terminali":
                         with stream_placeholder.container():
                             render_analyst_response(full_response)
                     else:
-                        fallback_msg = "⚠️ Finansal raporlardan veri getirilirken bir aksaklık oluştu. Lütfen sorunuzu tekrar iletiniz."
+                        fallback_msg = "Finansal raporlardan veri getirilirken bir aksaklık oluştu. Lütfen sorunuzu tekrar iletiniz."
                         stream_placeholder.markdown(fallback_msg, unsafe_allow_html=True)
                         full_response = fallback_msg
 
@@ -1607,7 +1607,7 @@ if active_module == "💬 AI Analist Terminali":
                 detected_or_active_ticker = captured_tickers[0] if captured_tickers else active_ticker
                 st.markdown(f"""
                 <div style="margin-top: 14px; padding: 10px 16px; background: #0E1626; border-radius: 8px; border: 1px solid #1E293B; display: inline-flex; align-items: center; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);">
-                    <span style="font-size: 0.85rem; color: #E2E8F0;">📈 <strong>{detected_or_active_ticker}</strong> hissesinin teknik model tahminlerini görmek ister misiniz?</span>
+                    <span style="font-size: 0.85rem; color: #E2E8F0;"><strong>{detected_or_active_ticker}</strong> hissesinin teknik model tahminlerini görmek ister misiniz?</span>
                     <a href="{FORECASTER_BASE_URL}/?ticker={detected_or_active_ticker}" target="_blank" style="background: linear-gradient(135deg, #2563EB, #1D4ED8); color: white; font-size: 0.78rem; font-weight: 600; padding: 5px 12px; border-radius: 6px; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.35); box-shadow: 0 2px 6px rgba(37,99,235,0.3);">BIST-Trend-Forecaster'a Git ↗</a>
                 </div>
                 """, unsafe_allow_html=True)
@@ -1615,9 +1615,9 @@ if active_module == "💬 AI Analist Terminali":
                 formatted_sources = []
                 if captured_docs or captured_structured_sources:
                     live_exp_title = (
-                        "📌 Referans Alınan KAP Raporları & Canlı Kaynaklar"
+                        "Referans Alınan KAP Raporları & Canlı Kaynaklar"
                         if (captured_docs and captured_structured_sources)
-                        else ("📌 Referans Alınan KAP Raporları & Sayfalar" if captured_docs else "📌 Kullanılan Canlı Veri Kaynakları")
+                        else ("Referans Alınan KAP Raporları & Sayfalar" if captured_docs else "Kullanılan Canlı Veri Kaynakları")
                     )
                     with st.expander(live_exp_title):
                         for s_idx, doc in enumerate(captured_docs):
@@ -1660,7 +1660,7 @@ if active_module == "💬 AI Analist Terminali":
                                 unsafe_allow_html=True
                             )
                         for l_src in captured_structured_sources:
-                            l_badge = l_src.get("badge", "📊 Veri Kaynağı")
+                            l_badge = l_src.get("badge", "Veri Kaynağı")
                             l_title = l_src.get("title", "")
                             l_detail = l_src.get("detail", "")
                             l_url = l_src.get("url", "")
@@ -1701,7 +1701,7 @@ if active_module == "💬 AI Analist Terminali":
             with exp_col1:
                 pdf_bytes = export_chat_history_pdf(st.session_state.messages, current_ticker=export_ticker or "THYAO")
                 st.download_button(
-                    "📑 Kurumsal PDF Raporu İndir (.pdf)",
+                    "Kurumsal PDF Raporu İndir (.pdf)",
                     data=pdf_bytes,
                     file_name=f"BIST_Kurumsal_Rapor_{export_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf",
                     mime="application/pdf",
@@ -1712,7 +1712,7 @@ if active_module == "💬 AI Analist Terminali":
             with exp_col2:
                 md_export = export_chat_history_markdown(st.session_state.messages, current_ticker=export_ticker or "BIST")
                 st.download_button(
-                    "📥 Seansı İndir (.md)",
+                    "Seansı İndir (.md)",
                     data=md_export,
                     file_name=f"BIST_Sohbet_{export_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
                     mime="text/markdown",
@@ -1723,7 +1723,7 @@ if active_module == "💬 AI Analist Terminali":
             with exp_col3:
                 html_export = export_chat_history_html(st.session_state.messages, current_ticker=export_ticker or "BIST")
                 st.download_button(
-                    "📄 Raporu İndir (.html / Yazdır)",
+                    "Raporu İndir (.html / Yazdır)",
                     data=html_export,
                     file_name=f"BIST_Sohbet_{export_ticker}_{datetime.now().strftime('%Y%m%d_%H%M')}.html",
                     mime="text/html",
@@ -1734,8 +1734,8 @@ if active_module == "💬 AI Analist Terminali":
 
 
 # --- 2. SEKME: CANLI FİYAT & MUM GRAFİĞİ ---
-elif active_module == "📈 Fiyat & Mum Grafiği":
-    st.markdown("### 📈 BIST Canlı Piyasa ve Fiyat Grafiği")
+elif active_module == "Fiyat & Mum Grafiği":
+    st.markdown("### BIST Canlı Piyasa ve Fiyat Grafiği")
     st.caption("Borsa İstanbul gerçek zamanlı fiyatları, hacim analizi, SMA 20/50/200 trend çizgileri ve 14 günlük RSI göstergesi.")
 
     col_sym, col_period, col_cur = st.columns([2.5, 1.0, 0.9])
@@ -1744,7 +1744,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         all_tickers = sorted(list(BIST_100_COMPANIES.keys()))
         def_idx = all_tickers.index(chart_ticker_default) if chart_ticker_default in all_tickers else 0
         chart_ticker = st.selectbox(
-            "📊 İncelenecek Hisse",
+            "İncelenecek Hisse",
             options=all_tickers,
             index=def_idx,
             format_func=lambda x: f"{x} - {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
@@ -1752,7 +1752,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         )
     with col_period:
         chart_period = st.selectbox(
-            "⏱️ Zaman Aralığı",
+            "Zaman Aralığı",
             options=["1mo", "3mo", "6mo", "1y", "2y", "5y"],
             index=3,
             format_func=lambda x: {"1mo": "1 Ay", "3mo": "3 Ay", "6mo": "6 Ay", "1y": "1 Yıl", "2y": "2 Yıl", "5y": "5 Yıl"}.get(x, x),
@@ -1760,7 +1760,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         )
     with col_cur:
         chart_currency = st.radio(
-            "💱 Para Birimi",
+            "Para Birimi",
             options=["TL (₺)", "USD ($)"],
             horizontal=True,
             key="chart_currency_toggle",
@@ -1771,11 +1771,11 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         f"""
         <div style="background:#0B1220; border:1px solid #1E293B; border-radius:8px; padding:8px 14px; margin-bottom:10px;
             display:flex; flex-wrap:wrap; gap:18px; font-size:0.78rem; color:#CBD5E1;">
-            <span>🏛️ <b>Makro ({macro_snap.get('source', 'TCMB')}):</b></span>
-            <span>💵 USD/TRY: <b>{macro_snap['usd_try']:.2f}</b> (1Y: %{macro_snap['usd_try_1y_change_pct']:+.1f})</span>
-            <span>📊 Yıllık TÜFE: <b>%{macro_snap['cpi_annual_pct']:.1f}</b></span>
-            <span>🏦 Politika Faizi: <b>%{macro_snap['policy_rate_pct']:.1f}</b></span>
-            <span>💰 PPF Referans: <b>%{macro_snap['ppf_annual_yield_pct']:.1f}</b></span>
+            <span><b>Makro ({macro_snap.get('source', 'TCMB')}):</b></span>
+            <span>USD/TRY: <b>{macro_snap['usd_try']:.2f}</b> (1Y: %{macro_snap['usd_try_1y_change_pct']:+.1f})</span>
+            <span>Yıllık TÜFE: <b>%{macro_snap['cpi_annual_pct']:.1f}</b></span>
+            <span>Politika Faizi: <b>%{macro_snap['policy_rate_pct']:.1f}</b></span>
+            <span>PPF Referans: <b>%{macro_snap['ppf_annual_yield_pct']:.1f}</b></span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1842,7 +1842,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
 
     # --- DERİN FİNANSAL RASYOLAR: DUPONT & ALTMAN Z-SKORU ---
     st.markdown("---")
-    st.markdown(f"#### 🔬 {chart_ticker} Derin Finansal Rasyolar & Risk Dayanıklılığı")
+    st.markdown(f"#### {chart_ticker} Derin Finansal Rasyolar & Risk Dayanıklılığı")
     st.caption("3 Aşamalı DuPont Modeli (Kârlılık Sürücüleri) ve Altman Z-Skoru (Finansal Dayanıklılık ve İflas Riski İndeksi).")
 
     with st.spinner(f"{chart_ticker} için DuPont ve Altman Z-Skoru hesaplanıyor..."):
@@ -1854,7 +1854,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         st.markdown(f"""
         <div style="background: #0D1422; border: 1px solid #1E293B; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #F8FAFC; font-size: 0.95rem;">🛡️ Altman Z-Skoru (İflas/Stres Riski)</span>
+                <span style="font-weight: 700; color: #F8FAFC; font-size: 0.95rem;">Altman Z-Skoru (İflas/Stres Riski)</span>
                 {altman_res['badge_html']}
             </div>
             <div style="font-size: 1.8rem; font-weight: 800; color: {altman_res['zone_color']}; margin: 6px 0;">
@@ -1877,7 +1877,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         st.markdown(f"""
         <div style="background: #0D1422; border: 1px solid #1E293B; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #F8FAFC; font-size: 0.95rem;">🧬 DuPont 3-Aşamalı ROE Ayrıştırması</span>
+                <span style="font-weight: 700; color: #F8FAFC; font-size: 0.95rem;">DuPont 3-Aşamalı ROE Ayrıştırması</span>
                 <span style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; border: 1px solid #38BDF8; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">
                     ROE: %{dupont_res['roe_pct']:.1f}
                 </span>
@@ -1890,9 +1890,9 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
             </p>
             <div style="display: flex; justify-content: space-between; font-size: 0.78rem; background: #080C14; padding: 8px 10px; border-radius: 8px; color: #E2E8F0;">
                 <span><b>Net Marj:</b> %{dupont_res['net_profit_margin_pct']:.1f}</span>
-                <span>✖</span>
+                <span></span>
                 <span><b>Aktif Devir:</b> {dupont_res['asset_turnover']:.2f}x</span>
-                <span>✖</span>
+                <span></span>
                 <span><b>Kaldıraç:</b> {dupont_res['equity_multiplier']:.2f}x</span>
             </div>
         </div>
@@ -1904,16 +1904,16 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
     fig_sankey = create_dupont_sankey_chart(chart_ticker)
     render_clean_plotly_chart(fig_sankey, allow_zoom=False)
 
-    # --- 🩻 ÇOK YILLI BİLANÇO RÖNTGENİ (2024-12A -> 2025-12A -> 2026-9A / TTM) & TMS 29 / BDDK ---
+    # --- ÇOK YILLI BİLANÇO RÖNTGENİ (2024-12A -> 2025-12A -> 2026-9A / TTM) & TMS 29 / BDDK ---
     st.markdown("---")
-    st.markdown(f"#### 🩻 {chart_ticker} Çok Yıllı Resmi KAP Bilanço Röntgeni (2024–2026)")
+    st.markdown(f"#### {chart_ticker} Çok Yıllı Resmi KAP Bilanço Röntgeni (2024–2026)")
     xray_data = build_multi_period_xray(chart_ticker)
     if xray_data.get("available"):
         std_meta = xray_data["standard_meta"]
         fx_badge_html = (
             '<span style="background:rgba(20,184,166,0.16); color:#2DD4BF; border:1px solid #14B8A6; '
             'padding:3px 10px; border-radius:9999px; font-size:0.76rem; font-weight:700; margin-left:8px;">'
-            '💱 Döviz Fonksiyonel Gelir Ağırlıklı</span>'
+            'Döviz Fonksiyonel Gelir Ağırlıklı</span>'
             if xray_data.get("fx_functional")
             else ""
         )
@@ -1948,7 +1948,7 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
             st.dataframe(xray_df, use_container_width=True, hide_index=True)
             csv_bytes = xray_df.to_csv(index=False).encode("utf-8-sig")
             st.download_button(
-                label=f"⬇️ {chart_ticker} 3 Dönemli KAP Tablosunu CSV İndir",
+                label=f"⬇ {chart_ticker} 3 Dönemli KAP Tablosunu CSV İndir",
                 data=csv_bytes,
                 file_name=f"{chart_ticker}_KAP_3Donem_Rontgen.csv",
                 mime="text/csv",
@@ -1971,9 +1971,9 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
     else:
         st.info(xray_data.get("reason", "Çok dönemli KAP finansal verisi henüz bulunmuyor."))
 
-    # --- 🎯 BİLANÇO & KÂR SÜRPRİZİ ANALİZÖRÜ ---
+    # --- BİLANÇO & KÂR SÜRPRİZİ ANALİZÖRÜ ---
     st.markdown("---")
-    st.markdown(f"#### 🎯 {chart_ticker} Bilanço & Kâr Sürprizi Analizörü (YoY Growth)")
+    st.markdown(f"#### {chart_ticker} Bilanço & Kâr Sürprizi Analizörü (YoY Growth)")
     st.caption("Son dönem mali tablolarındaki net kâr ve hasılatın geçen yılın aynı dönemine göre büyüme hızı ve kâr sürprizi tespiti.")
 
     surprise_data = analyze_earnings_surprise(chart_ticker)
@@ -2005,9 +2005,9 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         </div>
         """, unsafe_allow_html=True)
 
-    # --- 💰 TEMETTÜ ŞAMPİYONLARI & SERBEST NAKİT AKIŞI (FCF) GÜVENLİĞİ ---
+    # --- TEMETTÜ ŞAMPİYONLARI & SERBEST NAKİT AKIŞI (FCF) GÜVENLİĞİ ---
     st.markdown("---")
-    st.markdown(f"#### 💰 {chart_ticker} Temettü Gücü & Serbest Nakit Akışı (FCF) Güvenliği")
+    st.markdown(f"#### {chart_ticker} Temettü Gücü & Serbest Nakit Akışı (FCF) Güvenliği")
     st.caption("Temettü verimi, kâr dağıtım oranı (Payout Ratio), Serbest Nakit Akış Marjı (FCF Margin) ve Temettü Sürdürülebilirlik Skoru.")
 
     div_metrics = calculate_dividend_metrics(chart_ticker)
@@ -2055,18 +2055,18 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
         </div>
         """, unsafe_allow_html=True)
 
-    # --- 🌍 MAKROEKONOMİK SENARYO & DUYARLILIK ANALİZÖRÜ (TORNADO) ---
+    # --- MAKROEKONOMİK SENARYO & DUYARLILIK ANALİZÖRÜ (TORNADO) ---
     st.markdown("---")
-    st.markdown(f"#### 🌍 {chart_ticker} Makroekonomik Duyarlılık & Senaryo Analizörü (Tornado)")
+    st.markdown(f"#### {chart_ticker} Makroekonomik Duyarlılık & Senaryo Analizörü (Tornado)")
     st.caption("Döviz Kuru (USD/TRY), TCMB Politika Faizi ve Brent Petrol şoklarının şirket kârlılığı üzerindeki duyarlılık simülasyonu.")
 
     col_m1, col_m2, col_m3 = st.columns(3)
     with col_m1:
-        macro_usd = st.slider("💵 USD/TRY Şoku (%)", min_value=-20.0, max_value=30.0, value=10.0, step=2.5, key="macro_usd_sl")
+        macro_usd = st.slider("USD/TRY Şoku (%)", min_value=-20.0, max_value=30.0, value=10.0, step=2.5, key="macro_usd_sl")
     with col_m2:
-        macro_rate = st.slider("🏦 TCMB Faiz Şoku (bps)", min_value=-1000, max_value=1000, value=250, step=50, key="macro_rate_sl", help="+250 bps = +%2.5 faiz artışı")
+        macro_rate = st.slider("TCMB Faiz Şoku (bps)", min_value=-1000, max_value=1000, value=250, step=50, key="macro_rate_sl", help="+250 bps = +%2.5 faiz artışı")
     with col_m3:
-        macro_oil = st.slider("🛢️ Brent Petrol Şoku (%)", min_value=-30.0, max_value=50.0, value=15.0, step=5.0, key="macro_oil_sl")
+        macro_oil = st.slider("Brent Petrol Şoku (%)", min_value=-30.0, max_value=50.0, value=15.0, step=5.0, key="macro_oil_sl")
 
     sens_data = analyze_macro_sensitivity(chart_ticker, usd_change_pct=macro_usd, rate_change_bps=macro_rate, oil_change_pct=macro_oil)
 
@@ -2096,17 +2096,17 @@ elif active_module == "📈 Fiyat & Mum Grafiği":
                 {sens_data['verdict']}
             </p>
             <div style="font-size: 0.76rem; color: #94A3B8; line-height: 1.45; background: #080C14; padding: 10px; border-radius: 6px;">
-                <div><b>💵 Kur Dinamiği:</b> {u_sc['driver']}</div>
-                <div style="margin-top: 4px;"><b>🏦 Faiz Dinamiği:</b> {r_sc['driver']}</div>
-                <div style="margin-top: 4px;"><b>🛢️ Emtia/Enerji:</b> {o_sc['driver']}</div>
+                <div><b>Kur Dinamiği:</b> {u_sc['driver']}</div>
+                <div style="margin-top: 4px;"><b>Faiz Dinamiği:</b> {r_sc['driver']}</div>
+                <div style="margin-top: 4px;"><b>Emtia/Enerji:</b> {o_sc['driver']}</div>
             </div>
         </div>
         """, unsafe_allow_html=True)
 
 
 # --- 3. SEKME: ÇİFT ŞİRKET KIYASLAMA ---
-elif active_module == "⚖️ Çift Şirket Kıyaslama":
-    st.markdown("### ⚖️ Çift Şirket Karşılaştırmalı Analiz (Peer-to-Peer Matrix)")
+elif active_module == "Çift Şirket Kıyaslama":
+    st.markdown("### Çift Şirket Karşılaştırmalı Analiz (Peer-to-Peer Matrix)")
     st.caption("İki BIST şirketinin KAP temel analiz verilerini, duygu skorlarını ve 5 boyutlu finansal sağlık profillerini yan yana kıyaslayın.")
 
     all_tickers = sorted(list(BIST_100_COMPANIES.keys()))
@@ -2114,10 +2114,10 @@ elif active_module == "⚖️ Çift Şirket Kıyaslama":
     with col_c1:
         comp_a_default = active_ticker if (active_ticker and active_ticker != "BIST") else "THYAO"
         idx_a = all_tickers.index(comp_a_default) if comp_a_default in all_tickers else 0
-        ticker_a = st.selectbox("🏢 1. Şirket (Baz)", options=all_tickers, index=idx_a, key="compare_ticker_a")
+        ticker_a = st.selectbox("1. Şirket (Baz)", options=all_tickers, index=idx_a, key="compare_ticker_a")
     with col_c2:
         idx_b = all_tickers.index("PGSUS") if "PGSUS" in all_tickers else 1
-        ticker_b = st.selectbox("🏢 2. Şirket (Kıyaslanan)", options=all_tickers, index=idx_b, key="compare_ticker_b")
+        ticker_b = st.selectbox("2. Şirket (Kıyaslanan)", options=all_tickers, index=idx_b, key="compare_ticker_b")
 
     rep_gen = load_report_generator()
     rep_a = None
@@ -2137,11 +2137,11 @@ elif active_module == "⚖️ Çift Şirket Kıyaslama":
 
         col_rad, col_summary = st.columns([1.1, 1.0])
         with col_rad:
-            st.markdown("##### 🎯 5 Boyutlu Finansal Sağlık Radarı")
+            st.markdown("##### 5 Boyutlu Finansal Sağlık Radarı")
             fig_comp = create_comparison_radar_chart(rep_a, rep_b)
             render_clean_plotly_chart(fig_comp, allow_zoom=False)
         with col_summary:
-            st.markdown("##### 📌 Analitik Mukayese Sentezi")
+            st.markdown("##### Analitik Mukayese Sentezi")
             comp_summary = generate_peer_comparison_summary(rep_a, rep_b)
             st.info(f"**Karşılaştırma Değerlendirmesi:**\n\n{comp_summary['verdict_text']}")
 
@@ -2158,7 +2158,7 @@ elif active_module == "⚖️ Çift Şirket Kıyaslama":
             </div>
             """, unsafe_allow_html=True)
 
-        st.markdown("##### 📊 Finansal Göstergeler ve Kıyaslama Tablosu")
+        st.markdown("##### Finansal Göstergeler ve Kıyaslama Tablosu")
         from src.agents.quant_agent import QuantAgent
         pe_a, pb_a = resolve_valuation_multiples(rep_a.ticker, rep_a)
         pe_b, pb_b = resolve_valuation_multiples(rep_b.ticker, rep_b)
@@ -2185,17 +2185,17 @@ elif active_module == "⚖️ Çift Şirket Kıyaslama":
 
 
 # --- TEFAS YATIRIM FONLARI TERMİNALİ (AFA, AFT, AFV, GRT & TÜM TEFAS EVRENİ) ---
-elif active_module == "💼 TEFAS Fon Terminali":
-    st.markdown("### 💼 TEFAS Yatırım Fonları Kurumsal Analiz & Kıyaslama Terminali")
+elif active_module == "TEFAS Fon Terminali":
+    st.markdown("### TEFAS Yatırım Fonları Kurumsal Analiz & Kıyaslama Terminali")
     st.caption(
         "AFA, AFT, AFV, GRT, YAY, MAC, IIH, PPN başta olmak üzere 42+ popüler fonun ve canlı TEFAS API üzerinden "
         "tüm 1.500+ TEFAS fonunun Sharpe, Sortino, Max Drawdown, USD bazlı reel getiri, stopaj neti ve örtüşme analizi."
     )
 
     fund_tab1, fund_tab2, fund_tab3 = st.tabs([
-        "⚖️ Çoklu Fon Kıyaslama & Örtüşme",
-        "🔍 TEFAS Fon Tarayıcı & Canlı Sorgu",
-        "⚡ Stopaj & Fon Sepeti Makro What-If",
+        "Çoklu Fon Kıyaslama & Örtüşme",
+        "TEFAS Fon Tarayıcı & Canlı Sorgu",
+        "Stopaj & Fon Sepeti Makro What-If",
     ])
 
     all_catalog_codes = sorted(list(TEFAS_FUND_CATALOG.keys()))
@@ -2203,14 +2203,14 @@ elif active_module == "💼 TEFAS Fon Terminali":
     with fund_tab1:
         default_cmp = [c for c in ("AFA", "AFT", "AFV", "GRT") if c in all_catalog_codes]
         selected_funds = st.multiselect(
-            "📊 Kıyaslanacak TEFAS Fonlarını Seçin (2–5 fon önerilir)",
+            "Kıyaslanacak TEFAS Fonlarını Seçin (2–5 fon önerilir)",
             options=all_catalog_codes,
             default=default_cmp,
             format_func=lambda c: f"{c} — {TEFAS_FUND_CATALOG[c]['name']} ({TEFAS_FUND_CATALOG[c]['category']})",
             key="tefas_cmp_multiselect",
         )
         extra_code = st.text_input(
-            "➕ Katalog Dışı Herhangi Bir TEFAS Fon Kodu Ekle (Opsiyonel, örn: KYA, ZFB, GMR)",
+            "Katalog Dışı Herhangi Bir TEFAS Fon Kodu Ekle (Opsiyonel, örn: KYA, ZFB, GMR)",
             value="",
             max_chars=5,
             key="tefas_extra_code_input",
@@ -2219,7 +2219,7 @@ elif active_module == "💼 TEFAS Fon Terminali":
             selected_funds = list(selected_funds) + [extra_code]
 
         use_live_tefas = st.checkbox(
-            "🌐 Canlı TEFAS API'den güncel fiyat serisini çek (Circuit Breaker + 24s SQLite önbellek korumalı)",
+            "Canlı TEFAS API'den güncel fiyat serisini çek (Circuit Breaker + 24s SQLite önbellek korumalı)",
             value=False,
             key="tefas_live_toggle",
         )
@@ -2229,7 +2229,7 @@ elif active_module == "💼 TEFAS Fon Terminali":
             valid_f = comp_res["codes"]
             if valid_f:
                 if comp_res["diversification_note"]:
-                    st.info(f"💡 **Kurumsal Portföy Özeti:** {comp_res['diversification_note']}")
+                    st.info(f"**Kurumsal Portföy Özeti:** {comp_res['diversification_note']}")
                 for warn in comp_res["overlap_warnings"]:
                     st.warning(warn)
 
@@ -2271,7 +2271,7 @@ elif active_module == "💼 TEFAS Fon Terminali":
                     render_clean_plotly_chart(fig_corr, allow_zoom=False, key="tefas_corr_chart")
 
                 # Varlık Dağılımı & İlk Pozisyon Detayları
-                with st.expander("🧾 Fonların Varlık Dağılımı, Benchmark & Başlıca Pozisyonları", expanded=False):
+                with st.expander("Fonların Varlık Dağılımı, Benchmark & Başlıca Pozisyonları", expanded=False):
                     for c in valid_f:
                         p = comp_res["profiles"][c]
                         alloc_s = " • ".join(f"{k}: **%{v:.1f}**" for k, v in p.get("allocation", {}).items())
@@ -2288,13 +2288,13 @@ elif active_module == "💼 TEFAS Fon Terminali":
     with fund_tab2:
         sc_c1, sc_c2, sc_c3, sc_c4 = st.columns([1.4, 1.0, 1.0, 1.0])
         with sc_c1:
-            sel_cat = st.selectbox("📂 Fon Kategorisi", options=get_fund_categories(), key="tefas_sc_cat")
+            sel_cat = st.selectbox("Fon Kategorisi", options=get_fund_categories(), key="tefas_sc_cat")
         with sc_c2:
-            max_risk = st.slider("⚠️ Maks. Risk Seviyesi", 1, 7, 7, key="tefas_sc_risk")
+            max_risk = st.slider("Maks. Risk Seviyesi", 1, 7, 7, key="tefas_sc_risk")
         with sc_c3:
             min_sharpe = st.number_input("⭐ Min. Sharpe", value=-1.0, step=0.1, key="tefas_sc_sharpe")
         with sc_c4:
-            only_zero_tax = st.checkbox("🛡️ Yalnızca %0 Stopaj", value=False, key="tefas_sc_tax0")
+            only_zero_tax = st.checkbox("Yalnızca %0 Stopaj", value=False, key="tefas_sc_tax0")
 
         scr_rows = [
             row for row in get_cached_tefas_screener_rows(sel_cat)
@@ -2305,22 +2305,22 @@ elif active_module == "💼 TEFAS Fon Terminali":
         scr_df = pd.DataFrame(scr_rows)
         if not scr_df.empty:
             scr_df = scr_df.sort_values(by="Sharpe", ascending=False)
-            st.caption(f"🎯 Filtreye uyan **{len(scr_df)} TEFAS fonu** (Sharpe oranına göre sıralı):")
+            st.caption(f"Filtreye uyan **{len(scr_df)} TEFAS fonu** (Sharpe oranına göre sıralı):")
             st.dataframe(scr_df, use_container_width=True, hide_index=True)
         else:
             st.warning("Bu filtrelere uyan fon bulunamadı.")
 
     with fund_tab3:
-        st.markdown("#### ⚡ Fon Sepeti Makro 'What-If' Stres Testi & Stopaj Net Getiri Hesaplayıcı")
+        st.markdown("#### Fon Sepeti Makro 'What-If'Stres Testi & Stopaj Net Getiri Hesaplayıcı")
         w_col1, w_col2 = st.columns([1.1, 1.3])
         with w_col1:
             basket_funds = st.multiselect(
-                "🧺 Sepet Fonları",
+                "Sepet Fonları",
                 options=all_catalog_codes,
                 default=[c for c in ("AFA", "AFT", "AFV", "GRT") if c in all_catalog_codes],
                 key="tefas_macro_basket",
             )
-            init_cap = st.number_input("💰 Yatırım Tutarı (TL)", min_value=10_000.0, value=250_000.0, step=10_000.0, key="tefas_macro_cap")
+            init_cap = st.number_input("Yatırım Tutarı (TL)", min_value=10_000.0, value=250_000.0, step=10_000.0, key="tefas_macro_cap")
             custom_weights: Dict[str, float] = {}
             for bf in basket_funds:
                 custom_weights[bf] = st.slider(
@@ -2331,12 +2331,12 @@ elif active_module == "💼 TEFAS Fon Terminali":
                     key=f"tefas_w_{bf}",
                 )
         with w_col2:
-            sh_usd = st.slider("💵 USD/TRY Değişimi (%)", -20, 50, 15, key="tefas_sh_usd")
+            sh_usd = st.slider("USD/TRY Değişimi (%)", -20, 50, 15, key="tefas_sh_usd")
             sh_sp = st.slider("🇺🇸 S&P 500 / NASDAQ Değişimi (%)", -35, 40, -10, key="tefas_sh_sp")
             sh_eu = st.slider("🇪🇺 Avrupa Borsaları Değişimi (%)", -30, 35, -5, key="tefas_sh_eu")
-            sh_gold = st.slider("🥇 Ons Altın Değişimi (%)", -25, 45, 15, key="tefas_sh_gold")
+            sh_gold = st.slider("Ons Altın Değişimi (%)", -25, 45, 15, key="tefas_sh_gold")
             sh_bist = st.slider("🇹🇷 BIST-100 Değişimi (%)", -35, 50, 5, key="tefas_sh_bist")
-            sh_rate = st.slider("🏦 TCMB Faiz Değişimi (bps)", -1000, 1000, 0, step=100, key="tefas_sh_rate")
+            sh_rate = st.slider("TCMB Faiz Değişimi (bps)", -1000, 1000, 0, step=100, key="tefas_sh_rate")
 
         if custom_weights and sum(custom_weights.values()) > 0:
             sim_out = FundQuantAgent.simulate_fund_portfolio_macro_shock(
@@ -2350,17 +2350,17 @@ elif active_module == "💼 TEFAS Fon Terminali":
                 initial_capital_tl=float(init_cap),
             )
             m1, m2, m3 = st.columns(3)
-            m1.metric("📊 Sepet Toplam Etki", f"{sim_out['portfolio_impact_pct']:+.2f}%")
-            m2.metric("💵 Tahmini Kâr / Zarar", f"{sim_out['pnl_tl']:+,.0f} TL")
-            m3.metric("🏦 Senaryo Sonu Portföy", f"{sim_out['final_capital_tl']:,.0f} TL")
+            m1.metric("Sepet Toplam Etki", f"{sim_out['portfolio_impact_pct']:+.2f}%")
+            m2.metric("Tahmini Kâr / Zarar", f"{sim_out['pnl_tl']:+,.0f} TL")
+            m3.metric("Senaryo Sonu Portföy", f"{sim_out['final_capital_tl']:,.0f} TL")
 
             if sim_out["breakdown"]:
                 st.dataframe(pd.DataFrame(sim_out["breakdown"]), use_container_width=True, hide_index=True)
 
 
 # --- 3.5 SEKME: MAKRO 'WHAT-IF' ŞOK & BİLANÇO STRES TESTİ SİMÜLATÖRÜ ---
-elif active_module == "⚡ Makro What-If Simülatörü":
-    st.markdown("### ⚡ BIST Makroekonomik 'What-If' Şok & Bilanço Stres Testi Simülatörü")
+elif active_module == "Makro What-If Simülatörü":
+    st.markdown("### BIST Makroekonomik 'What-If'Şok & Bilanço Stres Testi Simülatörü")
     st.caption("USD/TRY döviz kuru, TCMB politika faizi ve Brent petrol şoklarında şirketlerin Satış Hasılatı, FAVÖK, Net Dönem Kârı, DuPont ROE ve Altman Z-Skorunun nasıl değiştiğini anlık simüle edin.")
 
     all_bist_sim = sorted(list(BIST_100_COMPANIES.keys()))
@@ -2370,7 +2370,7 @@ elif active_module == "⚡ Makro What-If Simülatörü":
     top_c1, top_c2 = st.columns([1.2, 1.8])
     with top_c1:
         sim_ticker = st.selectbox(
-            "🏢 Stres Testi Yapılacak Şirket",
+            "Stres Testi Yapılacak Şirket",
             options=all_bist_sim,
             index=sim_def_idx,
             format_func=lambda x: f"{x} - {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
@@ -2379,19 +2379,19 @@ elif active_module == "⚡ Makro What-If Simülatörü":
     with top_c2:
         preset_names = list(MACRO_REGIME_PRESETS.keys())
         selected_preset = st.selectbox(
-            "🌐 Hazır Makroekonomik Rejim Senaryosu Seçin",
+            "Hazır Makroekonomik Rejim Senaryosu Seçin",
             options=preset_names,
             index=0,
             key="whatif_preset_sel",
         )
 
     preset_cfg = MACRO_REGIME_PRESETS[selected_preset]
-    st.info(f"📌 **Senaryo Tanımı:** {preset_cfg['description']}")
+    st.info(f"**Senaryo Tanımı:** {preset_cfg['description']}")
 
     sl_c1, sl_c2, sl_c3 = st.columns(3)
     with sl_c1:
         wf_fx = st.slider(
-            "💵 USD/TRY Kur Şoku (%)",
+            "USD/TRY Kur Şoku (%)",
             min_value=-20.0,
             max_value=50.0,
             value=float(preset_cfg["fx_shock_pct"]),
@@ -2400,7 +2400,7 @@ elif active_module == "⚡ Makro What-If Simülatörü":
         )
     with sl_c2:
         wf_rate = st.slider(
-            "🏦 TCMB Politika Faizi Şoku (bps)",
+            "TCMB Politika Faizi Şoku (bps)",
             min_value=-1000,
             max_value=1000,
             value=int(preset_cfg["rate_shock_bps"]),
@@ -2410,7 +2410,7 @@ elif active_module == "⚡ Makro What-If Simülatörü":
         )
     with sl_c3:
         wf_oil = st.slider(
-            "🛢️ Brent Petrol / Emtia Şoku (%)",
+            "Brent Petrol / Emtia Şoku (%)",
             min_value=-30.0,
             max_value=50.0,
             value=float(preset_cfg["oil_shock_pct"]),
@@ -2456,7 +2456,7 @@ elif active_module == "⚡ Makro What-If Simülatörü":
         help=f"Baz Altman Z-Skoru: {b_data['z_score']:.2f}",
     )
 
-    with st.expander("🧠 Analistin Makro Şok Geçişkenlik Muhakemesi (<think>)", expanded=False):
+    with st.expander("Analistin Makro Şok Geçişkenlik Muhakemesi (<think>)", expanded=False):
         clean_th = sim_res["think_reasoning"].replace("<think>", "").replace("</think>", "").strip()
         st.markdown(
             f"""<div style="font-size:0.84rem; color:#7DD3FC; background:rgba(15,23,42,0.8); padding:12px 14px; border-radius:8px; border-left:3px solid #38BDF8; font-family:monospace; white-space:pre-wrap; line-height:1.6;">{clean_th}</div>""",
@@ -2481,9 +2481,9 @@ elif active_module == "⚡ Makro What-If Simülatörü":
                 {sim_res['verdict']}
             </p>
             <div style="font-size: 0.80rem; color: #94A3B8; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; background: #080C14; padding: 10px 12px; border-radius: 6px;">
-                <div><b>💵 Kur Geçişkenliği:</b> {sim_res['scenarios']['usd_try']['driver']}</div>
-                <div><b>🏦 Faiz Hassasiyeti:</b> {sim_res['scenarios']['interest_rate']['driver']}</div>
-                <div><b>🛢️ Emtia / Enerji:</b> {sim_res['scenarios']['brent_oil']['driver']}</div>
+                <div><b>Kur Geçişkenliği:</b> {sim_res['scenarios']['usd_try']['driver']}</div>
+                <div><b>Faiz Hassasiyeti:</b> {sim_res['scenarios']['interest_rate']['driver']}</div>
+                <div><b>Emtia / Enerji:</b> {sim_res['scenarios']['brent_oil']['driver']}</div>
             </div>
         </div>
         """,
@@ -2491,7 +2491,7 @@ elif active_module == "⚡ Makro What-If Simülatörü":
     )
 
     st.divider()
-    st.markdown("##### 🏆 Aynı Makro Şok Altında BIST Öncü Hisseler Dayanıklılık Ligi")
+    st.markdown("##### Aynı Makro Şok Altında BIST Öncü Hisseler Dayanıklılık Ligi")
     st.caption(f"Seçili senaryoda (USD/TRY: {wf_fx:+.0f}%, Faiz: {wf_rate:+d} bps, Brent: {wf_oil:+.0f}%) en pozitif ayrışan ve en çok baskılanan BIST hisseleri.")
     lb_rows = simulate_sector_leaderboard_under_shock(
         fx_shock_pct=wf_fx,
@@ -2517,13 +2517,13 @@ elif active_module == "⚡ Makro What-If Simülatörü":
 
 
 # --- 4. SEKME: BİRLEŞİK PORTFÖY OPTİMİZASYON & RİSK MASASI (BIST + TEFAS) ---
-elif active_module == "💼 Portföy Risk Simülatörü":
-    st.markdown("### 💼 Birleşik Portföy Optimizasyon & Risk Masası (BIST + TEFAS)")
+elif active_module == "Portföy Risk Simülatörü":
+    st.markdown("### Birleşik Portföy Optimizasyon & Risk Masası (BIST + TEFAS)")
     st.caption("BIST hisseleri ile TEFAS fonlarını tek portföyde birleştirin; gizli örtüşme (Overlap X-Ray), Markowitz Max-Sharpe ağırlıkları, %95/%99 VaR-CVaR ve stres testlerini ölçün.")
 
     ptab_unified, ptab_classic = st.tabs([
-        "🎯 Birleşik BIST + TEFAS Risk & Optimizasyon Masası",
-        "📊 Klasik BIST Temel Sağlık & Kelly Simülatörü",
+        "Birleşik BIST + TEFAS Risk & Optimizasyon Masası",
+        "Klasik BIST Temel Sağlık & Kelly Simülatörü",
     ])
 
     with ptab_unified:
@@ -2532,7 +2532,7 @@ elif active_module == "💼 Portföy Risk Simülatörü":
 
         u_left, u_right = st.columns([1.05, 2.0])
         with u_left:
-            st.markdown("##### ➕ Varlık Ekle (BIST Hisse veya TEFAS Fon)")
+            st.markdown("##### Varlık Ekle (BIST Hisse veya TEFAS Fon)")
             asset_kind = st.radio("Varlık Türü", ["BIST Hisse", "TEFAS Fonu"], horizontal=True, key="uni_asset_kind")
             with st.form("add_unified_asset_form", clear_on_submit=True):
                 if asset_kind == "BIST Hisse":
@@ -2548,7 +2548,7 @@ elif active_module == "💼 Portföy Risk Simülatörü":
                     )
                     atype_val = "TEFAS"
                 w_pick = st.number_input("Ağırlık (%)", min_value=1.0, max_value=100.0, value=20.0, step=5.0)
-                if st.form_submit_button("➕ Sepete Ekle / Güncelle", use_container_width=True):
+                if st.form_submit_button("Sepete Ekle / Güncelle", use_container_width=True):
                     found = [x for x in st.session_state.unified_portfolio if x["symbol"] == sym_pick and x["asset_type"] == atype_val]
                     if found:
                         found[0]["weight"] = float(w_pick)
@@ -2557,17 +2557,17 @@ elif active_module == "💼 Portföy Risk Simülatörü":
                     save_user_portfolio(st.session_state.unified_portfolio)
                     st.rerun()
 
-            port_tl = st.number_input("💰 Toplam Portföy Tutarı (TL)", min_value=10_000.0, max_value=100_000_000.0, value=250_000.0, step=25_000.0, key="uni_port_tl")
-            max_cap_pct = st.slider("🛡️ Maksimum Tek Varlık Tavanı (%)", min_value=20, max_value=80, value=40, step=5, key="uni_max_cap")
+            port_tl = st.number_input("Toplam Portföy Tutarı (TL)", min_value=10_000.0, max_value=100_000_000.0, value=250_000.0, step=25_000.0, key="uni_port_tl")
+            max_cap_pct = st.slider("Maksimum Tek Varlık Tavanı (%)", min_value=20, max_value=80, value=40, step=5, key="uni_max_cap")
 
             st.markdown("###### Aktif Birleşik Sepet:")
             rem_idx = None
             for idx, it in enumerate(st.session_state.unified_portfolio):
                 c1, c2, c3 = st.columns([2.2, 1.0, 0.8])
-                badge = "📈" if it.get("asset_type") == "BIST" else "💼"
-                c1.write(f"{badge} **{it['symbol']}**")
+                badge = "[BIST]" if it.get("asset_type") == "BIST" else "[TEFAS]"
+                c1.write(f"**{badge} {it['symbol']}**")
                 c2.write(f"%{float(it.get('weight', 0)):.0f}")
-                if c3.button("🗑️", key=f"del_uni_{idx}_{it['symbol']}"):
+                if c3.button("Sil", key=f"del_uni_{idx}_{it['symbol']}"):
                     rem_idx = idx
             if rem_idx is not None:
                 st.session_state.unified_portfolio.pop(rem_idx)
@@ -2619,16 +2619,16 @@ elif active_module == "💼 Portföy Risk Simülatörü":
                             "Tür": h["asset_type"],
                             "Kategori / Sektör": h["category"],
                             "Mevcut (%)": f"%{h['weight_pct']:.1f}",
-                            "🎯 Max-Sharpe (%)": f"%{ms_w.get(h['symbol'], 0.0):.1f}",
-                            "🛡️ Min-Risk (%)": f"%{mv_w.get(h['symbol'], 0.0):.1f}",
-                            "⚖️ Risk Parity (%)": f"%{rp_w.get(h['symbol'], 0.0):.1f}",
+                            "Max-Sharpe (%)": f"%{ms_w.get(h['symbol'], 0.0):.1f}",
+                            "Min-Risk (%)": f"%{mv_w.get(h['symbol'], 0.0):.1f}",
+                            "Risk Parity (%)": f"%{rp_w.get(h['symbol'], 0.0):.1f}",
                         }
                         for h in uni_res["holdings"]
                     ]
-                    st.markdown("##### ⚖️ Optimal Ağırlık Önerileri (Ledoit-Wolf Shrinkage + Tavan Korumalı)")
+                    st.markdown("##### Optimal Ağırlık Önerileri (Ledoit-Wolf Shrinkage + Tavan Korumalı)")
                     st.dataframe(pd.DataFrame(opt_rows), use_container_width=True, hide_index=True)
 
-                    if st.button("🎯 Max-Sharpe Optimal Ağırlıkları Sepetime Uygula", key="apply_max_sharpe_btn"):
+                    if st.button("Max-Sharpe Optimal Ağırlıkları Sepetime Uygula", key="apply_max_sharpe_btn"):
                         st.session_state.unified_portfolio = [
                             {"symbol": h["symbol"], "asset_type": h["asset_type"], "weight": float(ms_w.get(h["symbol"], h["weight_pct"]))}
                             for h in uni_res["holdings"]
@@ -2650,13 +2650,13 @@ elif active_module == "💼 Portföy Risk Simülatörü":
         port_col1, port_col2 = st.columns([1, 2])
 
         with port_col1:
-            st.markdown("##### ➕ Portföy Varlıkları & Ağırlıklar")
+            st.markdown("##### Portföy Varlıkları & Ağırlıklar")
             all_bist = sorted(list(BIST_100_COMPANIES.keys()))
 
             with st.form("add_stock_to_portfolio_form", clear_on_submit=True):
                 add_ticker = st.selectbox("Hisse Ekle", options=all_bist, index=0)
                 add_weight = st.number_input("Hedef Ağırlık (%)", min_value=1.0, max_value=100.0, value=20.0, step=5.0)
-                submitted_add = st.form_submit_button("➕ Portföye Ekle / Güncelle", use_container_width=True)
+                submitted_add = st.form_submit_button("Portföye Ekle / Güncelle", use_container_width=True)
                 if submitted_add:
                     existing = [it for it in st.session_state.portfolio_items if it["ticker"] == add_ticker]
                     if existing:
@@ -2676,7 +2676,7 @@ elif active_module == "💼 Portföy Risk Simülatörü":
                 with c_w:
                     st.write(f"%{item['weight']:.0f}")
                 with c_del:
-                    if st.button("🗑️", key=f"del_port_{idx}_{item['ticker']}"):
+                    if st.button("Sil", key=f"del_port_{idx}_{item['ticker']}"):
                         to_remove = idx
 
             if to_remove is not None:
@@ -2684,11 +2684,11 @@ elif active_module == "💼 Portföy Risk Simülatörü":
                 st.rerun()
 
             if total_w != 100.0:
-                st.caption(f"⚠️ Toplam ağırlık: **%{total_w:.0f}** (Analiz sırasında otomatik %100'e normalize edilir).")
+                st.caption(f"Toplam ağırlık: **%{total_w:.0f}** (Analiz sırasında otomatik %100'e normalize edilir).")
             else:
-                st.caption(f"✅ Toplam ağırlık: **%{total_w:.0f}**")
+                st.caption(f"Toplam ağırlık: **%{total_w:.0f}**")
 
-            if st.button("🔄 Varsayılan BIST Sepetine Sıfırla", use_container_width=True):
+            if st.button("Varsayılan BIST Sepetine Sıfırla", use_container_width=True):
                 st.session_state.portfolio_items = [
                     {"ticker": "THYAO", "weight": 35.0},
                     {"ticker": "TUPRS", "weight": 30.0},
@@ -2706,7 +2706,7 @@ elif active_module == "💼 Portföy Risk Simülatörü":
                     m1, m2, m3, m4 = st.columns(4)
                     comp_score = res_port.get('composite_health_score', res_port.get('portfolio_composite_score', 0.0))
                     m1.metric("Portföy Sağlık Skoru", f"{comp_score:.1f} / 100", help="Tüm varlıkların temel analiz ve finansal sağlamlık ağırlıklı puanı")
-                    sent_emoji = "🟢" if res_port['weighted_sentiment'] > 0.1 else ("🔴" if res_port['weighted_sentiment'] < -0.1 else "🟡")
+                    sent_emoji = "Pozitif" if res_port['weighted_sentiment'] > 0.1 else ("Negatif" if res_port['weighted_sentiment'] < -0.1 else "Nötr")
                     m2.metric("Ağırlıklı Duygu", f"{sent_emoji} {res_port['weighted_sentiment']:+.2f}", help="-1.0 (Aşırı Negatif) ile +1.0 (Aşırı Pozitif) arası")
                     m3.metric("Sektör Dağılımı", f"{len(res_port['sector_distribution'])} Sektör", help="Portföyün maruz kaldığı farklı sektör sayısı")
                     m4.metric("Duygu Durumu", res_port.get('port_sentiment_label', 'Dengeli'), help="Genel ağırlıklı piyasa duygu etiketi")
@@ -2719,7 +2719,7 @@ elif active_module == "💼 Portföy Risk Simülatörü":
                         radar_fig = create_portfolio_radar_chart(res_port['weighted_5d'])
                         render_clean_plotly_chart(radar_fig, allow_zoom=False)
 
-                    st.markdown("##### ⚖️ Pozisyon Analizi & Kelly Ağırlık Optimizasyonu")
+                    st.markdown("##### Pozisyon Analizi & Kelly Ağırlık Optimizasyonu")
                     reb_map = {r["ticker"]: r for r in res_port.get("rebalance_suggestions", [])}
                     holdings_df = pd.DataFrame([
                         {
@@ -2739,7 +2739,7 @@ elif active_module == "💼 Portföy Risk Simülatörü":
                     sec_cnt = len(res_port['sector_distribution'])
                     st.markdown(f"""
                     <div style="background: #0D1422; border-left: 4px solid #38BDF8; padding: 12px 16px; border-radius: 6px; margin-top: 10px; font-size: 0.85rem; color: #CBD5E1;">
-                        <b>💡 Analist Strateji Notu:</b> Portföyünüz {sec_cnt} farklı sektöre dağılmış olup genel temel sağlık skoru 100 üzerinden <b>{comp_score:.1f}</b> seviyesindedir. Ağırlıklı piyasa duygu derecesi <b>{res_port.get('port_sentiment_label', 'Dengeli')}</b> ({res_port['weighted_sentiment']:+.2f}) olarak ölçülmüştür. Kelly optimizasyonuna göre yüksek sağlık puanına sahip hisselere sermaye kaydırılması riski minimize eder.
+                        <b>Analist Strateji Notu:</b> Portföyünüz {sec_cnt} farklı sektöre dağılmış olup genel temel sağlık skoru 100 üzerinden <b>{comp_score:.1f}</b> seviyesindedir. Ağırlıklı piyasa duygu derecesi <b>{res_port.get('port_sentiment_label', 'Dengeli')}</b> ({res_port['weighted_sentiment']:+.2f}) olarak ölçülmüştür. Kelly optimizasyonuna göre yüksek sağlık puanına sahip hisselere sermaye kaydırılması riski minimize eder.
                     </div>
                     """, unsafe_allow_html=True)
             else:
@@ -2747,16 +2747,16 @@ elif active_module == "💼 Portföy Risk Simülatörü":
 
 
 # --- 5. SEKME: PİYASA ISI HARİTASI & BIST SCREENER ---
-elif active_module == "🗺️ Piyasa Haritası & Screener":
-    st.markdown("### 🗺️ BIST 100 Sektörel Piyasa Isı Haritası & Hisse Tarayıcı")
+elif active_module == "Piyasa Haritası & Screener":
+    st.markdown("### BIST 100 Sektörel Piyasa Isı Haritası & Hisse Tarayıcı")
     st.caption("Piyasa değeri ağırlıklı sektörel ısı haritası (Treemap) ve DuPont ROE, Altman Z-Skoru ile çarpanlara dayalı liderlik tarayıcısı.")
 
     # 1. BÖLÜM: PİYASA ISI HARİTASI (TREEMAP)
     col_t_title, col_t_btn = st.columns([3, 1])
     with col_t_title:
-        st.markdown("##### 🌐 Canlı Sektörel Piyasa Dağılımı")
+        st.markdown("##### Canlı Sektörel Piyasa Dağılımı")
     with col_t_btn:
-        refresh_heat = st.button("🔄 Haritayı Yenile", key="btn_refresh_heat", use_container_width=True)
+        refresh_heat = st.button("Haritayı Yenile", key="btn_refresh_heat", use_container_width=True)
 
     with st.spinner("BIST 100 sektörel piyasa haritası derleniyor..."):
         if refresh_heat:
@@ -2768,7 +2768,7 @@ elif active_module == "🗺️ Piyasa Haritası & Screener":
     st.divider()
 
     # 2. BÖLÜM: BIST SCREENER / LEADERBOARD
-    st.markdown("##### 📊 Sektörel Liderlik & Rasyo Filtreleme Tablosu (BIST Screener)")
+    st.markdown("##### Sektörel Liderlik & Rasyo Filtreleme Tablosu (BIST Screener)")
     st.caption("DuPont Özkaynak Kârlılığı, Altman Dayanıklılık Z-Skoru, F/K Çarpanları ve Birleşik Kalite Puanına göre hisseleri filtreleyin.")
 
     all_sectors = ["Tümü"] + sorted(list(set(BIST_100_COMPANIES[t].get("sector", "Genel") for t in BIST_100_COMPANIES)))
@@ -2786,9 +2786,9 @@ elif active_module == "🗺️ Piyasa Haritası & Screener":
             options=["composite_score", "roe_pct", "z_score", "pe_ratio"],
             format_func=lambda x: {
                 "composite_score": "⭐ Birleşik Kalite Skoru",
-                "roe_pct": "📈 DuPont ROE (%)",
-                "z_score": "🛡️ Altman Z-Skoru",
-                "pe_ratio": "💰 F/K Oranı (En Düşük)"
+                "roe_pct": "DuPont ROE (%)",
+                "z_score": "Altman Z-Skoru",
+                "pe_ratio": "F/K Oranı (En Düşük)"
             }.get(x, x),
             key="scr_sort_sel"
         )
@@ -2836,21 +2836,21 @@ elif active_module == "🗺️ Piyasa Haritası & Screener":
 
 
 # --- 6. SEKME: CANLI KAP BİLDİRİMLERİ ---
-elif active_module == "📢 Canlı KAP Akışı & Radar":
-    st.markdown("### 📢 Canlı KAP Bildirimleri & Fırsat Radarı")
+elif active_module == "Canlı KAP Akışı & Radar":
+    st.markdown("### Canlı KAP Bildirimleri & Fırsat Radarı")
     st.caption("Kamuyu Aydınlatma Platformu (kap.org.tr) resmi API'sinden gerçek zamanlı şirket, özel durum (ÖDA), finansal rapor ve TEFAS fon bildirimleri.")
 
     top_k1, top_k2, top_k3 = st.columns([1.4, 1.0, 0.8])
     with top_k1:
         kap_scope = st.radio(
-            "📡 Bildirim Kapsamı",
-            options=["BIST 100", "Tüm BIST (500+)", "💼 TEFAS Fon & SPK"],
+            "Bildirim Kapsamı",
+            options=["BIST 100", "Tüm BIST (500+)", "TEFAS Fon & SPK"],
             horizontal=True,
             key="kap_scope_radio",
         )
     with top_k2:
         kap_days_label = st.selectbox(
-            "📅 Tarih Aralığı",
+            "Tarih Aralığı",
             options=["Son 1 Gün", "Son 3 Gün", "Son 7 Gün", "Son 30 Gün"],
             index=2,
             key="kap_days_sel",
@@ -2859,26 +2859,26 @@ elif active_module == "📢 Canlı KAP Akışı & Radar":
         kap_days_val = kap_days_map[kap_days_label]
     with top_k3:
         st.markdown("<div style='height: 26px;'></div>", unsafe_allow_html=True)
-        force_kap_refresh = st.button("🔄 Canlı Yenile", key="btn_kap_live_refresh", use_container_width=True)
+        force_kap_refresh = st.button("Canlı Yenile", key="btn_kap_live_refresh", use_container_width=True)
 
     col_kf1, col_kf2 = st.columns([1, 1])
     with col_kf1:
         if kap_scope == "BIST 100":
             kap_ticker_filter = st.selectbox(
-                "🔍 Şirket Filtrele",
+                "Şirket Filtrele",
                 options=["Tümü"] + sorted(list(BIST_100_COMPANIES.keys())),
                 index=0,
                 key="kap_filter_ticker",
             )
         else:
             kap_ticker_filter = st.text_input(
-                "🔍 Hisse / Fon Kodu Ara (Opsiyonel, örn: PGSUS, KCHOL, AFA)",
+                "Hisse / Fon Kodu Ara (Opsiyonel, örn: PGSUS, KCHOL, AFA)",
                 value="",
                 key="kap_filter_text_code",
             ).upper().strip() or "Tümü"
     with col_kf2:
         kap_cat_filter = st.selectbox(
-            "🏷️ Kategori",
+            "Kategori",
             options=[
                 "Tümü",
                 "Yeni İş İlişkisi",
@@ -2917,11 +2917,11 @@ elif active_module == "📢 Canlı KAP Akışı & Radar":
 
     src_mode = disclosures[0].get("source", "kap_live") if disclosures else "kap_live"
     if src_mode == "kap_live":
-        src_badge = "🟢 Canlı KAP API Bağlı"
+        src_badge = "Canlı KAP API Bağlı"
     elif src_mode == "kap_sqlite_cache":
-        src_badge = "🟢 Canlı KAP Önbellek (5 dk TTL)"
+        src_badge = "Canlı KAP Önbellek (5 dk TTL)"
     else:
-        src_badge = "🟡 Yedek Arşiv Modu (KAP API geçici erişilemedi)"
+        src_badge = "Yedek Arşiv Modu (KAP API geçici erişilemedi)"
 
     st.markdown(
         f"<div style='font-size:0.78rem; color:#94A3B8; margin-bottom:10px;'>"
@@ -2933,7 +2933,7 @@ elif active_module == "📢 Canlı KAP Akışı & Radar":
 
     if disclosures:
         for item in disclosures:
-            btn_label = f"📄 Bildirimi KAP'ta Aç (#{item['id']}) ↗" if "/Bildirim/" in item.get("kap_url", "") else f"🏢 {item['ticker']} Resmi KAP Bildirimleri ↗"
+            btn_label = f"Bildirimi KAP'ta Aç (#{item['id']}) ↗" if "/Bildirim/" in item.get("kap_url", "") else f"{item['ticker']} Resmi KAP Bildirimleri ↗"
             st.markdown(f"""
             <div style="background: #0D1422; border: 1px solid #182236; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
@@ -2953,7 +2953,7 @@ elif active_module == "📢 Canlı KAP Akışı & Radar":
                     {item['summary']}
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: #64748B;">
-                    <span>📅 Bildirim Tarihi: {item['time_str']}</span>
+                    <span>Bildirim Tarihi: {item['time_str']}</span>
                     <a href="{item['kap_url']}" target="_blank" style="color: #38BDF8; text-decoration: none; font-weight: 600; background: rgba(56, 189, 248, 0.08); padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.25);">{btn_label}</a>
                 </div>
             </div>
@@ -2963,20 +2963,20 @@ elif active_module == "📢 Canlı KAP Akışı & Radar":
 
 
 
-elif active_module == "📌 İzleme Listesi & Not Defteri":
-    st.markdown("### 📌 Kalıcı İzleme Listesi, Analist Not Defteri & 7/24 Telegram Alarm Merkezi")
+elif active_module == "İzleme Listesi & Not Defteri":
+    st.markdown("### Kalıcı İzleme Listesi, Analist Not Defteri & 7/24 Telegram Alarm Merkezi")
     st.caption("Kişiselleştirilmiş hisse portföy takip listeniz, analist notları ve 7/24 çalışan Telegram KAP/Fiyat alarm kuralları (`user_data/`).")
 
     wl_tab_main, wl_tab_alerts = st.tabs([
-        "📌 İzleme Listesi & Not Defteri",
-        "🔔 7/24 Telegram KAP & Fiyat Alarm Merkezi",
+        "İzleme Listesi & Not Defteri",
+        "7/24 Telegram KAP & Fiyat Alarm Merkezi",
     ])
 
     with wl_tab_main:
         col_wl_view, col_notes_view = st.columns([1, 1], gap="large")
 
         with col_wl_view:
-            st.markdown("#### 📌 Takip Listem (Watchlist)")
+            st.markdown("#### Takip Listem (Watchlist)")
             user_wl = load_watchlist()
 
             with st.container():
@@ -2985,9 +2985,9 @@ elif active_module == "📌 İzleme Listesi & Not Defteri":
                     all_bist_symbols = sorted(list(BIST_100_COMPANIES.keys()))
                     add_sym_choice = st.selectbox("Hisse Ekle", options=all_bist_symbols, key="wl_screen_add_sym", label_visibility="collapsed")
                 with w_add_c2:
-                    if st.button("➕ Ekle", key="btn_wl_screen_add", use_container_width=True):
+                    if st.button("Ekle", key="btn_wl_screen_add", use_container_width=True):
                         add_to_watchlist(add_sym_choice)
-                        st.toast(f"✅ {add_sym_choice} listenize eklendi!")
+                        st.toast(f"{add_sym_choice} listenize eklendi!")
                         st.rerun()
 
             if user_wl:
@@ -3007,31 +3007,31 @@ elif active_module == "📌 İzleme Listesi & Not Defteri":
 
                     c_act1, c_act2 = st.columns([3, 1])
                     with c_act1:
-                        if st.button(f"🔍 {sym} Analizine Odaklan", key=f"btn_foc_{sym}", use_container_width=True):
+                        if st.button(f"{sym} Analizine Odaklan", key=f"btn_foc_{sym}", use_container_width=True):
                             st.session_state["user_selected_ticker_company"] = comp_n
-                            st.toast(f"🎯 {sym} aktif filtreye alındı!")
+                            st.toast(f"{sym} aktif filtreye alındı!")
                             st.rerun()
                     with c_act2:
-                        if st.button("🗑️", key=f"btn_rm_wl_{sym}", help=f"{sym} hissesini çıkar", use_container_width=True):
+                        if st.button("Sil", key=f"btn_rm_wl_{sym}", help=f"{sym} hissesini çıkar", use_container_width=True):
                             remove_from_watchlist(sym)
-                            st.toast(f"🗑️ {sym} listeden çıkarıldı.")
+                            st.toast(f"{sym} listeden çıkarıldı.")
                             st.rerun()
             else:
                 st.info("İzleme listeniz şu anda boş. Yukarıdaki menüden BIST hisselerini ekleyerek takip listenizi oluşturabilirsiniz.")
 
         with col_notes_view:
-            st.markdown("#### 📝 Analist Not Defteri")
+            st.markdown("#### Analist Not Defteri")
             saved_notes_list = load_saved_notes()
 
             with st.form("screen_new_note_form", clear_on_submit=True):
-                st.markdown("##### ✍️ Yeni Analist Notu Ekle")
+                st.markdown("##### Yeni Analist Notu Ekle")
                 c_sym = active_ticker if (active_ticker and active_ticker != "BIST") else "GENEL"
                 n_title = st.text_input("Başlık", placeholder=f"Örn: {c_sym} Kârlılık ve Marj Trendi Değerlendirmesi")
                 n_content = st.text_area("Not Detayı", placeholder="Analiz dipnotları, marj beklentileri veya katalizörler...", height=110)
-                if st.form_submit_button("💾 Notu Kaydet", use_container_width=True):
+                if st.form_submit_button("Notu Kaydet", use_container_width=True):
                     if n_content.strip():
                         add_saved_note(ticker=c_sym, title=n_title or f"{c_sym} Notu", content=n_content)
-                        st.toast("✅ Analist notu kaydedildi!")
+                        st.toast("Analist notu kaydedildi!")
                         st.rerun()
 
             st.markdown("---")
@@ -3040,19 +3040,19 @@ elif active_module == "📌 İzleme Listesi & Not Defteri":
                     st.markdown(f"""
                     <div style="background: #080C14; border: 1px solid #1E293B; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <span style="font-weight: 700; color: #38BDF8; font-size: 0.92rem;">🏢 {n.get('ticker', 'GENEL')}</span>
-                            <span style="font-size: 0.74rem; color: #64748B;">📅 {n.get('created_at', '')}</span>
+                            <span style="font-weight: 700; color: #38BDF8; font-size: 0.92rem;">{n.get('ticker', 'GENEL')}</span>
+                            <span style="font-size: 0.74rem; color: #64748B;">{n.get('created_at', '')}</span>
                         </div>
                         <div style="font-weight: 600; font-size: 0.88rem; color: #F8FAFC; margin-bottom: 6px;">{n.get('title', '')}</div>
                         <div style="font-size: 0.82rem; color: #CBD5E1; line-height: 1.5; white-space: pre-wrap;">{n.get('content', '')}</div>
                     </div>
                     """, unsafe_allow_html=True)
-                    if st.button("🗑️ Notu Sil", key=f"screen_del_note_{n.get('id')}", use_container_width=True):
+                    if st.button("Notu Sil", key=f"screen_del_note_{n.get('id')}", use_container_width=True):
                         delete_saved_note(n.get("id"))
-                        st.toast("🗑️ Not silindi.")
+                        st.toast("Not silindi.")
                         st.rerun()
             else:
-                st.info("Kayıtlı not bulunmuyor. Sohbet ekranındaki '💾 Notlarıma Kaydet' butonuyla veya yukarıdaki form ile notlarınızı ekleyebilirsiniz.")
+                st.info("Kayıtlı not bulunmuyor. Sohbet ekranındaki 'Notlarıma Kaydet'butonuyla veya yukarıdaki form ile notlarınızı ekleyebilirsiniz.")
 
     with wl_tab_alerts:
         tg_tok, tg_cid = get_telegram_credentials()
@@ -3060,7 +3060,7 @@ elif active_module == "📌 İzleme Listesi & Not Defteri":
         st.markdown(
             f"""
             <div style="background:#0B1220; border:1px solid #1E293B; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
-                <b>🤖 Telegram Bot Durumu:</b> {'🟢 Bağlı (`TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` tanımlı)' if tg_ready else '🟡 Yapılandırma Bekliyor — GitHub Secrets / `.env` içine `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` ekleyin'}
+                <b>Telegram Bot Durumu:</b> {'Bağlı (`TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` tanımlı)' if tg_ready else 'Yapılandırma Bekliyor — GitHub Secrets / `.env` içine `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` ekleyin'}
                 <div style="font-size:0.78rem; color:#94A3B8; margin-top:4px;">
                     GitHub Actions (<code>.github/workflows/kap_price_alert_bot.yml</code>) BIST seans saatlerinde (Pzt–Cum 09:00–19:00 TR) her 30 dakikada bir ücretsiz ve 7/24 tarama yapar.
                 </div>
@@ -3072,7 +3072,7 @@ elif active_module == "📌 İzleme Listesi & Not Defteri":
         al_c1, al_c2 = st.columns([1.2, 1.8])
         alert_rules = load_alert_rules()
         with al_c1:
-            st.markdown("##### ➕ Yeni Alarm Kuralı Ekle / Güncelle")
+            st.markdown("##### Yeni Alarm Kuralı Ekle / Güncelle")
             with st.form("telegram_alert_rule_form", clear_on_submit=True):
                 al_sym = st.selectbox("Hisse", sorted(list(BIST_100_COMPANIES.keys())), key="al_sym_pick")
                 al_kap_hi = st.checkbox("Sadece Yüksek Etkili KAP (Sözleşme, Temettü, Geri Alım, Bilanço)", value=True)
@@ -3080,7 +3080,7 @@ elif active_module == "📌 İzleme Listesi & Not Defteri":
                 al_p_below = st.number_input("Destek Fiyat Altı (TL · 0=Kapalı)", min_value=0.0, value=0.0, step=5.0)
                 al_chg = st.number_input("Günlük Sert Hareket Eşiği (%±)", min_value=1.0, max_value=10.0, value=4.0, step=0.5)
                 al_rsi_lo = st.number_input("RSI Aşırı Satım Eşiği (<=)", min_value=10.0, max_value=45.0, value=30.0, step=2.0)
-                if st.form_submit_button("💾 Alarm Kuralını Kaydet", use_container_width=True):
+                if st.form_submit_button("Alarm Kuralını Kaydet", use_container_width=True):
                     new_r = AlertRule(
                         ticker=al_sym,
                         kap_high_impact_only=al_kap_hi,
@@ -3091,14 +3091,14 @@ elif active_module == "📌 İzleme Listesi & Not Defteri":
                     )
                     updated_rules = [r for r in alert_rules if r.ticker != al_sym] + [new_r]
                     save_alert_rules(updated_rules)
-                    st.toast(f"✅ {al_sym} alarm kuralı kaydedildi!")
+                    st.toast(f"{al_sym} alarm kuralı kaydedildi!")
                     st.rerun()
 
-            if st.button("📨 Telegram Test Mesajı Gönder", use_container_width=True, key="btn_tg_test_msg"):
+            if st.button("Telegram Test Mesajı Gönder", use_container_width=True, key="btn_tg_test_msg"):
                 sample_html = format_alert_telegram_html({
                     "ticker": "ASELS",
                     "kind": "TEST",
-                    "severity_badge": "🟢 BAĞLANTI TESTİ",
+                    "severity_badge": "BAĞLANTI TESTİ",
                     "title": "BIST Analist 7/24 Alarm Botu Aktif!",
                     "summary_bullets": [
                         "Gelişme: Telegram bot bağlantınız başarıyla doğrulandı.",
@@ -3108,12 +3108,12 @@ elif active_module == "📌 İzleme Listesi & Not Defteri":
                 })
                 ok_tg, msg_tg = send_telegram_message(sample_html)
                 if ok_tg:
-                    st.success(f"✅ {msg_tg}")
+                    st.success(f"{msg_tg}")
                 else:
-                    st.warning(f"⚠️ {msg_tg}")
+                    st.warning(f"{msg_tg}")
 
         with al_c2:
-            st.markdown("##### 📋 Aktif Alarm Kuralları")
+            st.markdown("##### Aktif Alarm Kuralları")
             if alert_rules:
                 st.dataframe(
                     pd.DataFrame([
@@ -3133,21 +3133,21 @@ elif active_module == "📌 İzleme Listesi & Not Defteri":
             al_state = load_alert_state()
             al_hist = al_state.get("history", [])
             if al_hist:
-                st.markdown("##### 🕒 Son Tetiklenen Alarmlar")
+                st.markdown("##### Son Tetiklenen Alarmlar")
                 st.dataframe(pd.DataFrame(list(reversed(al_hist[-15:]))), use_container_width=True, hide_index=True)
 
 
-elif active_module == "📑 Temel Analiz & Rapor Merkezi":
+elif active_module == "Temel Analiz & Rapor Merkezi":
     all_bist_tickers = sorted(list(BIST_100_COMPANIES.keys()))
     def_rep_idx = all_bist_tickers.index(active_ticker) if active_ticker in all_bist_tickers else 0
 
     col_rep_head, col_rep_pick = st.columns([3, 2])
     with col_rep_head:
-        st.markdown(f"### 📑 {active_ticker} Temel Analiz & Kurumsal Rapor Merkezi")
+        st.markdown(f"### {active_ticker} Temel Analiz & Kurumsal Rapor Merkezi")
         st.caption("BIST 100 hisselerinin yapılandırılmış JSON araştırma modelleri, 5D finansal sağlık radarı, BIST-Trend-Forecaster hibrit karar köprüsü ve RAG benchmark karnesi.")
     with col_rep_pick:
         active_ticker = st.selectbox(
-            "🏢 Raporu Görüntülenecek Şirket",
+            "Raporu Görüntülenecek Şirket",
             options=all_bist_tickers,
             index=def_rep_idx,
             format_func=lambda x: f"{x} - {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
@@ -3167,7 +3167,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
     col_rep_l, col_rep_r = st.columns([1, 1], gap="large")
     
     with col_rep_l:
-        st.markdown("#### 🤖 BIST-Trend-Forecaster Hibrit Karar Kartı")
+        st.markdown("#### BIST-Trend-Forecaster Hibrit Karar Kartı")
         hybrid_sig = get_hybrid_signal(ticker=active_ticker)
         if hybrid_sig:
             dec = hybrid_sig.decision
@@ -3216,7 +3216,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
                     <div style="background:#0B1220; border:1px solid #1E293B; border-left:4px solid {fc_sig['decision_color']};
                         border-radius:10px; padding:12px 14px; margin:10px 0;">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-weight:700; color:#F8FAFC; font-size:0.9rem;">🔗 BIST-Trend-Forecaster × Temel Sinyal</span>
+                            <span style="font-weight:700; color:#F8FAFC; font-size:0.9rem;">BIST-Trend-Forecaster × Temel Sinyal</span>
                             <span style="color:{fc_sig['decision_color']}; font-weight:800; font-size:0.88rem;">{fc_sig['combined_decision']} (Kelly: %{fc_sig['kelly_pct']:.1f})</span>
                         </div>
                         <div style="font-size:0.79rem; color:#CBD5E1; margin-top:6px;">
@@ -3232,7 +3232,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
 
                 committee_pdf = generate_committee_pdf_bytes(active_report_obj, market_data=m_quick, forecaster_signal=fc_sig)
                 st.download_button(
-                    label=f"🏛️ {active_ticker} 4 Sayfalık Yatırım Komitesi PDF Bülteni (.pdf)",
+                    label=f"{active_ticker} 4 Sayfalık Yatırım Komitesi PDF Bülteni (.pdf)",
                     data=committee_pdf,
                     file_name=f"{active_ticker}_4Sayfa_Yatirim_Komitesi_Bulteni.pdf",
                     mime="application/pdf",
@@ -3241,7 +3241,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
                 )
                 committee_html = generate_committee_html_bulletin(active_report_obj, market_data=m_quick, forecaster_signal=fc_sig)
                 st.download_button(
-                    label=f"🖨️ {active_ticker} 4 Sayfalık A4 Print-HTML Bülteni (.html)",
+                    label=f"{active_ticker} 4 Sayfalık A4 Print-HTML Bülteni (.html)",
                     data=committee_html,
                     file_name=f"{active_ticker}_4Sayfa_Yatirim_Komitesi_Bulteni.html",
                     mime="text/html",
@@ -3250,7 +3250,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
 
                 exec_pdf = generate_executive_pdf_report(ticker=active_ticker)
                 st.download_button(
-                    label=f"📑 {active_ticker} Antetli Kurumsal Araştırma Raporunu İndir (.pdf)",
+                    label=f"{active_ticker} Antetli Kurumsal Araştırma Raporunu İndir (.pdf)",
                     data=exec_pdf,
                     file_name=f"{active_ticker}_Kurumsal_Arastirma_Raporu.pdf",
                     mime="application/pdf",
@@ -3259,7 +3259,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
                 )
                 exec_html = generate_executive_html_report(active_report_obj, market_data=m_quick, hybrid_signal=hybrid_sig)
                 st.download_button(
-                    label=f"📄 {active_ticker} Antetli Araştırma Raporunu İndir (.html)",
+                    label=f"{active_ticker} Antetli Araştırma Raporunu İndir (.html)",
                     data=exec_html,
                     file_name=f"{active_ticker}_Kurumsal_Arastirma_Raporu.html",
                     mime="text/html",
@@ -3270,7 +3270,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
                 st.caption(f"Araştırma raporu hazırlanamadı: {e}")
 
     with col_rep_r:
-        st.markdown("#### 📈 5 Boyutlu Finansal Sağlık Radarı")
+        st.markdown("#### 5 Boyutlu Finansal Sağlık Radarı")
         if active_report_obj:
             fig_rad = create_radar_chart(active_report_obj)
             render_clean_plotly_chart(fig_rad, allow_zoom=False)
@@ -3280,7 +3280,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
     st.divider()
 
     # 2020-2026 Çoklu Yıl Trend Evrimi & Projeksiyon Tablosu
-    st.markdown(f"#### 📅 {active_ticker} 2020–2026 Çoklu Yıl Finansal Trend Evrimi & Projeksiyon Tablosu")
+    st.markdown(f"#### {active_ticker} 2020–2026 Çoklu Yıl Finansal Trend Evrimi & Projeksiyon Tablosu")
     st.caption("2020–2024 KAP gerçekleşen mali verileri ve 2025T–2026T ileriye dönük analist projeksiyon serisi.")
     try:
         from src.tools.financial_tools import tool_get_multiyear_trend
@@ -3303,14 +3303,14 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
             for r in trend_res.get("yearly_series", [])
         ])
         st.dataframe(trend_df, use_container_width=True, hide_index=True)
-        st.info(f"📌 **2020–2026 Trend Değerlendirmesi:** {trend_res['analyst_summary']}")
+        st.info(f"**2020–2026 Trend Değerlendirmesi:** {trend_res['analyst_summary']}")
     except Exception as e:
         st.caption(f"Çoklu yıl trend tablosu oluşturulamadı: {e}")
 
     st.divider()
     
-    # Alt Bölüm: 🛡️ RAG Kalite & Benchmark Karnesi
-    st.markdown("#### 🛡️ RAG Kalite ve Halüsinasyon Savunma Benchmark Karnesi")
+    # Alt Bölüm: RAG Kalite & Benchmark Karnesi
+    st.markdown("#### RAG Kalite ve Halüsinasyon Savunma Benchmark Karnesi")
     st.caption("Ragas ve TruLens endüstriyel metrikleri baz alınarak ölçülen BIST RAG doğruluk skorları.")
     
     bm_path = REPORTS_DIR / "rag_benchmark_report.json"
@@ -3326,7 +3326,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
             b_c4.metric("Test Senaryosu", f"{bm_data.get('total_test_cases', 8)} Vaka")
             
             st.download_button(
-                label="📥 rag_benchmark_report.json İndir",
+                label="rag_benchmark_report.json İndir",
                 data=json.dumps(bm_data, ensure_ascii=False, indent=2),
                 file_name="rag_benchmark_report.json",
                 mime="application/json",
@@ -3337,7 +3337,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
 
 
 # --- 9. SEKME: CANLI LLMOPS KONTROL MERKEZİ & DPO FLYWHEEL (PLAN 06 — ENTERPRISE UPGRADE) ---
-elif active_module == "📡 LLMOps & DPO Merkezi":
+elif active_module == "LLMOps & DPO Merkezi":
     import uuid as _uuid_ops
 
     _ops_user = st.session_state.get("auth_user") or {}
@@ -3346,11 +3346,11 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
     # Üst Kontrol Çubuğu (Pencere Seçimi + Canlı Yenileme)
     hdr_l, hdr_r1, hdr_r2 = st.columns([3.2, 1.1, 0.8])
     with hdr_l:
-        st.markdown("### 📡 Canlı LLMOps Kontrol Merkezi & DPO Data Flywheel")
+        st.markdown("### Canlı LLMOps Kontrol Merkezi & DPO Data Flywheel")
         st.caption("Gerçek zamanlı çıkarım telemetrisi (TTFT / P95), LangSmith tarzı Trace Gezgini, altyapı sağlık matrisi ve MG LLM v2 kapalı döngü DPO stüdyosu.")
     with hdr_r1:
         ops_window = st.selectbox(
-            "⏱️ Zaman Penceresi",
+            "Zaman Penceresi",
             [7, 30, 90],
             index=1,
             format_func=lambda d: f"Son {d} Gün",
@@ -3358,20 +3358,30 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
             label_visibility="collapsed",
         )
     with hdr_r2:
-        if st.button("🔄 Yenile", use_container_width=True, key="ops_refresh_btn"):
+        if st.button("Yenile", use_container_width=True, key="ops_refresh_btn"):
             st.rerun()
 
     kpis = get_llmops_kpis(window_days=ops_window)
     health_rows = get_system_health_matrix()
-    healthy_cnt = sum(1 for r in health_rows if ("🟢" in r["Durum"] or "⚡" in r["Durum"]))
+    def _is_ops_healthy(st_text: str) -> bool:
+        low_s = str(st_text or "").lower()
+        if "aktif değil" in low_s or "sigorta" in low_s or "hata" in low_s:
+            return False
+        return any(k in low_s for k in ("aktif", "sağlıklı", "hazır", "yapılandırıldı", "canlı"))
+
+    def _is_ops_warning(st_text: str) -> bool:
+        low_s = str(st_text or "").lower()
+        return any(k in low_s for k in ("bekleniyor", "devre dışı", "test", "eksik", "yedek", "yeni oluşacak", "kontrol"))
+
+    healthy_cnt = sum(1 for r in health_rows if _is_ops_healthy(r["Durum"]))
     total_comp = max(1, len(health_rows))
     health_pct = round((healthy_cnt / total_comp) * 100.0)
     sla_success_pct = round(max(0.0, 100.0 - float(kpis["error_rate_pct"])), 2)
     _health_color = "#10B981" if health_pct >= 80 else ("#F59E0B" if health_pct >= 55 else "#EF4444")
     _role_pill = (
-        "<span style='background:rgba(16,185,129,0.16); color:#34D399; border:1px solid rgba(16,185,129,0.35); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:700;'>🛡️ ADMIN YETKİSİ AKTİF</span>"
+        "<span style='background:rgba(16,185,129,0.16); color:#34D399; border:1px solid rgba(16,185,129,0.35); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:700;'>ADMIN YETKİSİ AKTİF</span>"
         if _ops_is_admin
-        else "<span style='background:rgba(148,163,184,0.14); color:#CBD5E1; border:1px solid rgba(148,163,184,0.28); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:600;'>👁️ Salt İzleme Modu (Yönetici işlemleri için Admin girişi)</span>"
+        else "<span style='background:rgba(148,163,184,0.14); color:#CBD5E1; border:1px solid rgba(148,163,184,0.28); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:600;'>Salt İzleme Modu (Yönetici işlemleri için Admin girişi)</span>"
     )
 
     st.markdown(
@@ -3413,13 +3423,13 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
     ok3.metric("Ortalama TTFT", _fmt_lat(kpis["avg_ttft_ms"]), delta="İlk Token Hızı", delta_color="off")
     ok4.metric("Önbellek (Cache)", f"%{kpis['cache_hit_rate_pct']:.1f}", delta="0 ms isabet", delta_color="off")
     ok5.metric("Guard Doğrulama", f"%{kpis['guard_pass_rate_pct']:.1f}", delta=f"{kpis['guard_checked']} denetim", delta_color="off")
-    ok6.metric("👍 Memnuniyet", f"%{kpis['satisfaction_rate_pct']:.1f}", delta=f"{kpis['feedback_positive']}👍 / {kpis['feedback_negative']}👎", delta_color="off")
+    ok6.metric("Memnuniyet", f"%{kpis['satisfaction_rate_pct']:.1f}", delta=f"{kpis['feedback_positive']} Olumlu / {kpis['feedback_negative']} Olumsuz", delta_color="off")
 
     tab_perf, tab_traces, tab_health, tab_dpo = st.tabs([
-        "📊 Performans & SLA",
-        "🔍 Canlı Trace Gezgini",
-        "🛡️ Altyapı & Sağlık Matrisi",
-        f"🔄 DPO Flywheel Stüdyosu ({kpis['curated_dpo_pairs']})",
+        "Performans & SLA",
+        "Canlı Trace Gezgini",
+        "Altyapı & Sağlık Matrisi",
+        f"DPO Flywheel Stüdyosu ({kpis['curated_dpo_pairs']})",
     ])
 
     # --- TAB 1: PERFORMANS & SLA ANALİTİĞİ ---
@@ -3448,7 +3458,7 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                 key="llmops_sla_buckets",
             )
 
-        st.markdown("##### ⚡ Sağlayıcı Bazlı Performans & Maliyet Kıyaslaması")
+        st.markdown("##### Sağlayıcı Bazlı Performans & Maliyet Kıyaslaması")
         prov_df = get_provider_performance_breakdown(window_days=ops_window)
         if not prov_df.empty:
             st.dataframe(prov_df, use_container_width=True, hide_index=True)
@@ -3478,7 +3488,7 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
         if not traces_df.empty:
             st.dataframe(traces_df, use_container_width=True, hide_index=True, height=390)
             st.download_button(
-                "⬇️ Trace Günlüğünü İndir (.csv)",
+                "⬇ Trace Günlüğünü İndir (.csv)",
                 data=traces_df.to_csv(index=False).encode("utf-8"),
                 file_name=f"bist_llmops_traces_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
                 mime="text/csv",
@@ -3489,13 +3499,13 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
 
     # --- TAB 3: ALTYAPI & SİSTEM SAĞLIĞI MATRİSİ ---
     with tab_health:
-        st.markdown("##### 🛡️ Gerçek Zamanlı Bileşen & Devre Kesici Durumu")
+        st.markdown("##### Gerçek Zamanlı Bileşen & Devre Kesici Durumu")
         hc1, hc2 = st.columns(2)
         for idx_h, h_row in enumerate(health_rows):
             status_txt = str(h_row.get("Durum", ""))
-            if "🟢" in status_txt or "⚡" in status_txt:
+            if _is_ops_healthy(status_txt):
                 border_c, pill_bg, pill_c = "rgba(16,185,129,0.30)", "rgba(16,185,129,0.14)", "#34D399"
-            elif "🟡" in status_txt:
+            elif _is_ops_warning(status_txt):
                 border_c, pill_bg, pill_c = "rgba(245,158,11,0.32)", "rgba(245,158,11,0.14)", "#FBBF24"
             else:
                 border_c, pill_bg, pill_c = "rgba(239,68,68,0.35)", "rgba(239,68,68,0.15)", "#F87171"
@@ -3514,11 +3524,11 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                 st.markdown(card_html, unsafe_allow_html=True)
 
         st.divider()
-        st.markdown("##### 🔧 Yönetici Operasyon Araçları")
+        st.markdown("##### Yönetici Operasyon Araçları")
         adm_c1, adm_c2, adm_c3 = st.columns(3)
         with adm_c1:
             if st.button(
-                "♻️ Modal 404 Devre Kesiciyi Sıfırla",
+                "Modal 404 Devre Kesiciyi Sıfırla",
                 use_container_width=True,
                 disabled=not _ops_is_admin,
                 help="Modal.com'u tekrar deploy ettikten sonra 404 devre kesici soğuma süresini anında sıfırlar.",
@@ -3527,11 +3537,11 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                 from src.llm_provider import LLMProviderHub
                 ep_reset = LLMProviderHub.resolve_mg_llm_endpoint()
                 LLMProviderHub.mark_modal_endpoint_online(ep_reset)
-                st.toast("✅ Modal 404 devre kesicisi sıfırlandı!")
+                st.toast("Modal 404 devre kesicisi sıfırlandı!")
                 st.rerun()
         with adm_c2:
             if st.button(
-                "♻️ Dış API Devre Kesicilerini Sıfırla",
+                "Dış API Devre Kesicilerini Sıfırla",
                 use_container_width=True,
                 disabled=not _ops_is_admin,
                 help="Yahoo Finance, TEFAS, KAP ve TCMB devre kesicilerini sağlıklı duruma getirir.",
@@ -3540,11 +3550,11 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                 from src.network import KAP_API_BREAKER, MARKET_DATA_BREAKER, TCMB_API_BREAKER, TEFAS_API_BREAKER
                 for _brk in (MARKET_DATA_BREAKER, TEFAS_API_BREAKER, KAP_API_BREAKER, TCMB_API_BREAKER):
                     _brk.record_success()
-                st.toast("✅ Tüm API devre kesicileri sıfırlandı!")
+                st.toast("Tüm API devre kesicileri sıfırlandı!")
                 st.rerun()
         with adm_c3:
             if st.button(
-                "🧹 24s Hisse Önbelleğini Temizle",
+                "24s Hisse Önbelleğini Temizle",
                 use_container_width=True,
                 disabled=not _ops_is_admin,
                 help="24 saatlik hisse bazlı niteliksel özet önbelleğini sıfırlar.",
@@ -3552,10 +3562,10 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
             ):
                 from src.rag.qualitative_cache import clear_qualitative_cache
                 n_del = clear_qualitative_cache()
-                st.toast(f"🧹 {n_del} önbellek kaydı temizlendi!")
+                st.toast(f"{n_del} önbellek kaydı temizlendi!")
                 st.rerun()
         if not _ops_is_admin:
-            st.caption("ℹ️ Devre kesici sıfırlama düğmeleri güvenlik gereği yalnızca **Admin** oturumunda aktiftir (sol alttan giriş yapabilirsiniz).")
+            st.caption("ℹ Devre kesici sıfırlama düğmeleri güvenlik gereği yalnızca **Admin** oturumunda aktiftir (sol alttan giriş yapabilirsiniz).")
 
     # --- TAB 4: DPO DATA FLYWHEEL STÜDYOSU (MG LLM v2) ---
     with tab_dpo:
@@ -3570,7 +3580,7 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                 <div style="padding:12px 15px; border-radius:10px; background:rgba(88,28,135,0.16);
                             border:1px solid rgba(168,85,247,0.32); margin-bottom:8px;">
                     <div style="font-weight:700; font-size:0.90rem; color:#F3E8FF; margin-bottom:3px;">
-                        🔄 MG LLM v2 Kapalı Döngü DPO Havuzu — {curated_cnt} / {target_pairs} Hedef Çift
+                        MG LLM v2 Kapalı Döngü DPO Havuzu — {curated_cnt} / {target_pairs} Hedef Çift
                     </div>
                     <div style="font-size:0.76rem; color:#D8B4FE;">
                         Tüm dışa aktarımlar e-posta, telefon ve API anahtarlarını otomatik maskeler (PII-Safe) ve doğrudan Unsloth <code>DPOTrainer</code> ile uyumludur.
@@ -3582,7 +3592,7 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
             st.progress(prog_val)
         with dpo_top2:
             st.download_button(
-                label=f"⬇️ Unsloth DPO JSONL İndir ({curated_cnt})",
+                label=f"⬇ Unsloth DPO JSONL İndir ({curated_cnt})",
                 data=jsonl_str or "",
                 file_name=f"mg_llm_v2_dpo_flywheel_{datetime.now().strftime('%Y%m%d')}.jsonl",
                 mime="application/jsonl",
@@ -3594,9 +3604,9 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
             st.caption("`scripts/build_mg_llm_v2_dataset.py` ile otomatik birleştirilir.")
 
         dpo_sub1, dpo_sub2, dpo_sub3 = st.tabs([
-            "👎 İnceleme Kuyruğu",
-            "➕ Manuel Altın Çift Ekle",
-            f"📦 Kürasyon Arşivi ({curated_cnt})",
+            "İnceleme Kuyruğu",
+            "Manuel Altın Çift Ekle",
+            f"Kürasyon Arşivi ({curated_cnt})",
         ])
 
         DPO_CATS = ["live_flywheel", "tms29_math", "valuation_fix", "hallucination_fix", "style_upgrade", "tefas_fund"]
@@ -3605,15 +3615,15 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
             flagged = get_low_rated_or_flagged_traces(limit=15)
             if flagged:
                 for item in flagged:
-                    status_tag = "✅ Kürasyon Yapıldı" if item["already_curated"] else "🟠 İnceleme Bekliyor"
+                    status_tag = "Kürasyon Yapıldı" if item["already_curated"] else "İnceleme Bekliyor"
                     with st.expander(f"{status_tag} | {item['provider']} | {item['question'][:75]}...", expanded=not item["already_curated"]):
                         st.caption(f"Trace: `{item['trace_id']}` · Tarih: {item['timestamp_utc'][:19]} · Yorum: {item['comment'] or '-'}")
                         diff_l, diff_r = st.columns(2)
                         with diff_l:
-                            st.markdown("**❌ Reddedilen Yanıt (`rejected`):**")
+                            st.markdown("**Reddedilen Yanıt (`rejected`):**")
                             st.text_area("Rejected", value=item["answer"], height=130, disabled=True, key=f"rej_{item['id']}", label_visibility="collapsed")
                         with diff_r:
-                            st.markdown("**✅ Altın Doğru Yanıt (`chosen`):**")
+                            st.markdown("**Altın Doğru Yanıt (`chosen`):**")
                             chosen_val = st.text_area(
                                 "Chosen",
                                 placeholder="Doğru KAP rakamları ve TMS 29 uyumlu kurumsal analist yanıtını yazın...",
@@ -3625,7 +3635,7 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                         with sv1:
                             sel_cat = st.selectbox("Hata Kategorisi", DPO_CATS, key=f"cat_{item['id']}", label_visibility="collapsed")
                         with sv2:
-                            if st.button("💾 DPO Çifti Olarak Kaydet", key=f"save_dpo_{item['id']}", type="primary", use_container_width=True):
+                            if st.button("DPO Çifti Olarak Kaydet", key=f"save_dpo_{item['id']}", type="primary", use_container_width=True):
                                 if save_curated_dpo_pair(
                                     trace_id=item["trace_id"],
                                     prompt=item["question"],
@@ -3633,23 +3643,23 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                                     rejected=item["answer"],
                                     category=sel_cat,
                                 ):
-                                    st.toast("✅ DPO çifti PII-maskeli olarak kaydedildi!")
+                                    st.toast("DPO çifti PII-maskeli olarak kaydedildi!")
                                     st.rerun()
                                 else:
                                     st.warning("Lütfen geçerli bir altın yanıt yazın.")
             else:
-                st.success("🎉 Henüz 👎 geri bildirimi yok — tüm canlı yanıtlar temiz görünüyor!")
+                st.success("Henüz geri bildirimi yok — tüm canlı yanıtlar temiz görünüyor!")
 
         with dpo_sub2:
             with st.form("manual_dpo_pair_form", clear_on_submit=True):
                 m_cat = st.selectbox("Eğitim Kategorisi", DPO_CATS, key="man_dpo_cat")
-                m_prompt = st.text_area("💬 Yatırımcı Sorusu (`prompt`)", placeholder="ör. ASELS hissesinin TMS 29 reel ROE ve F/K değerlemesini yorumla", height=75)
+                m_prompt = st.text_area("Yatırımcı Sorusu (`prompt`)", placeholder="ör. ASELS hissesinin TMS 29 reel ROE ve F/K değerlemesini yorumla", height=75)
                 mc1, mc2 = st.columns(2)
                 with mc1:
-                    m_chosen = st.text_area("✅ Altın İdeal Yanıt (`chosen`)", placeholder="Doğrulanmış KAP rakamları, TMS 29 reel getiri matematiği ve net pozisyon kararı içeren ideal yanıt...", height=140)
+                    m_chosen = st.text_area("Altın İdeal Yanıt (`chosen`)", placeholder="Doğrulanmış KAP rakamları, TMS 29 reel getiri matematiği ve net pozisyon kararı içeren ideal yanıt...", height=140)
                 with mc2:
-                    m_rejected = st.text_area("❌ Hatalı / İstenmeyen Yanıt (`rejected`)", placeholder="Halüsinasyonlu sayı, bayat çarpan veya TMS 29 çifte sayımı içeren reddedilecek örnek...", height=140)
-                if st.form_submit_button("✨ Manuel DPO Çiftini Havuza Ekle", type="primary", use_container_width=True):
+                    m_rejected = st.text_area("Hatalı / İstenmeyen Yanıt (`rejected`)", placeholder="Halüsinasyonlu sayı, bayat çarpan veya TMS 29 çifte sayımı içeren reddedilecek örnek...", height=140)
+                if st.form_submit_button("Manuel DPO Çiftini Havuza Ekle", type="primary", use_container_width=True):
                     if save_curated_dpo_pair(
                         trace_id=f"manual_{_uuid_ops.uuid4().hex[:10]}",
                         prompt=m_prompt,
@@ -3657,7 +3667,7 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                         rejected=m_rejected,
                         category=m_cat,
                     ):
-                        st.toast("✅ Manuel altın DPO çifti kaydedildi!")
+                        st.toast("Manuel altın DPO çifti kaydedildi!")
                         st.rerun()
                     else:
                         st.warning("Lütfen prompt, chosen ve rejected alanlarının tamamını doldurun.")
@@ -3670,15 +3680,15 @@ elif active_module == "📡 LLMOps & DPO Merkezi":
                         st.caption(f"Trace: `{sp['trace_id']}` · Kayıt: {str(sp['timestamp_utc'])[:19]}")
                         arc1, arc2 = st.columns(2)
                         with arc1:
-                            st.markdown("**✅ Chosen (Altın)**")
+                            st.markdown("**Chosen (Altın)**")
                             st.info(sp["chosen"])
                         with arc2:
-                            st.markdown("**❌ Rejected**")
+                            st.markdown("**Rejected**")
                             st.error(sp["rejected"])
                         if _ops_is_admin:
-                            if st.button("🗑️ Bu Çifti Sil", key=f"del_dpo_{sp['id']}"):
+                            if st.button("Bu Çifti Sil", key=f"del_dpo_{sp['id']}"):
                                 delete_curated_dpo_pair(sp["id"])
-                                st.toast("🗑️ DPO çifti silindi.")
+                                st.toast("DPO çifti silindi.")
                                 st.rerun()
             else:
                 st.info("Henüz kaydedilmiş DPO çifti yok. İnceleme kuyruğundan veya 'Manuel Altın Çift Ekle' sekmesinden ilk çiftinizi oluşturabilirsiniz.")

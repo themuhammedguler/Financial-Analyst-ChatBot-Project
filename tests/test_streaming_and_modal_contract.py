@@ -106,7 +106,7 @@ def test_modal_404_circuit_breaker_flips_badge_and_recovers(monkeypatch):
     st_off = LLMProviderHub.get_mg_llm_schedule_status(check_live=True)
     assert st_off["is_server_online"] is False
     assert st_off["mode"] == "modal_offline_404"
-    assert st_off["status_badge"] == "🔴 MG LLM Aktif Değil"
+    assert st_off["status_badge"] == "MG LLM Aktif Değil"
 
     # 4. Canlıya dönünce devre kesici kapanır
     LLMProviderHub.mark_modal_endpoint_online(modal_url + "/v1")

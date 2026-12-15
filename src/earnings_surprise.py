@@ -39,7 +39,7 @@ def analyze_earnings_surprise(ticker: str) -> Dict[str, Any]:
         "revenue_growth_pct": 37.5,
         "ebitda_margin_pct": 18.2,
         "margin_trend": "Genişleme (+1.4 puan)",
-        "surprise_category": "🟢 Güçlü Pozitif Sürpriz",
+        "surprise_category": "Güçlü Pozitif Sürpriz",
         "surprise_badge_color": "#10B981",
         "analyst_takeaway": "Şirket satış gelirlerini enflasyonun üzerinde artırmış ve operasyonel marjlarını genişletmiştir."
     }
@@ -99,21 +99,21 @@ def analyze_earnings_surprise(ticker: str) -> Dict[str, Any]:
     rev_growth = res["revenue_growth_pct"]
 
     if np_growth >= 30.0 and rev_growth >= 25.0:
-        res["surprise_category"] = "🟢 Güçlü Pozitif Sürpriz"
+        res["surprise_category"] = "Güçlü Pozitif Sürpriz"
         res["surprise_badge_color"] = "#10B981"
         res["analyst_takeaway"] = (
             f"Net kâr yıllık bazda %{np_growth:.1f} ve hasılat %{rev_growth:.1f} artış sergileyerek "
             "piyasa konsensüsünün oldukça üzerinde güçlü bir operasyonel performans ortaya koymuştur."
         )
     elif np_growth >= 10.0:
-        res["surprise_category"] = "🟡 Beklentiye Paralel / Dengeli Büyüme"
+        res["surprise_category"] = "Beklentiye Paralel / Dengeli Büyüme"
         res["surprise_badge_color"] = "#F59E0B"
         res["analyst_takeaway"] = (
             f"Kârlılık yıllık %{np_growth:.1f} oranında istikrarlı büyüme kaydetmiştir. "
             "Maliyet enflasyonuna rağmen kâr marjları korunmuştur."
         )
     else:
-        res["surprise_category"] = "🔴 Kâr Daralması / Negatif Sürpriz"
+        res["surprise_category"] = "Kâr Daralması / Negatif Sürpriz"
         res["surprise_badge_color"] = "#EF4444"
         res["analyst_takeaway"] = (
             f"Yıllık kâr değişimi (%{np_growth:.1f}) baskı altında kalmış olup operasyonel giderler "

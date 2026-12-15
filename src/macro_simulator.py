@@ -26,31 +26,31 @@ from src.tools.financial_tools import _VERIFIED_2024_BASELINES
 
 # Hazır Makroekonomik Rejim Senaryoları
 MACRO_REGIME_PRESETS: Dict[str, Dict[str, Any]] = {
-    "🎛️ Özel Senaryo (Manuel Slider)": {
+    "Özel Senaryo (Manuel Slider)": {
         "fx_shock_pct": 10.0,
         "rate_shock_bps": 250,
         "oil_shock_pct": 15.0,
         "description": "Kur, TCMB politika faizi ve Brent petrol şoklarını kendi beklentinize göre özelleştirin.",
     },
-    "🦅 Parasal Sıkılaşma & Reel Değerlenen TL (TCMB Şahin)": {
+    "Parasal Sıkılaşma & Reel Değerlenen TL (TCMB Şahin)": {
         "fx_shock_pct": 4.0,
         "rate_shock_bps": 500,
         "oil_shock_pct": -5.0,
         "description": "TCMB'nin sıkı para politikası, yüksek TL faiz ve enflasyonun altında kalan kur artışı (Reel TL değerlenmesi).",
     },
-    "🕊️ Faiz İndirim Döngüsü & İç Talep Canlanması (Güvercin)": {
+    "Faiz İndirim Döngüsü & İç Talep Canlanması (Güvercin)": {
         "fx_shock_pct": 14.0,
         "rate_shock_bps": -500,
         "oil_shock_pct": -10.0,
         "description": "TCMB'nin 500 bps faiz indirimiyle finansman giderlerinin düştüğü, iç talebin ve ihracat kurunun desteklendiği rejim.",
     },
-    "🌪️ Kur & Enerji Şoku (Stagflasyon Stres Testi)": {
+    "Kur & Enerji Şoku (Stagflasyon Stres Testi)": {
         "fx_shock_pct": 30.0,
         "rate_shock_bps": 750,
         "oil_shock_pct": 25.0,
         "description": "Küresel jeopolitik gerilimle petrolün %25, dolar kurunun %30 ve politika faizinin +750 bps sıçradığı ağır stres testi.",
     },
-    "🌍 Küresel Emtia Rallisi & İhracat İvmesi": {
+    "Küresel Emtia Rallisi & İhracat İvmesi": {
         "fx_shock_pct": 20.0,
         "rate_shock_bps": -250,
         "oil_shock_pct": 20.0,
@@ -287,7 +287,7 @@ def create_whatif_waterfall_chart(sim_res: Dict[str, Any]) -> go.Figure:
 
     fig.update_layout(
         title=dict(
-            text=f"🌊 <b>{tk}</b> — Makro Şok Net Dönem Kârı Geçiş Köprüsü (Waterfall | Milyar TL)",
+            text=f"<b>{tk}</b> — Makro Şok Net Dönem Kârı Geçiş Köprüsü (Waterfall | Milyar TL)",
             font=dict(size=13, color="#F8FAFC", family="Inter, sans-serif"),
         ),
         paper_bgcolor="#080C14",
@@ -342,7 +342,7 @@ def create_whatif_before_after_chart(sim_res: Dict[str, Any]) -> go.Figure:
 
     fig.update_layout(
         title=dict(
-            text=f"📊 <b>{tk}</b> — Baz Bilanço vs. What-If Simülasyon Karşılaştırması",
+            text=f"<b>{tk}</b> — Baz Bilanço vs. What-If Simülasyon Karşılaştırması",
             font=dict(size=13, color="#F8FAFC", family="Inter, sans-serif"),
         ),
         barmode="group",

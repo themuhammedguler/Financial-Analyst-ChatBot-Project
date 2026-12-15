@@ -104,7 +104,7 @@ def calculate_dividend_metrics(ticker: str) -> Dict[str, Any]:
     score = 0.0
     if yield_pct <= 0:
         score = 25.0  # Temettü vermiyor, büyüme/yatırım odaklı
-        category = "❌ Temettü Dağıtmıyor (Büyüme/Yatırım Odaklı)"
+        category = "Temettü Dağıtmıyor (Büyüme/Yatırım Odaklı)"
         badge_color = "#64748B"
         takeaway = "Şirket kârını temettü olarak dağıtmak yerine filo, kapasite veya teknoloji yatırımlarında değerlendirmektedir."
     else:
@@ -132,15 +132,15 @@ def calculate_dividend_metrics(ticker: str) -> Dict[str, Any]:
         score = min(100.0, max(10.0, score))
 
         if score >= 75.0 and yield_pct >= 5.0:
-            category = "👑 BIST Temettü Aristokratı / Güçlü Nakit"
+            category = "BIST Temettü Aristokratı / Güçlü Nakit"
             badge_color = "#10B981"
             takeaway = "Şirket yüksek serbest nakit akışı yaratmakta ve kâr payı dağıtımını borçlanmadan, kendi nakdiyle finanse etmektedir."
         elif score >= 55.0:
-            category = "🛡️ Güvenli & Dengeli Temettü"
+            category = "Güvenli & Dengeli Temettü"
             badge_color = "#38BDF8"
             takeaway = "Temettü ödeme gücü tatmin edici düzeydedir. Nakit akışı dağıtılan kâr payını karşılayabilecek kapasitededir."
         else:
-            category = "⚠️ Riskli / Sürdürülebilirlik Takip Edilmeli"
+            category = "Riskli / Sürdürülebilirlik Takip Edilmeli"
             badge_color = "#F59E0B"
             takeaway = "Dağıtma oranı yüksek veya serbest nakit akışı dalgalıdır; gelecekte temettü kesintisi riski mevcuttur."
 

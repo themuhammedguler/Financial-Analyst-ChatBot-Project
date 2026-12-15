@@ -3,9 +3,9 @@
 `user_data/bist_telemetry.db` içindeki canlı çıkarım telemetrisi (`telemetry_events`)
 ve kullanıcı geri bildirimlerini (`user_feedback`) analiz ederek:
 1. P50 / P95 Gecikme, TTFT, Cache Hit, Hata Oranı, HallucinationGuard Geçiş Oranı
-   ve 👍 Memnuniyet KPI'larını hesaplar.
+   ve Memnuniyet KPI'larını hesaplar.
 2. Günlük sorgu & gecikme trendi + Sağlayıcı / Hisse dağılımı grafiklerini üretir.
-3. 👎 alan veya Guard uyarısı tetikleyen kayıtları listeleyip 1 tıkla altın yanıt
+3. alan veya Guard uyarısı tetikleyen kayıtları listeleyip 1 tıkla altın yanıt
    (`chosen`) ile **Unsloth DPOTrainer uyumlu JSONL** (`prompt`, `chosen`, `rejected`)
    dışa aktarır (PII ve API anahtarları otomatik maskelenir).
 4. Sistem Sağlığı Matrisini (FTS5, KAP Master, FAISS, 4 Circuit Breaker) raporlar.
@@ -186,7 +186,7 @@ def get_latency_timeseries(window_days: int = 30, db_path: Optional[Path] = None
 
 
 def get_low_rated_or_flagged_traces(limit: int = 30, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
-    """👎 (rating < 0) almış sorgu-yanıt çiftlerini DPO kürasyonu için getirir."""
+    """(rating < 0) almış sorgu-yanıt çiftlerini DPO kürasyonu için getirir."""
     with _DB_LOCK:
         conn = _get_conn(db_path)
         try:
@@ -369,7 +369,7 @@ def get_recent_traces(
             try:
                 m = json.loads(r["metadata_json"])
                 if "guard_passed" in m:
-                    guard_lbl = "✅ Geçti" if m["guard_passed"] else "⚠️ Uyarı"
+                    guard_lbl = "Geçti" if m["guard_passed"] else "Uyarı"
             except Exception:
                 pass
 
@@ -381,9 +381,9 @@ def get_recent_traces(
             "Hisse": tkr,
             "TTFT (ms)": round(float(r["ttft_ms"]), 0) if r["ttft_ms"] is not None else None,
             "Toplam (ms)": round(float(r["total_latency_ms"]), 0) if r["total_latency_ms"] is not None else None,
-            "Cache": "⚡ Hit" if r["cache_hit"] else "Miss",
+            "Cache": "Hit" if r["cache_hit"] else "Miss",
             "Guard": guard_lbl,
-            "Durum": "🟢 OK" if stat == "ok" else f"🔴 {stat}",
+            "Durum": "OK" if stat == "ok" else f"{stat}",
         })
         if len(records) >= int(limit):
             break
@@ -489,66 +489,66 @@ def get_system_health_matrix() -> List[Dict[str, str]]:
         from src.llm_provider import LLMProviderHub
         mg_st = LLMProviderHub.get_mg_llm_schedule_status(check_live=False)
         rows.append({
-            "Bileşen": "🚀 MG LLM Çıkarım Motoru",
-            "Durum": mg_st.get("status_badge", "🔴 MG LLM Aktif Değil"),
+            "Bileşen": "MG LLM Çıkarım Motoru",
+            "Durum": mg_st.get("status_badge", "MG LLM Aktif Değil"),
             "Detay": mg_st.get("ping_message") or mg_st.get("active_window_str") or "-",
         })
     except Exception:
-        rows.append({"Bileşen": "🚀 MG LLM Çıkarım Motoru", "Durum": "🟡 Kontrol Edilemedi", "Detay": "Sağlayıcı durumu okunamadı"})
+        rows.append({"Bileşen": "MG LLM Çıkarım Motoru", "Durum": "Kontrol Edilemedi", "Detay": "Sağlayıcı durumu okunamadı"})
 
     # 1. KAP FTS5 Arşivi
     fts_path = DATA_DIR / "kap_fulltext_fts.db"
     if fts_path.exists():
         mb = fts_path.stat().st_size / (1024 * 1024)
-        rows.append({"Bileşen": "📚 KAP FTS5 Tam-Metin Arşivi", "Durum": "🟢 Aktif", "Detay": f"{mb:.1f} MB (97 BIST 100 Şirketi)"})
+        rows.append({"Bileşen": "KAP FTS5 Tam-Metin Arşivi", "Durum": "Aktif", "Detay": f"{mb:.1f} MB (97 BIST 100 Şirketi)"})
     else:
-        rows.append({"Bileşen": "📚 KAP FTS5 Tam-Metin Arşivi", "Durum": "🟡 CDN Bekleniyor", "Detay": "İlk sorguda GitHub Releases'tan iner"})
+        rows.append({"Bileşen": "KAP FTS5 Tam-Metin Arşivi", "Durum": "CDN Bekleniyor", "Detay": "İlk sorguda GitHub Releases'tan iner"})
 
     # 2. KAP XBRL Master Finansallar
     if MASTER_FINANCIALS_PATH.exists():
         m = load_master_financials()
         s = m.get("summary", {})
         rows.append({
-            "Bileşen": "🧾 KAP XBRL Master Finansallar",
-            "Durum": "🟢 Aktif",
+            "Bileşen": "KAP XBRL Master Finansallar",
+            "Durum": "Aktif",
             "Detay": f"{s.get('high_confidence_companies', 0)}/{s.get('total_companies', 0)} yüksek güven ({s.get('total_company_periods', 0)} dönem)",
         })
     else:
-        rows.append({"Bileşen": "🧾 KAP XBRL Master Finansallar", "Durum": "🔴 Eksik", "Detay": "scripts/extract_kap_financials.py çalıştırılmalı"})
+        rows.append({"Bileşen": "KAP XBRL Master Finansallar", "Durum": "Eksik", "Detay": "scripts/extract_kap_financials.py çalıştırılmalı"})
 
     # 3. Hot FAISS
     faiss_idx = VECTORSTORE_DIR / "index.faiss"
     if faiss_idx.exists():
         mb_f = faiss_idx.stat().st_size / (1024 * 1024)
-        rows.append({"Bileşen": "⚡ Hot FAISS Vektör İndeksi", "Durum": "🟢 Aktif", "Detay": f"{mb_f:.2f} MB (Hızlı Semantik Katman)"})
+        rows.append({"Bileşen": "Hot FAISS Vektör İndeksi", "Durum": "Aktif", "Detay": f"{mb_f:.2f} MB (Hızlı Semantik Katman)"})
     else:
-        rows.append({"Bileşen": "⚡ Hot FAISS Vektör İndeksi", "Durum": "🟡 Devre Dışı", "Detay": "FTS5 + Canlı Piyasa aktif"})
+        rows.append({"Bileşen": "Hot FAISS Vektör İndeksi", "Durum": "Devre Dışı", "Detay": "FTS5 + Canlı Piyasa aktif"})
 
     # 4. Canlı Entegrasyonlar (Telegram & TCMB EVDS3 & Telemetri DB)
     tg_ok = _has_secret_or_env("TELEGRAM_BOT_TOKEN") and _has_secret_or_env("TELEGRAM_CHAT_ID")
     rows.append({
-        "Bileşen": "🤖 Telegram 7/24 Alarm Botu",
-        "Durum": "🟢 Yapılandırıldı" if tg_ok else "🟡 Anahtar Eksik",
+        "Bileşen": "Telegram 7/24 Alarm Botu",
+        "Durum": "Yapılandırıldı" if tg_ok else "Anahtar Eksik",
         "Detay": "Pzt–Cum 09:00–19:00 her 30 dk KAP/Fiyat taraması" if tg_ok else "TELEGRAM_BOT_TOKEN / CHAT_ID tanımlı değil",
     })
     evds_ok = _has_secret_or_env("TCMB_EVDS_API_KEY")
     rows.append({
-        "Bileşen": "🏛️ TCMB EVDS3 Makro API",
-        "Durum": "🟢 Canlı Anahtar" if evds_ok else "🟡 Yedek Profil",
+        "Bileşen": "TCMB EVDS3 Makro API",
+        "Durum": "Canlı Anahtar" if evds_ok else "Yedek Profil",
         "Detay": "Canlı USD/EUR, TÜFE ve TLREF/PPF aktif" if evds_ok else "TCMB_EVDS_API_KEY tanımlı değil (fallback)",
     })
     if TELEMETRY_DB_PATH.exists():
         kb_t = TELEMETRY_DB_PATH.stat().st_size / 1024.0
-        rows.append({"Bileşen": "🗄️ Telemetri & DPO SQLite (WAL)", "Durum": "🟢 Aktif", "Detay": f"{kb_t:.1f} KB (user_data/bist_telemetry.db)"})
+        rows.append({"Bileşen": "Telemetri & DPO SQLite (WAL)", "Durum": "Aktif", "Detay": f"{kb_t:.1f} KB (user_data/bist_telemetry.db)"})
     else:
-        rows.append({"Bileşen": "🗄️ Telemetri & DPO SQLite (WAL)", "Durum": "🟡 Yeni Oluşacak", "Detay": "İlk sorguda otomatik başlatılır"})
+        rows.append({"Bileşen": "Telemetri & DPO SQLite (WAL)", "Durum": "Yeni Oluşacak", "Detay": "İlk sorguda otomatik başlatılır"})
 
     try:
         from src.rag.qualitative_cache import get_qualitative_cache_stats
         qc = get_qualitative_cache_stats()
         rows.append({
-            "Bileşen": "🧠 24s Hisse Niteliksel Önbelleği",
-            "Durum": "🟢 Aktif",
+            "Bileşen": "24s Hisse Niteliksel Önbelleği",
+            "Durum": "Aktif",
             "Detay": f"{qc['active_entries']} hisse sıcak · {qc['backend']} (0 GPU maliyeti)",
         })
     except Exception:
@@ -556,16 +556,16 @@ def get_system_health_matrix() -> List[Dict[str, str]]:
 
     # 5. Circuit Breakers
     for label, brk in (
-        ("📈 Yahoo Finance Devre Kesici", MARKET_DATA_BREAKER),
-        ("💼 TEFAS API Devre Kesici", TEFAS_API_BREAKER),
-        ("📢 KAP Resmi API Devre Kesici", KAP_API_BREAKER),
-        ("🏛️ TCMB Makro Devre Kesici", TCMB_API_BREAKER),
+        ("Yahoo Finance Devre Kesici", MARKET_DATA_BREAKER),
+        ("TEFAS API Devre Kesici", TEFAS_API_BREAKER),
+        ("KAP Resmi API Devre Kesici", KAP_API_BREAKER),
+        ("TCMB Makro Devre Kesici", TCMB_API_BREAKER),
     ):
         st_name = brk.state
         badge = (
-            "🟢 Sağlıklı (Normal)"
+            "Sağlıklı (Normal)"
             if st_name == "CLOSED"
-            else ("🟡 Test Ediliyor" if st_name == "HALF_OPEN" else "🔴 Sigorta Attı (Yedek)")
+            else ("Test Ediliyor" if st_name == "HALF_OPEN" else "Sigorta Attı (Yedek)")
         )
         rows.append({"Bileşen": label, "Durum": badge, "Detay": f"Servis: {brk.service_name} · Devre: {st_name}"})
 

@@ -555,7 +555,7 @@ class FeedbackRequest(BaseModel):
     tags=["Observability"]
 )
 def submit_user_feedback(req: FeedbackRequest) -> Dict[str, Any]:
-    """Kullanıcı 👍/👎 geri bildirimini DPO eğitim havuzuna kaydeder."""
+    """Kullanıcı /geri bildirimini DPO eğitim havuzuna kaydeder."""
     saved = record_user_feedback(
         trace_id=req.trace_id,
         rating=req.rating,

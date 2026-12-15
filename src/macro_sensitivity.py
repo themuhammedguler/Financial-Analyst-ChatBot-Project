@@ -164,15 +164,15 @@ def analyze_macro_sensitivity(
 
     # Risk & Dayanıklılık Sınıflandırması
     if total_impact >= 3.0:
-        resilience_badge = "🚀 Makro Pozitif / Kur Korunaklı"
+        resilience_badge = "Makro Pozitif / Kur Korunaklı"
         badge_color = "#10B981"
         verdict = f"{clean_sym}, mevcut senaryodaki kur ve emtia hareketlerinden net pozitif ayrışma potansiyeline sahiptir."
     elif total_impact >= -2.0:
-        resilience_badge = "🛡️ Dengeli & Dayanıklı Yapı"
+        resilience_badge = "Dengeli & Dayanıklı Yapı"
         badge_color = "#38BDF8"
         verdict = f"{clean_sym}, karşıt makro güçlerin birbirini dengelemesi sayesinde şoklara karşı yüksek bağışıklık göstermektedir."
     else:
-        resilience_badge = "⚠️ Makro Baskı / Yüksek Maliyet Riski"
+        resilience_badge = "Makro Baskı / Yüksek Maliyet Riski"
         badge_color = "#F43F5E"
         verdict = f"{clean_sym}, mevcut senaryodaki faiz artışı veya enerji maliyetleri nedeniyle marj daralması riskiyle karşı karşıyadır."
 

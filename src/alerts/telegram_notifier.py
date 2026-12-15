@@ -36,7 +36,7 @@ def format_alert_telegram_html(alert: Dict[str, Any]) -> str:
     """Alarm sözlüğünü temiz, okunaklı Telegram HTML mesaj kartına dönüştürür."""
     ticker = html.escape(str(alert.get("ticker", "BIST")).upper())
     kind = str(alert.get("kind", "KAP")).upper()
-    severity = html.escape(str(alert.get("severity_badge", "🔔 BİLDİRİM")))
+    severity = html.escape(str(alert.get("severity_badge", "BİLDİRİM")))
     title = html.escape(str(alert.get("title", "")))
     bullets = alert.get("summary_bullets") or []
     kap_url = str(alert.get("url", "")).strip()

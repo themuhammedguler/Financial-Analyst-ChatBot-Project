@@ -58,7 +58,7 @@ def generate_executive_html_report(
     logo_img_tag = (
         f'<img src="data:image/png;base64,{logo_b64}" width="56" height="56" '
         f'style="border-radius: 50%; border: 2px solid #38BDF8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);">'
-        if logo_b64 else '<span style="font-size: 2.2rem;">💼</span>'
+        if logo_b64 else '<span style="font-size: 1.5rem; font-weight: 800; color: #38BDF8;">BA</span>'
     )
 
     scores = get_5d_profile_scores(report)
@@ -97,7 +97,7 @@ def generate_executive_html_report(
             f"""<div style="background: #111A2E; border: 1px solid #1E293B; border-radius: 6px; padding: 10px 14px; margin-bottom: 8px;">
                 <div style="display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 4px;">
                     <span style="color: #38BDF8; font-weight: 600;">{d.Kategori}</span>
-                    <span style="color: #94A3B8;">📅 {d.Tarih} | Etki: <strong style="color: {'#10B981' if d.Etki == 'Pozitif' else ('#EF4444' if d.Etki == 'Negatif' else '#F59E0B')};">{d.Etki}</strong></span>
+                    <span style="color: #94A3B8;">{d.Tarih} | Etki: <strong style="color: {'#10B981' if d.Etki == 'Pozitif' else ('#EF4444' if d.Etki == 'Negatif' else '#F59E0B')};">{d.Etki}</strong></span>
                 </div>
                 <div style="font-size: 0.84rem; color: #E2E8F0;">{d.Başlık}</div>
             </div>"""
@@ -106,7 +106,7 @@ def generate_executive_html_report(
         disclosures_html = f"""
         <div class="section-box" style="margin-top: 20px;">
             <div class="section-header" style="color: #38BDF8;">
-                <span>📢</span> Son Dönem KAP Bildirimleri & Gelişmeler
+                <span></span> Son Dönem KAP Bildirimleri & Gelişmeler
             </div>
             {disc_rows}
         </div>
@@ -318,7 +318,7 @@ def generate_executive_html_report(
         <div class="grid-2">
             <div class="section-box" style="margin-bottom:0;">
                 <div class="section-header">
-                    <span>📑</span> Yönetici Özeti (Executive Summary)
+                    <span></span> Yönetici Özeti (Executive Summary)
                 </div>
                 <p style="margin:0; font-size: 0.88rem; color: #CBD5E1; line-height: 1.6;">
                     {report.fundamental_summary}
@@ -331,7 +331,7 @@ def generate_executive_html_report(
 
             <div class="section-box" style="margin-bottom:0;">
                 <div class="section-header" style="justify-content: space-between;">
-                    <span>📊 5 Boyutlu Finansal Sağlık Profili</span>
+                    <span>5 Boyutlu Finansal Sağlık Profili</span>
                     <span style="font-size: 0.80rem; color: #38BDF8;">Genel: {avg_score:.0f}/100</span>
                 </div>
                 {score_bars_html}
@@ -342,7 +342,7 @@ def generate_executive_html_report(
         <div class="grid-2" style="margin-top: 20px;">
             <div class="section-box" style="margin-bottom:0; border-left: 3px solid #10B981;">
                 <div class="section-header" style="color: #34D399;">
-                    <span>🚀</span> Büyüme Katalizörleri & Fırsatlar
+                    <span></span> Büyüme Katalizörleri & Fırsatlar
                 </div>
                 <ul>
                     {catalysts_html}
@@ -351,7 +351,7 @@ def generate_executive_html_report(
 
             <div class="section-box" style="margin-bottom:0; border-left: 3px solid #EF4444;">
                 <div class="section-header" style="color: #F87171;">
-                    <span>⚠️</span> Risk Faktörleri & Tehditler
+                    <span></span> Risk Faktörleri & Tehditler
                 </div>
                 <ul>
                     {risks_html}

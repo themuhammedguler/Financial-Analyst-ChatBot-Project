@@ -58,7 +58,7 @@ _SPK_UNSAFE_PATTERNS: List[re.Pattern[str]] = [
 
 SPK_DISCLAIMER_TEXT = (
     "\n\n---\n"
-    "> ⚠️ **SPK Uyumluluk & Risk Bildirimi:** Bu analiz yalnızca kamuya açık finansal raporlar ve "
+    "> **SPK Uyumluluk & Risk Bildirimi:**Bu analiz yalnızca kamuya açık finansal raporlar ve "
     "kantitatif modeller kullanılarak bilgilendirme amacıyla üretilmiştir; yatırım danışmanlığı kapsamında değildir."
 )
 

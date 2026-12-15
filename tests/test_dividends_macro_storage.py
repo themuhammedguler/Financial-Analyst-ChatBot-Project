@@ -158,7 +158,7 @@ def test_chat_export_markdown():
         {"role": "assistant", "content": "THYAO'nun net kâr marjı %16.5 seviyesindedir."}
     ]
     md = export_chat_history_markdown(messages, current_ticker="THYAO")
-    assert "# 📊 BIST Finansal Araştırma & Sohbet Raporu" in md
+    assert "# BIST Finansal Araştırma & Sohbet Raporu" in md
     assert "THYAO" in md
     assert "THYAO'nun kârlılığı nasıl?" in md
     assert "Yasal Uyarı" in md

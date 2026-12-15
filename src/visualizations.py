@@ -126,7 +126,7 @@ def create_quant_spider_chart(tickers: List[str]) -> go.Figure:
     title_str = " vs ".join(clean_tickers[:4])
     fig.update_layout(
         title=dict(
-            text=f"🎯 <b>{title_str}</b> — 5 Eksenli Kantitatif Finansal Sağlık Radarı",
+            text=f"<b>{title_str}</b> — 5 Eksenli Kantitatif Finansal Sağlık Radarı",
             font=dict(size=13.5, color="#F8FAFC", family="Inter, sans-serif"),
             x=0.5,
             xanchor="center",
@@ -261,7 +261,7 @@ def create_dupont_sankey_chart(ticker: str) -> go.Figure:
 
     fig.update_layout(
         title=dict(
-            text=f"🌳 <b>{sym} ({prof['company_name']})</b> — DuPont 3-Aşamalı Gelir & ROE Akış Diyagramı (Sankey)",
+            text=f"<b>{sym} ({prof['company_name']})</b> — DuPont 3-Aşamalı Gelir & ROE Akış Diyagramı (Sankey)",
             font=dict(size=13, color="#F8FAFC", family="Inter, sans-serif"),
         ),
         font=dict(size=11, color="#F8FAFC", family="Inter, sans-serif"),
@@ -409,7 +409,7 @@ def create_fund_spider_chart(fund_codes: List[str]) -> go.Figure:
     title_str = " vs ".join(valid_codes) if len(valid_codes) > 1 else (valid_codes[0] if valid_codes else "TEFAS")
     fig.update_layout(
         title=dict(
-            text=f"💼 <b>{title_str}</b> — 5 Eksenli Kurumsal TEFAS Fon Performans Radarı",
+            text=f"<b>{title_str}</b> — 5 Eksenli Kurumsal TEFAS Fon Performans Radarı",
             font=dict(size=14, color="#F8FAFC", family="Inter, sans-serif"),
             x=0.02,
         ),
@@ -505,7 +505,7 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
         )
 
     fig_growth.update_layout(
-        title=dict(text="📈 Baz 100 Kümülatif Getiri Kıyaslaması (TL)", font=dict(size=13, color="#F8FAFC")),
+        title=dict(text="Baz 100 Kümülatif Getiri Kıyaslaması (TL)", font=dict(size=13, color="# F8FAFC")),
         paper_bgcolor="#080C14",
         plot_bgcolor="#0D1422",
         font=dict(color="#E2E8F0", size=11),
@@ -516,7 +516,7 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
         height=360,
     )
     fig_dd.update_layout(
-        title=dict(text="🌊 Sualtı Düşüş (Underwater Drawdown %) Analizi", font=dict(size=13, color="#F8FAFC")),
+        title=dict(text="Sualtı Düşüş (Underwater Drawdown %) Analizi", font=dict(size=13, color="# F8FAFC")),
         paper_bgcolor="#080C14",
         plot_bgcolor="#0D1422",
         font=dict(color="#E2E8F0", size=11),
@@ -546,7 +546,7 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
         )
     )
     fig_corr.update_layout(
-        title=dict(text="🔥 Fonlar Arası Korelasyon & Örtüşme Matrisi (r ≥ 0.80 = Yüksek Örtüşme)", font=dict(size=13, color="#F8FAFC")),
+        title=dict(text="Fonlar Arası Korelasyon & Örtüşme Matrisi (r ≥ 0.80 = Yüksek Örtüşme)", font=dict(size=13, color="# F8FAFC")),
         paper_bgcolor="#080C14",
         plot_bgcolor="#0D1422",
         font=dict(color="#E2E8F0", size=11),
