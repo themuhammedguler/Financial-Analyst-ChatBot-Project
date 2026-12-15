@@ -3309,40 +3309,7 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
 
     st.divider()
     
-    # Alt Bölüm 1: Yapılandırılmış JSON Şeması
-    st.markdown("#### 📊 BIST-Trend-Forecaster Standart JSON Çıktısı")
-    st.caption("Teknik analiz ve kantitatif algoritmaların doğrudan okuduğu standart Pydantic JSON şeması (`reports/{ticker}_latest.json`).")
-    
-    rep_gen = load_report_generator()
-    col_j1, col_j2 = st.columns([1, 1])
-    with col_j1:
-        if st.button("⚡ JSON Raporunu Yeniden Üret / Güncelle", use_container_width=True):
-            with st.spinner(f"{active_ticker} için RAG temel analiz raporu oluşturuluyor..."):
-                try:
-                    rep_gen.generate_report(ticker=active_ticker, force_refresh=True)
-                    st.success(f"{active_ticker} raporu güncellendi!")
-                    st.rerun()
-                except Exception as e:
-                    st.error(f"Hata: {e}")
-    with col_j2:
-        if rep_file.exists():
-            with open(rep_file, "r", encoding="utf-8") as rf:
-                rep_json_str = rf.read()
-            st.download_button(
-                label=f"📥 {active_ticker}_latest.json Dosyasını İndir",
-                data=rep_json_str,
-                file_name=f"{active_ticker}_latest.json",
-                mime="application/json",
-                use_container_width=True
-            )
-            
-    if rep_file.exists():
-        with open(rep_file, "r", encoding="utf-8") as rf:
-            st.json(json.load(rf))
-            
-    st.divider()
-    
-    # Alt Bölüm 2: 🛡️ RAG Kalite & Benchmark Karnesi
+    # Alt Bölüm: 🛡️ RAG Kalite & Benchmark Karnesi
     st.markdown("#### 🛡️ RAG Kalite ve Halüsinasyon Savunma Benchmark Karnesi")
     st.caption("Ragas ve TruLens endüstriyel metrikleri baz alınarak ölçülen BIST RAG doğruluk skorları.")
     
