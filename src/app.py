@@ -77,38 +77,42 @@ def _reload_module_if_changed(mod) -> None:
         pass
 
 
-for _hot_mod in (
-    src.network,
-    src.market_data,
-    src.kap_feed,
-    src.llm_provider,
-    src.rag.guard,
-    src.rag.fts_store,
-    src.rag.reranker,
-    src.rag.table_aligner,
-    src.rag.engine,
-    src.financials.kap_xbrl_extractor,
-    src.financials.multi_period_xray,
-    src.macro_data,
-    src.portfolio_risk_desk,
-    src.observability.ops_analytics,
-    src.rag.stream_utils,
-    src.alerts.alert_engine,
-    src.alerts.telegram_notifier,
-    src.auth,
-    src.committee_pdf,
-    src.integration.forecaster_bridge,
-    src.visualizations,
-    src.comparison,
-    src.portfolio,
-    src.dupont_analysis,
-    src.market_heatmap,
-    src.screener,
-    src.integration.report_generator,
-    src.export_report,
-    src.chat_export,
-):
-    _reload_module_if_changed(_hot_mod)
+_HOT_RELOAD_MODULE_NAMES = (
+    "src.network",
+    "src.market_data",
+    "src.kap_feed",
+    "src.llm_provider",
+    "src.rag.guard",
+    "src.rag.fts_store",
+    "src.rag.reranker",
+    "src.rag.table_aligner",
+    "src.rag.engine",
+    "src.financials.kap_xbrl_extractor",
+    "src.financials.multi_period_xray",
+    "src.macro_data",
+    "src.portfolio_risk_desk",
+    "src.observability.ops_analytics",
+    "src.rag.stream_utils",
+    "src.rag.qualitative_cache",
+    "src.alerts.alert_engine",
+    "src.alerts.telegram_notifier",
+    "src.auth",
+    "src.committee_pdf",
+    "src.integration.forecaster_bridge",
+    "src.visualizations",
+    "src.comparison",
+    "src.portfolio",
+    "src.dupont_analysis",
+    "src.market_heatmap",
+    "src.screener",
+    "src.integration.report_generator",
+    "src.export_report",
+    "src.chat_export",
+)
+for _hot_mod_name in _HOT_RELOAD_MODULE_NAMES:
+    _hot_mod = sys.modules.get(_hot_mod_name)
+    if _hot_mod is not None:
+        _reload_module_if_changed(_hot_mod)
 
 # Ek geriye dönük sembol koruması (eski konteynerlerde ilk yükleme güvenliği)
 if not hasattr(src.rag.engine.FinancialRAGEngine, "_collect_live_ticker_bundle"):
@@ -1145,11 +1149,25 @@ with st.sidebar:
     saved_model_cfg = load_model_settings()
     MODEL_DISPLAY_OPTIONS = ["MG LLM", "Gemini 3.5 Flash"]
 
-    if "selected_chat_model" not in st.session_state:
-        saved_prov = saved_model_cfg.get("provider", "mg_llm")
-        st.session_state.selected_chat_model = (
-            "MG LLM" if saved_prov in ("mg_llm", "colab") else "Gemini 3.5 Flash"
-        )
+    if (
+        "selected_chat_model" not in st.session_state
+        or st.session_state.selected_chat_model not in MODEL_DISPLAY_OPTIONS
+    ):
+        old_sel = str(st.session_state.get("selected_chat_model") or "")
+        if "MG LLM" in old_sel:
+            st.session_state.selected_chat_model = "MG LLM"
+        elif "Gemini" in old_sel:
+            st.session_state.selected_chat_model = "Gemini 3.5 Flash"
+        else:
+            saved_prov = saved_model_cfg.get("provider", "mg_llm")
+            st.session_state.selected_chat_model = (
+                "MG LLM" if saved_prov in ("mg_llm", "colab") else "Gemini 3.5 Flash"
+            )
+    if (
+        "composer_model_switcher_radio" in st.session_state
+        and st.session_state.composer_model_switcher_radio not in MODEL_DISPLAY_OPTIONS
+    ):
+        st.session_state.pop("composer_model_switcher_radio", None)
 
     active_chat_model_label = st.session_state.selected_chat_model
     if active_chat_model_label == "MG LLM":
@@ -1352,7 +1370,7 @@ if active_module == "AI Analist Terminali":
             chosen_model = st.radio(
                 "Model Seçimi",
                 options=MODEL_DISPLAY_OPTIONS,
-                index=MODEL_DISPLAY_OPTIONS.index(active_chat_model_label),
+                index=MODEL_DISPLAY_OPTIONS.index(active_chat_model_label) if active_chat_model_label in MODEL_DISPLAY_OPTIONS else 0,
                 horizontal=True,
                 label_visibility="collapsed",
                 key="composer_model_switcher_radio",
