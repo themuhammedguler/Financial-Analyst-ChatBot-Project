@@ -270,10 +270,15 @@ def export_chat_history_html(
                 if url.startswith(("http://", "https://"))
                 else ""
             )
+            detail_div = (
+                f"<div style='color:#94A3B8; font-size:11px;'>{detail}</div>"
+                if detail
+                else ""
+            )
             items_html.append(
                 f"<li style='margin:4px 0; font-size:12px; color:#CBD5E1;'>"
                 f"<strong>{badge}:</strong> {title}{link_tag}"
-                f"{f'<div style=\"color:#94A3B8; font-size:11px;\">{detail}</div>' if detail else ''}</li>"
+                f"{detail_div}</li>"
             )
         if not items_html:
             return ""
