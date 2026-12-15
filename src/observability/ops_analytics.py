@@ -14,6 +14,7 @@ ve kullanıcı geri bildirimlerini (`user_feedback`) analiz ederek:
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -286,9 +287,213 @@ def export_curated_dpo_jsonl(db_path: Optional[Path] = None) -> Tuple[str, int]:
     return ("\n".join(lines) + ("\n" if lines else "")), len(lines)
 
 
+def list_curated_dpo_pairs(limit: int = 50, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Kürasyonu yapılmış DPO çiftlerini yönetim/önizleme için en yeniden eskiye döner."""
+    with _DB_LOCK:
+        conn = _get_conn(db_path)
+        try:
+            _ensure_dpo_table(conn)
+            rows = conn.execute(
+                """
+                SELECT id, trace_id, timestamp_utc, category, prompt, chosen, rejected
+                FROM dpo_curated_pairs
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (int(limit),),
+            ).fetchall()
+        finally:
+            conn.close()
+    return [dict(r) for r in rows]
+
+
+def delete_curated_dpo_pair(pair_id: int, db_path: Optional[Path] = None) -> bool:
+    """Belirtilen ID'deki DPO çiftini veritabanından siler."""
+    with _DB_LOCK:
+        conn = _get_conn(db_path)
+        try:
+            _ensure_dpo_table(conn)
+            cur = conn.execute("DELETE FROM dpo_curated_pairs WHERE id = ?", (int(pair_id),))
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def get_recent_traces(
+    limit: int = 100,
+    window_days: int = 30,
+    provider_filter: Optional[str] = None,
+    status_filter: Optional[str] = None,
+    ticker_filter: Optional[str] = None,
+    db_path: Optional[Path] = None,
+) -> pd.DataFrame:
+    """LangSmith tarzı Canlı Trace Gezgini için filtrelenebilir son sorgu izlerini döner."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=max(1, int(window_days)))).isoformat()
+    with _DB_LOCK:
+        conn = _get_conn(db_path)
+        try:
+            rows = conn.execute(
+                """
+                SELECT trace_id, timestamp_utc, provider, model, ticker,
+                       ttft_ms, total_latency_ms, cache_hit, status, metadata_json
+                FROM telemetry_events
+                WHERE timestamp_utc >= ?
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (cutoff, max(1, int(limit) * 2)),
+            ).fetchall()
+        finally:
+            conn.close()
+
+    records: List[Dict[str, Any]] = []
+    pf = (provider_filter or "").strip().lower()
+    sf = (status_filter or "").strip().lower()
+    tf = (ticker_filter or "").strip().upper()
+
+    for r in rows:
+        prov = str(r["provider"] or "unknown")
+        stat = str(r["status"] or "ok")
+        tkr = str(r["ticker"] or "BIST").upper()
+        if pf and pf != "tümü" and prov.lower() != pf:
+            continue
+        if sf and sf != "tümü" and stat.lower() != sf:
+            continue
+        if tf and tf not in tkr:
+            continue
+
+        guard_lbl = "—"
+        if r["metadata_json"]:
+            try:
+                m = json.loads(r["metadata_json"])
+                if "guard_passed" in m:
+                    guard_lbl = "✅ Geçti" if m["guard_passed"] else "⚠️ Uyarı"
+            except Exception:
+                pass
+
+        records.append({
+            "Zaman (UTC)": str(r["timestamp_utc"] or "")[:19].replace("T", " "),
+            "Trace ID": str(r["trace_id"] or "")[:12],
+            "Sağlayıcı": prov,
+            "Model": str(r["model"] or "-"),
+            "Hisse": tkr,
+            "TTFT (ms)": round(float(r["ttft_ms"]), 0) if r["ttft_ms"] is not None else None,
+            "Toplam (ms)": round(float(r["total_latency_ms"]), 0) if r["total_latency_ms"] is not None else None,
+            "Cache": "⚡ Hit" if r["cache_hit"] else "Miss",
+            "Guard": guard_lbl,
+            "Durum": "🟢 OK" if stat == "ok" else f"🔴 {stat}",
+        })
+        if len(records) >= int(limit):
+            break
+
+    return pd.DataFrame(records)
+
+
+def get_provider_performance_breakdown(window_days: int = 30, db_path: Optional[Path] = None) -> pd.DataFrame:
+    """Sağlayıcı bazlı sorgu adedi, ortalama/P95 gecikme, TTFT, Cache ve hata oranı karşılaştırması."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=max(1, int(window_days)))).isoformat()
+    with _DB_LOCK:
+        conn = _get_conn(db_path)
+        try:
+            rows = conn.execute(
+                """
+                SELECT provider, ttft_ms, total_latency_ms, cache_hit, status
+                FROM telemetry_events
+                WHERE timestamp_utc >= ?
+                """,
+                (cutoff,),
+            ).fetchall()
+        finally:
+            conn.close()
+
+    if not rows:
+        return pd.DataFrame(columns=["Sağlayıcı", "Sorgu", "Ort. Süre (ms)", "P95 (ms)", "Ort. TTFT (ms)", "Cache Hit (%)", "Hata (%)"])
+
+    buckets: Dict[str, List[Any]] = {}
+    for r in rows:
+        p = str(r["provider"] or "unknown")
+        buckets.setdefault(p, []).append(r)
+
+    out_rows = []
+    for prov, items in sorted(buckets.items(), key=lambda kv: len(kv[1]), reverse=True):
+        n = len(items)
+        lats = sorted(float(x["total_latency_ms"]) for x in items if x["total_latency_ms"] is not None)
+        ttfts = [float(x["ttft_ms"]) for x in items if x["ttft_ms"] is not None]
+        errs = sum(1 for x in items if (x["status"] or "ok") != "ok")
+        hits = sum(1 for x in items if x["cache_hit"])
+        avg_lat = round(sum(lats) / len(lats), 1) if lats else 0.0
+        p95_lat = round(lats[min(len(lats) - 1, int(len(lats) * 0.95))], 1) if lats else 0.0
+        avg_ttft = round(sum(ttfts) / len(ttfts), 1) if ttfts else 0.0
+        out_rows.append({
+            "Sağlayıcı": prov,
+            "Sorgu": n,
+            "Ort. Süre (ms)": avg_lat,
+            "P95 (ms)": p95_lat,
+            "Ort. TTFT (ms)": avg_ttft,
+            "Cache Hit (%)": round((hits / n) * 100.0, 1),
+            "Hata (%)": round((errs / n) * 100.0, 2),
+        })
+    return pd.DataFrame(out_rows)
+
+
+def get_latency_sla_buckets(window_days: int = 30, db_path: Optional[Path] = None) -> Dict[str, int]:
+    """Yanıt sürelerini SLA performans bantlarına (<1sn, 1-3sn, 3-8sn, >8sn) böler."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=max(1, int(window_days)))).isoformat()
+    buckets = {
+        "< 1 sn (Anlık)": 0,
+        "1–3 sn (İdeal)": 0,
+        "3–8 sn (Orta)": 0,
+        "> 8 sn (Cold-Start)": 0,
+    }
+    with _DB_LOCK:
+        conn = _get_conn(db_path)
+        try:
+            rows = conn.execute(
+                "SELECT total_latency_ms FROM telemetry_events WHERE timestamp_utc >= ? AND total_latency_ms IS NOT NULL",
+                (cutoff,),
+            ).fetchall()
+        finally:
+            conn.close()
+
+    for r in rows:
+        ms = float(r["total_latency_ms"])
+        if ms < 1000.0:
+            buckets["< 1 sn (Anlık)"] += 1
+        elif ms < 3000.0:
+            buckets["1–3 sn (İdeal)"] += 1
+        elif ms < 8000.0:
+            buckets["3–8 sn (Orta)"] += 1
+        else:
+            buckets["> 8 sn (Cold-Start)"] += 1
+    return buckets
+
+
+def _has_secret_or_env(key: str) -> bool:
+    if os.getenv(key, "").strip():
+        return True
+    try:
+        import streamlit as st
+        return bool(str(st.secrets.get(key, "")).strip())
+    except Exception:
+        return False
+
+
 def get_system_health_matrix() -> List[Dict[str, str]]:
-    """FTS5, KAP Master Finansallar, Hot FAISS ve tüm Circuit Breaker'ların canlı sağlık durumunu döner."""
+    """MG LLM, FTS5, KAP Master, FAISS, Telegram, EVDS3, Telemetri DB ve Circuit Breaker sağlık matrisini döner."""
     rows: List[Dict[str, str]] = []
+
+    # 0. MG LLM Bulut / Gateway (Zero-wakeup + Modal 404 Devre Kesici uyumlu)
+    try:
+        from src.llm_provider import LLMProviderHub
+        mg_st = LLMProviderHub.get_mg_llm_schedule_status(check_live=False)
+        rows.append({
+            "Bileşen": "🚀 MG LLM Çıkarım Motoru",
+            "Durum": mg_st.get("status_badge", "🔴 MG LLM Aktif Değil"),
+            "Detay": mg_st.get("ping_message") or mg_st.get("active_window_str") or "-",
+        })
+    except Exception:
+        rows.append({"Bileşen": "🚀 MG LLM Çıkarım Motoru", "Durum": "🟡 Kontrol Edilemedi", "Detay": "Sağlayıcı durumu okunamadı"})
 
     # 1. KAP FTS5 Arşivi
     fts_path = DATA_DIR / "kap_fulltext_fts.db"
@@ -318,7 +523,26 @@ def get_system_health_matrix() -> List[Dict[str, str]]:
     else:
         rows.append({"Bileşen": "⚡ Hot FAISS Vektör İndeksi", "Durum": "🟡 Devre Dışı", "Detay": "FTS5 + Canlı Piyasa aktif"})
 
-    # 4. Circuit Breakers
+    # 4. Canlı Entegrasyonlar (Telegram & TCMB EVDS3 & Telemetri DB)
+    tg_ok = _has_secret_or_env("TELEGRAM_BOT_TOKEN") and _has_secret_or_env("TELEGRAM_CHAT_ID")
+    rows.append({
+        "Bileşen": "🤖 Telegram 7/24 Alarm Botu",
+        "Durum": "🟢 Yapılandırıldı" if tg_ok else "🟡 Anahtar Eksik",
+        "Detay": "Pzt–Cum 09:00–19:00 her 30 dk KAP/Fiyat taraması" if tg_ok else "TELEGRAM_BOT_TOKEN / CHAT_ID tanımlı değil",
+    })
+    evds_ok = _has_secret_or_env("TCMB_EVDS_API_KEY")
+    rows.append({
+        "Bileşen": "🏛️ TCMB EVDS3 Makro API",
+        "Durum": "🟢 Canlı Anahtar" if evds_ok else "🟡 Yedek Profil",
+        "Detay": "Canlı USD/EUR, TÜFE ve TLREF/PPF aktif" if evds_ok else "TCMB_EVDS_API_KEY tanımlı değil (fallback)",
+    })
+    if TELEMETRY_DB_PATH.exists():
+        kb_t = TELEMETRY_DB_PATH.stat().st_size / 1024.0
+        rows.append({"Bileşen": "🗄️ Telemetri & DPO SQLite (WAL)", "Durum": "🟢 Aktif", "Detay": f"{kb_t:.1f} KB (user_data/bist_telemetry.db)"})
+    else:
+        rows.append({"Bileşen": "🗄️ Telemetri & DPO SQLite (WAL)", "Durum": "🟡 Yeni Oluşacak", "Detay": "İlk sorguda otomatik başlatılır"})
+
+    # 5. Circuit Breakers
     for label, brk in (
         ("📈 Yahoo Finance Devre Kesici", MARKET_DATA_BREAKER),
         ("💼 TEFAS API Devre Kesici", TEFAS_API_BREAKER),
@@ -333,7 +557,7 @@ def get_system_health_matrix() -> List[Dict[str, str]]:
 
 
 def create_llmops_latency_chart(ts_df: pd.DataFrame) -> go.Figure:
-    """Günlük sorgu hacmi ve P95 gecikme trend grafiği (zoom-kilitli)."""
+    """Günlük sorgu hacmi, ortalama & P95 gecikme trend grafiği (SLA referans çizgili, zoom-kilitli)."""
     fig = go.Figure()
     if not ts_df.empty:
         fig.add_trace(
@@ -341,9 +565,21 @@ def create_llmops_latency_chart(ts_df: pd.DataFrame) -> go.Figure:
                 x=ts_df["day"],
                 y=ts_df["requests"],
                 name="Sorgu Sayısı",
-                marker_color="#38BDF8",
-                opacity=0.75,
+                marker_color="rgba(56, 189, 248, 0.72)",
+                marker_line=dict(color="#38BDF8", width=1),
                 hovertemplate="<b>%{x}</b><br>Sorgu: %{y}<extra></extra>",
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=ts_df["day"],
+                y=ts_df["avg_ms"],
+                name="Ortalama Süre (ms)",
+                yaxis="y2",
+                mode="lines+markers",
+                line=dict(color="#10B981", width=2, dash="dot"),
+                marker=dict(size=6),
+                hovertemplate="<b>%{x}</b><br>Ort: %{y:,.0f} ms<extra></extra>",
             )
         )
         fig.add_trace(
@@ -353,22 +589,141 @@ def create_llmops_latency_chart(ts_df: pd.DataFrame) -> go.Figure:
                 name="P95 Gecikme (ms)",
                 yaxis="y2",
                 mode="lines+markers",
-                line=dict(color="#F59E0B", width=2.5),
+                line=dict(color="#F59E0B", width=2.6),
+                marker=dict(size=7),
                 hovertemplate="<b>%{x}</b><br>P95: %{y:,.0f} ms<extra></extra>",
             )
         )
+    else:
+        fig.add_annotation(
+            text="Seçilen zaman aralığında henüz sorgu telemetrisi kaydedilmedi.",
+            xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False,
+            font=dict(size=13, color="#94A3B8"),
+        )
     fig.update_layout(
-        title=dict(text="Günlük Sorgu Hacmi & P95 Yanıt Süresi (ms)", font=dict(size=13.5, color="#E2E8F0"), x=0.01),
+        title=dict(text="Günlük Sorgu Hacmi · Ortalama & P95 Yanıt Süresi (ms)", font=dict(size=13.5, color="#F8FAFC"), x=0.01, y=0.97),
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(15,23,42,0.35)",
-        height=320,
-        margin=dict(l=45, r=50, t=55, b=35),
+        plot_bgcolor="rgba(15,23,42,0.42)",
+        height=340,
+        margin=dict(l=46, r=54, t=72, b=36),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11)),
-        yaxis=dict(title="Sorgu", fixedrange=True, gridcolor="rgba(148,163,184,0.14)"),
-        yaxis2=dict(title="P95 (ms)", overlaying="y", side="right", fixedrange=True, showgrid=False),
+        yaxis=dict(title="Sorgu", fixedrange=True, gridcolor="rgba(148,163,184,0.12)"),
+        yaxis2=dict(title="Gecikme (ms)", overlaying="y", side="right", fixedrange=True, showgrid=False),
         dragmode=False,
         hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
     )
     fig.update_xaxes(fixedrange=True)
+    return fig
+
+
+def create_provider_donut_chart(by_provider: Dict[str, int]) -> go.Figure:
+    """Sağlayıcı (MG LLM vs Gemini vb.) kullanım payı halka grafiği (zoom-kilitli)."""
+    fig = go.Figure()
+    palette = ["#38BDF8", "#10B981", "#A855F7", "#F59E0B", "#EC4899"]
+    if by_provider:
+        labels = list(by_provider.keys())
+        values = [int(by_provider[k]) for k in labels]
+        fig.add_trace(
+            go.Pie(
+                labels=labels,
+                values=values,
+                hole=0.58,
+                marker=dict(colors=palette[: len(labels)], line=dict(color="#0B1120", width=2)),
+                textinfo="label+percent",
+                textfont=dict(size=11.5, color="#F8FAFC"),
+                hovertemplate="<b>%{label}</b><br>Sorgu: %{value} (%{percent})<extra></extra>",
+            )
+        )
+    else:
+        fig.add_annotation(
+            text="Veri yok", xref="paper", yref="paper", x=0.5, y=0.5,
+            showarrow=False, font=dict(size=12, color="#94A3B8"),
+        )
+    fig.update_layout(
+        title=dict(text="Sağlayıcı Dağılımı", font=dict(size=13, color="#F8FAFC"), x=0.02, y=0.96),
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        height=270,
+        margin=dict(l=16, r=16, t=46, b=16),
+        showlegend=False,
+        dragmode=False,
+        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
+    )
+    return fig
+
+
+def create_top_tickers_bar_chart(top_tickers: List[Tuple[str, int]]) -> go.Figure:
+    """En çok sorgulanan BIST hisseleri yatay çubuk grafiği (zoom-kilitli)."""
+    fig = go.Figure()
+    if top_tickers:
+        rev = list(reversed(top_tickers[:8]))
+        fig.add_trace(
+            go.Bar(
+                x=[int(v) for _, v in rev],
+                y=[str(k) for k, _ in rev],
+                orientation="h",
+                marker=dict(color="#38BDF8", line=dict(color="#0284C7", width=1)),
+                text=[str(v) for _, v in rev],
+                textposition="outside",
+                textfont=dict(color="#E2E8F0", size=11),
+                hovertemplate="<b>%{y}</b><br>Sorgu: %{x}<extra></extra>",
+            )
+        )
+    else:
+        fig.add_annotation(
+            text="Henüz hisse sorgusu yok", xref="paper", yref="paper", x=0.5, y=0.5,
+            showarrow=False, font=dict(size=12, color="#94A3B8"),
+        )
+    fig.update_layout(
+        title=dict(text="En Çok Analiz Edilen BIST Hisseleri", font=dict(size=13, color="#F8FAFC"), x=0.02, y=0.96),
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(15,23,42,0.35)",
+        height=270,
+        margin=dict(l=56, r=32, t=46, b=28),
+        xaxis=dict(fixedrange=True, gridcolor="rgba(148,163,184,0.12)", title=""),
+        yaxis=dict(fixedrange=True, title=""),
+        dragmode=False,
+        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
+    )
+    return fig
+
+
+def create_sla_buckets_chart(buckets: Dict[str, int]) -> go.Figure:
+    """Yanıt süresi SLA bantları dağılım grafiği (zoom-kilitli)."""
+    fig = go.Figure()
+    labels = list(buckets.keys())
+    vals = [int(buckets[k]) for k in labels]
+    colors = ["#10B981", "#38BDF8", "#F59E0B", "#EF4444"]
+    if sum(vals) > 0:
+        fig.add_trace(
+            go.Bar(
+                x=labels,
+                y=vals,
+                marker_color=colors[: len(labels)],
+                text=[str(v) for v in vals],
+                textposition="outside",
+                textfont=dict(color="#E2E8F0", size=11),
+                hovertemplate="<b>%{x}</b><br>Sorgu: %{y}<extra></extra>",
+            )
+        )
+    else:
+        fig.add_annotation(
+            text="Gecikme verisi bekleniyor", xref="paper", yref="paper", x=0.5, y=0.5,
+            showarrow=False, font=dict(size=12, color="#94A3B8"),
+        )
+    fig.update_layout(
+        title=dict(text="Yanıt Süresi SLA Bant Dağılımı", font=dict(size=13, color="#F8FAFC"), x=0.02, y=0.96),
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(15,23,42,0.35)",
+        height=270,
+        margin=dict(l=40, r=18, t=46, b=36),
+        xaxis=dict(fixedrange=True, tickfont=dict(size=10.5)),
+        yaxis=dict(fixedrange=True, gridcolor="rgba(148,163,184,0.12)"),
+        dragmode=False,
+        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
+    )
     return fig

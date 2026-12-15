@@ -153,10 +153,18 @@ from src.observability.ops_analytics import (
     get_llmops_kpis,
     get_latency_timeseries,
     get_low_rated_or_flagged_traces,
+    get_recent_traces,
+    get_provider_performance_breakdown,
+    get_latency_sla_buckets,
     save_curated_dpo_pair,
+    list_curated_dpo_pairs,
+    delete_curated_dpo_pair,
     export_curated_dpo_jsonl,
     get_system_health_matrix,
     create_llmops_latency_chart,
+    create_provider_donut_chart,
+    create_top_tickers_bar_chart,
+    create_sla_buckets_chart,
 )
 from src.user_storage import load_user_portfolio, save_user_portfolio
 from src.alerts.alert_engine import (
@@ -3357,70 +3365,333 @@ elif active_module == "📑 Temel Analiz & Rapor Merkezi":
             st.caption(f"Benchmark verisi okunamadı: {e}")
 
 
-# --- 9. SEKME: CANLI LLMOPS KONTROL MERKEZİ & DPO FLYWHEEL (PLAN 06) ---
+# --- 9. SEKME: CANLI LLMOPS KONTROL MERKEZİ & DPO FLYWHEEL (PLAN 06 — ENTERPRISE UPGRADE) ---
 elif active_module == "📡 LLMOps & DPO Merkezi":
-    st.markdown("### 📡 Canlı LLMOps Gözlemlenebilirlik & Kapalı Döngü DPO Flywheel")
-    st.caption("Gerçek zamanlı çıkarım gecikmesi (TTFT / P95), HallucinationGuard doğrulama oranı, sistem devre kesicileri ve MG LLM v2 için 1-tık DPO eğitim veri seti kürasyonu.")
+    import uuid as _uuid_ops
 
-    ops_window = st.selectbox("⏱️ İnceleme Penceresi", [7, 30, 90], index=1, format_func=lambda d: f"Son {d} Gün", key="ops_window_sel")
+    _ops_user = st.session_state.get("auth_user") or {}
+    _ops_is_admin = (not _ops_user.get("is_guest", True)) and str(_ops_user.get("role", "")).lower() == "admin"
+
+    # Üst Kontrol Çubuğu (Pencere Seçimi + Canlı Yenileme)
+    hdr_l, hdr_r1, hdr_r2 = st.columns([3.2, 1.1, 0.8])
+    with hdr_l:
+        st.markdown("### 📡 Canlı LLMOps Kontrol Merkezi & DPO Data Flywheel")
+        st.caption("Gerçek zamanlı çıkarım telemetrisi (TTFT / P95), LangSmith tarzı Trace Gezgini, altyapı sağlık matrisi ve MG LLM v2 kapalı döngü DPO stüdyosu.")
+    with hdr_r1:
+        ops_window = st.selectbox(
+            "⏱️ Zaman Penceresi",
+            [7, 30, 90],
+            index=1,
+            format_func=lambda d: f"Son {d} Gün",
+            key="ops_window_sel",
+            label_visibility="collapsed",
+        )
+    with hdr_r2:
+        if st.button("🔄 Yenile", use_container_width=True, key="ops_refresh_btn"):
+            st.rerun()
+
     kpis = get_llmops_kpis(window_days=ops_window)
+    health_rows = get_system_health_matrix()
+    healthy_cnt = sum(1 for r in health_rows if ("🟢" in r["Durum"] or "⚡" in r["Durum"]))
+    total_comp = max(1, len(health_rows))
+    health_pct = round((healthy_cnt / total_comp) * 100.0)
+    sla_success_pct = round(max(0.0, 100.0 - float(kpis["error_rate_pct"])), 2)
+    _health_color = "#10B981" if health_pct >= 80 else ("#F59E0B" if health_pct >= 55 else "#EF4444")
+    _role_pill = (
+        "<span style='background:rgba(16,185,129,0.16); color:#34D399; border:1px solid rgba(16,185,129,0.35); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:700;'>🛡️ ADMIN YETKİSİ AKTİF</span>"
+        if _ops_is_admin
+        else "<span style='background:rgba(148,163,184,0.14); color:#CBD5E1; border:1px solid rgba(148,163,184,0.28); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:600;'>👁️ Salt İzleme Modu (Yönetici işlemleri için Admin girişi)</span>"
+    )
 
-    ok1, ok2, ok3, ok4, ok5 = st.columns(5)
-    ok1.metric("Toplam Sorgu", f"{kpis['total_requests']}", delta=f"Hata: %{kpis['error_rate_pct']:.1f}", delta_color="inverse")
+    st.markdown(
+        f"""
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
+                    padding:14px 18px; margin:4px 0 14px 0; border-radius:12px;
+                    background:linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.72));
+                    border:1px solid rgba(56,189,248,0.24);">
+            <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+                <div>
+                    <div style="font-size:0.72rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.05em;">Sistem Sağlık Skoru</div>
+                    <div style="font-size:1.35rem; font-weight:800; color:{_health_color};">%{health_pct} <span style="font-size:0.78rem; font-weight:600; color:#CBD5E1;">({healthy_cnt}/{total_comp} bileşen sağlıklı)</span></div>
+                </div>
+                <div style="height:28px; width:1px; background:rgba(148,163,184,0.22);"></div>
+                <div>
+                    <div style="font-size:0.72rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.05em;">SLA Başarı Oranı</div>
+                    <div style="font-size:1.15rem; font-weight:700; color:#38BDF8;">%{sla_success_pct:.1f}</div>
+                </div>
+                <div style="height:28px; width:1px; background:rgba(148,163,184,0.22);"></div>
+                <div>
+                    <div style="font-size:0.72rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.05em;">DPO Flywheel Havuzu</div>
+                    <div style="font-size:1.15rem; font-weight:700; color:#A855F7;">{kpis['curated_dpo_pairs']} Çift</div>
+                </div>
+            </div>
+            <div>{_role_pill}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # 6 Kurumsal KPI Kartı
+    ok1, ok2, ok3, ok4, ok5, ok6 = st.columns(6)
+    ok1.metric("Toplam Sorgu", f"{kpis['total_requests']}", delta=f"Hata: {kpis['error_requests']} (%{kpis['error_rate_pct']:.1f})", delta_color="inverse")
     ok2.metric("P95 Yanıt Süresi", f"{kpis['p95_latency_ms']:,.0f} ms", delta=f"P50: {kpis['p50_latency_ms']:,.0f} ms", delta_color="off")
-    ok3.metric("Ortalama TTFT", f"{kpis['avg_ttft_ms']:,.0f} ms", delta=f"Cache Hit: %{kpis['cache_hit_rate_pct']:.0f}", delta_color="off")
-    ok4.metric("Guard Doğrulama", f"%{kpis['guard_pass_rate_pct']:.1f}", delta=f"{kpis['guard_checked']} kontrol", delta_color="off")
-    ok5.metric("👍 Memnuniyet", f"%{kpis['satisfaction_rate_pct']:.1f}", delta=f"{kpis['feedback_positive']}👍 / {kpis['feedback_negative']}👎", delta_color="off")
+    ok3.metric("Ortalama TTFT", f"{kpis['avg_ttft_ms']:,.0f} ms", delta=f"İlk Token Hızı", delta_color="off")
+    ok4.metric("Önbellek (Cache)", f"%{kpis['cache_hit_rate_pct']:.1f}", delta="0 ms isabet", delta_color="off")
+    ok5.metric("Guard Doğrulama", f"%{kpis['guard_pass_rate_pct']:.1f}", delta=f"{kpis['guard_checked']} denetim", delta_color="off")
+    ok6.metric("👍 Memnuniyet", f"%{kpis['satisfaction_rate_pct']:.1f}", delta=f"{kpis['feedback_positive']}👍 / {kpis['feedback_negative']}👎", delta_color="off")
 
-    oc1, oc2 = st.columns([1.35, 1.0])
-    with oc1:
+    tab_perf, tab_traces, tab_health, tab_dpo = st.tabs([
+        "📊 Performans & SLA",
+        "🔍 Canlı Trace Gezgini",
+        "🛡️ Altyapı & Sağlık Matrisi",
+        f"🔄 DPO Flywheel Stüdyosu ({kpis['curated_dpo_pairs']})",
+    ])
+
+    # --- TAB 1: PERFORMANS & SLA ANALİTİĞİ ---
+    with tab_perf:
         ts_df = get_latency_timeseries(window_days=ops_window)
         render_clean_plotly_chart(create_llmops_latency_chart(ts_df), allow_zoom=False, key="llmops_lat_chart")
-    with oc2:
-        st.markdown("##### 🛡️ Sistem Sağlığı & Circuit Breaker Matrisi")
-        st.dataframe(pd.DataFrame(get_system_health_matrix()), use_container_width=True, hide_index=True)
 
-    st.divider()
-    st.markdown("#### 🔄 Kapalı Döngü DPO Data Flywheel (MG LLM v2 Hazırlık)")
-    st.caption("👎 alan yanıtlar için doğru 'chosen' cevabı yazıp kaydedin; tüm kürasyon çiftlerini PII-maskeli Unsloth DPO JSONL olarak indirin.")
+        g1, g2, g3 = st.columns([1.0, 1.15, 1.15])
+        with g1:
+            render_clean_plotly_chart(
+                create_provider_donut_chart(kpis.get("by_provider") or {}),
+                allow_zoom=False,
+                key="llmops_prov_donut",
+            )
+        with g2:
+            render_clean_plotly_chart(
+                create_top_tickers_bar_chart(kpis.get("top_tickers") or []),
+                allow_zoom=False,
+                key="llmops_top_tickers",
+            )
+        with g3:
+            sla_buckets = get_latency_sla_buckets(window_days=ops_window)
+            render_clean_plotly_chart(
+                create_sla_buckets_chart(sla_buckets),
+                allow_zoom=False,
+                key="llmops_sla_buckets",
+            )
 
-    jsonl_str, curated_cnt = export_curated_dpo_jsonl()
-    dpo_top1, dpo_top2 = st.columns([2, 1])
-    dpo_top1.info(f"📦 Kürasyonu tamamlanmış **{curated_cnt}** adet Unsloth DPO (`prompt / chosen / rejected`) çifti hazır.")
-    with dpo_top2:
-        st.download_button(
-            label=f"⬇️ DPO JSONL İndir ({curated_cnt} Çift)",
-            data=jsonl_str or "",
-            file_name="mg_llm_v2_dpo_flywheel.jsonl",
-            mime="application/jsonl",
-            disabled=(curated_cnt == 0),
-            use_container_width=True,
+        st.markdown("##### ⚡ Sağlayıcı Bazlı Performans & Maliyet Kıyaslaması")
+        prov_df = get_provider_performance_breakdown(window_days=ops_window)
+        if not prov_df.empty:
+            st.dataframe(prov_df, use_container_width=True, hide_index=True)
+        else:
+            st.info("Henüz sağlayıcı performans verisi oluşmadı. AI Analist Terminali'nde birkaç soru sorduktan sonra canlı kıyaslama burada görünecek.")
+
+    # --- TAB 2: CANLI TRACE GEZGİNİ (LANGSMITH TARZI) ---
+    with tab_traces:
+        tf1, tf2, tf3, tf4 = st.columns([1.2, 1.1, 1.2, 1.0])
+        with tf1:
+            prov_opts = ["Tümü"] + sorted(list((kpis.get("by_provider") or {}).keys()))
+            tr_prov = st.selectbox("Sağlayıcı", prov_opts, key="tr_filter_prov")
+        with tf2:
+            tr_status = st.selectbox("Durum", ["Tümü", "ok", "error"], key="tr_filter_stat")
+        with tf3:
+            tr_ticker = st.text_input("Hisse Filtresi", placeholder="ör. ASELS, THYAO", key="tr_filter_tkr")
+        with tf4:
+            tr_limit = st.selectbox("Kayıt Limiti", [25, 50, 100, 250], index=1, key="tr_filter_lim")
+
+        traces_df = get_recent_traces(
+            limit=tr_limit,
+            window_days=ops_window,
+            provider_filter=tr_prov,
+            status_filter=tr_status,
+            ticker_filter=tr_ticker,
         )
+        if not traces_df.empty:
+            st.dataframe(traces_df, use_container_width=True, hide_index=True, height=390)
+            st.download_button(
+                "⬇️ Trace Günlüğünü İndir (.csv)",
+                data=traces_df.to_csv(index=False).encode("utf-8"),
+                file_name=f"bist_llmops_traces_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+                mime="text/csv",
+                key="btn_dl_traces_csv",
+            )
+        else:
+            st.info("Seçilen filtreyle eşleşen canlı trace kaydı bulunamadı.")
 
-    flagged = get_low_rated_or_flagged_traces(limit=15)
-    if flagged:
-        for item in flagged:
-            status_tag = "✅ Kürasyon Yapıldı" if item["already_curated"] else "🟠 İnceleme Bekliyor"
-            with st.expander(f"{status_tag} | {item['provider']} | {item['question'][:75]}...", expanded=not item["already_curated"]):
-                st.caption(f"Trace: `{item['trace_id']}` · Tarih: {item['timestamp_utc'][:19]} · Yorum: {item['comment'] or '-'}")
-                st.markdown("**❌ Reddedilen Yanıt (`rejected`):**")
-                st.text_area("Rejected", value=item["answer"], height=100, disabled=True, key=f"rej_{item['id']}", label_visibility="collapsed")
-                chosen_val = st.text_area(
-                    "✅ Altın Doğru Yanıtı Yaz (`chosen`)",
-                    placeholder="Doğru KAP rakamlarıyla kurumsal analist yanıtını buraya yazın...",
-                    height=110,
-                    key=f"chs_{item['id']}",
-                )
-                if st.button("💾 DPO Çifti Olarak Kaydet", key=f"save_dpo_{item['id']}"):
+    # --- TAB 3: ALTYAPI & SİSTEM SAĞLIĞI MATRİSİ ---
+    with tab_health:
+        st.markdown("##### 🛡️ Gerçek Zamanlı Bileşen & Devre Kesici Durumu")
+        hc1, hc2 = st.columns(2)
+        for idx_h, h_row in enumerate(health_rows):
+            status_txt = str(h_row.get("Durum", ""))
+            if "🟢" in status_txt or "⚡" in status_txt:
+                border_c, pill_bg, pill_c = "rgba(16,185,129,0.30)", "rgba(16,185,129,0.14)", "#34D399"
+            elif "🟡" in status_txt:
+                border_c, pill_bg, pill_c = "rgba(245,158,11,0.32)", "rgba(245,158,11,0.14)", "#FBBF24"
+            else:
+                border_c, pill_bg, pill_c = "rgba(239,68,68,0.35)", "rgba(239,68,68,0.15)", "#F87171"
+
+            card_html = (
+                f"<div style='padding:12px 14px; margin-bottom:10px; border-radius:10px; "
+                f"background:rgba(15,23,42,0.72); border:1px solid {border_c};'>"
+                f"<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;'>"
+                f"<span style='font-weight:700; font-size:0.86rem; color:#F8FAFC;'>{html_lib.escape(str(h_row['Bileşen']))}</span>"
+                f"<span style='background:{pill_bg}; color:{pill_c}; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; white-space:nowrap;'>{html_lib.escape(status_txt)}</span>"
+                f"</div>"
+                f"<div style='font-size:0.76rem; color:#94A3B8;'>{html_lib.escape(str(h_row['Detay']))}</div>"
+                f"</div>"
+            )
+            with (hc1 if idx_h % 2 == 0 else hc2):
+                st.markdown(card_html, unsafe_allow_html=True)
+
+        st.divider()
+        st.markdown("##### 🔧 Yönetici Operasyon Araçları")
+        adm_c1, adm_c2 = st.columns(2)
+        with adm_c1:
+            if st.button(
+                "♻️ Modal 404 Devre Kesiciyi Sıfırla",
+                use_container_width=True,
+                disabled=not _ops_is_admin,
+                help="Modal.com'u tekrar deploy ettikten sonra 404 devre kesici soğuma süresini anında sıfırlar.",
+                key="ops_reset_modal_breaker",
+            ):
+                from src.llm_provider import LLMProviderHub
+                ep_reset = LLMProviderHub.resolve_mg_llm_endpoint()
+                LLMProviderHub.mark_modal_endpoint_online(ep_reset)
+                st.toast("✅ Modal 404 devre kesicisi sıfırlandı!")
+                st.rerun()
+        with adm_c2:
+            if st.button(
+                "♻️ Tüm Dış API Devre Kesicilerini Sıfırla",
+                use_container_width=True,
+                disabled=not _ops_is_admin,
+                help="Yahoo Finance, TEFAS, KAP ve TCMB devre kesicilerini CLOSED durumuna getirir.",
+                key="ops_reset_api_breakers",
+            ):
+                from src.network import KAP_API_BREAKER, MARKET_DATA_BREAKER, TCMB_API_BREAKER, TEFAS_API_BREAKER
+                for _brk in (MARKET_DATA_BREAKER, TEFAS_API_BREAKER, KAP_API_BREAKER, TCMB_API_BREAKER):
+                    _brk.record_success()
+                st.toast("✅ Tüm API devre kesicileri sıfırlandı!")
+                st.rerun()
+        if not _ops_is_admin:
+            st.caption("ℹ️ Devre kesici sıfırlama düğmeleri güvenlik gereği yalnızca **Admin** oturumunda aktiftir (sol alttan giriş yapabilirsiniz).")
+
+    # --- TAB 4: DPO DATA FLYWHEEL STÜDYOSU (MG LLM v2) ---
+    with tab_dpo:
+        jsonl_str, curated_cnt = export_curated_dpo_jsonl()
+        target_pairs = 50
+        prog_val = min(1.0, curated_cnt / float(target_pairs))
+
+        dpo_top1, dpo_top2 = st.columns([2.3, 1.0])
+        with dpo_top1:
+            st.markdown(
+                f"""
+                <div style="padding:12px 15px; border-radius:10px; background:rgba(88,28,135,0.16);
+                            border:1px solid rgba(168,85,247,0.32); margin-bottom:8px;">
+                    <div style="font-weight:700; font-size:0.90rem; color:#F3E8FF; margin-bottom:3px;">
+                        🔄 MG LLM v2 Kapalı Döngü DPO Havuzu — {curated_cnt} / {target_pairs} Hedef Çift
+                    </div>
+                    <div style="font-size:0.76rem; color:#D8B4FE;">
+                        Tüm dışa aktarımlar e-posta, telefon ve API anahtarlarını otomatik maskeler (PII-Safe) ve doğrudan Unsloth <code>DPOTrainer</code> ile uyumludur.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            st.progress(prog_val)
+        with dpo_top2:
+            st.download_button(
+                label=f"⬇️ Unsloth DPO JSONL İndir ({curated_cnt})",
+                data=jsonl_str or "",
+                file_name=f"mg_llm_v2_dpo_flywheel_{datetime.now().strftime('%Y%m%d')}.jsonl",
+                mime="application/jsonl",
+                disabled=(curated_cnt == 0),
+                type="primary",
+                use_container_width=True,
+                key="ops_dl_dpo_jsonl",
+            )
+            st.caption("`scripts/build_mg_llm_v2_dataset.py` ile otomatik birleştirilir.")
+
+        dpo_sub1, dpo_sub2, dpo_sub3 = st.tabs([
+            "👎 İnceleme Kuyruğu",
+            "➕ Manuel Altın Çift Ekle",
+            f"📦 Kürasyon Arşivi ({curated_cnt})",
+        ])
+
+        DPO_CATS = ["live_flywheel", "tms29_math", "valuation_fix", "hallucination_fix", "style_upgrade", "tefas_fund"]
+
+        with dpo_sub1:
+            flagged = get_low_rated_or_flagged_traces(limit=15)
+            if flagged:
+                for item in flagged:
+                    status_tag = "✅ Kürasyon Yapıldı" if item["already_curated"] else "🟠 İnceleme Bekliyor"
+                    with st.expander(f"{status_tag} | {item['provider']} | {item['question'][:75]}...", expanded=not item["already_curated"]):
+                        st.caption(f"Trace: `{item['trace_id']}` · Tarih: {item['timestamp_utc'][:19]} · Yorum: {item['comment'] or '-'}")
+                        diff_l, diff_r = st.columns(2)
+                        with diff_l:
+                            st.markdown("**❌ Reddedilen Yanıt (`rejected`):**")
+                            st.text_area("Rejected", value=item["answer"], height=130, disabled=True, key=f"rej_{item['id']}", label_visibility="collapsed")
+                        with diff_r:
+                            st.markdown("**✅ Altın Doğru Yanıt (`chosen`):**")
+                            chosen_val = st.text_area(
+                                "Chosen",
+                                placeholder="Doğru KAP rakamları ve TMS 29 uyumlu kurumsal analist yanıtını yazın...",
+                                height=130,
+                                key=f"chs_{item['id']}",
+                                label_visibility="collapsed",
+                            )
+                        sv1, sv2 = st.columns([1.2, 1.0])
+                        with sv1:
+                            sel_cat = st.selectbox("Hata Kategorisi", DPO_CATS, key=f"cat_{item['id']}", label_visibility="collapsed")
+                        with sv2:
+                            if st.button("💾 DPO Çifti Olarak Kaydet", key=f"save_dpo_{item['id']}", type="primary", use_container_width=True):
+                                if save_curated_dpo_pair(
+                                    trace_id=item["trace_id"],
+                                    prompt=item["question"],
+                                    chosen=chosen_val,
+                                    rejected=item["answer"],
+                                    category=sel_cat,
+                                ):
+                                    st.toast("✅ DPO çifti PII-maskeli olarak kaydedildi!")
+                                    st.rerun()
+                                else:
+                                    st.warning("Lütfen geçerli bir altın yanıt yazın.")
+            else:
+                st.success("🎉 Henüz 👎 geri bildirimi yok — tüm canlı yanıtlar temiz görünüyor!")
+
+        with dpo_sub2:
+            with st.form("manual_dpo_pair_form", clear_on_submit=True):
+                m_cat = st.selectbox("Eğitim Kategorisi", DPO_CATS, key="man_dpo_cat")
+                m_prompt = st.text_area("💬 Yatırımcı Sorusu (`prompt`)", placeholder="ör. ASELS hissesinin TMS 29 reel ROE ve F/K değerlemesini yorumla", height=75)
+                mc1, mc2 = st.columns(2)
+                with mc1:
+                    m_chosen = st.text_area("✅ Altın İdeal Yanıt (`chosen`)", placeholder="Doğrulanmış KAP rakamları, TMS 29 reel getiri matematiği ve net pozisyon kararı içeren ideal yanıt...", height=140)
+                with mc2:
+                    m_rejected = st.text_area("❌ Hatalı / İstenmeyen Yanıt (`rejected`)", placeholder="Halüsinasyonlu sayı, bayat çarpan veya TMS 29 çifte sayımı içeren reddedilecek örnek...", height=140)
+                if st.form_submit_button("✨ Manuel DPO Çiftini Havuza Ekle", type="primary", use_container_width=True):
                     if save_curated_dpo_pair(
-                        trace_id=item["trace_id"],
-                        prompt=item["question"],
-                        chosen=chosen_val,
-                        rejected=item["answer"],
+                        trace_id=f"manual_{_uuid_ops.uuid4().hex[:10]}",
+                        prompt=m_prompt,
+                        chosen=m_chosen,
+                        rejected=m_rejected,
+                        category=m_cat,
                     ):
-                        st.success("✅ DPO çifti kaydedildi! Üstteki butondan JSONL indirebilirsiniz.")
+                        st.toast("✅ Manuel altın DPO çifti kaydedildi!")
                         st.rerun()
                     else:
-                        st.warning("Lütfen geçerli bir altın yanıt yazın.")
-    else:
-        st.success("🎉 Henüz 👎 geri bildirimi yok — tüm canlı yanıtlar temiz görünüyor!")
+                        st.warning("Lütfen prompt, chosen ve rejected alanlarının tamamını doldurun.")
+
+        with dpo_sub3:
+            saved_pairs = list_curated_dpo_pairs(limit=30)
+            if saved_pairs:
+                for sp in saved_pairs:
+                    with st.expander(f"#{sp['id']} · [{sp['category']}] · {sp['prompt'][:70]}", expanded=False):
+                        st.caption(f"Trace: `{sp['trace_id']}` · Kayıt: {str(sp['timestamp_utc'])[:19]}")
+                        arc1, arc2 = st.columns(2)
+                        with arc1:
+                            st.markdown("**✅ Chosen (Altın)**")
+                            st.info(sp["chosen"])
+                        with arc2:
+                            st.markdown("**❌ Rejected**")
+                            st.error(sp["rejected"])
+                        if _ops_is_admin:
+                            if st.button("🗑️ Bu Çifti Sil", key=f"del_dpo_{sp['id']}"):
+                                delete_curated_dpo_pair(sp["id"])
+                                st.toast("🗑️ DPO çifti silindi.")
+                                st.rerun()
+            else:
+                st.info("Henüz kaydedilmiş DPO çifti yok. İnceleme kuyruğundan veya 'Manuel Altın Çift Ekle' sekmesinden ilk çiftinizi oluşturabilirsiniz.")
