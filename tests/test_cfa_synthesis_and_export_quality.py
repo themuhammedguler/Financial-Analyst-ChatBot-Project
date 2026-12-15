@@ -145,7 +145,7 @@ def test_collect_live_ticker_bundle_loads_real_kap_master_and_computes_multiples
             },
         ),
     )
-    monkeypatch.setattr("src.kap_feed.get_recent_kap_disclosures", lambda ticker="", limit=3: [])
+    monkeypatch.setattr("src.kap_feed.get_recent_kap_disclosures", lambda ticker_filter="", limit=3, **_kw: [])
     monkeypatch.setattr(
         "src.macro_data.get_live_macro_snapshot",
         lambda: {"cpi_annual_pct": 28.0, "ppf_annual_yield_pct": 46.15},

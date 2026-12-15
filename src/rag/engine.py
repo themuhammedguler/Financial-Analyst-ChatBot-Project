@@ -625,17 +625,24 @@ class FinancialRAGEngine:
         # 2. Canlı KAP Bildirimleri (kap.org.tr API)
         try:
             from src.kap_feed import get_recent_kap_disclosures
-            kap_list = get_recent_kap_disclosures(ticker=sym, limit=3) or []
+            kap_list = get_recent_kap_disclosures(ticker_filter=sym, limit=3) or []
             if kap_list:
-                bundle["kap_disclosures"] = kap_list
+                normalized_kaps = []
                 kap_lines = [f"--- [CANLI KAP BİLDİRİMLERİ ({sym} — kap.org.tr)] ---"]
                 for k_item in kap_list[:3]:
-                    dt = k_item.get("Tarih", "")
-                    cat = k_item.get("Kategori", "KAP")
-                    title = k_item.get("Başlık", "")
-                    imp = k_item.get("Etki", "Nötr")
-                    link = k_item.get("Link", "")
+                    dt = k_item.get("time_str") or k_item.get("Tarih") or ""
+                    cat = k_item.get("category") or k_item.get("Kategori") or "KAP"
+                    title = k_item.get("title") or k_item.get("Başlık") or ""
+                    imp = k_item.get("sentiment") or k_item.get("Etki") or "Nötr"
+                    link = k_item.get("kap_url") or k_item.get("Link") or ""
                     if title:
+                        normalized_kaps.append({
+                            "Tarih": dt,
+                            "Kategori": cat,
+                            "Başlık": title,
+                            "Etki": imp,
+                            "Link": link,
+                        })
                         kap_lines.append(f"• [{dt}] ({cat} | {imp}) {title}")
                         structured_sources.append({
                             "type": "kap_live",
@@ -644,6 +651,7 @@ class FinancialRAGEngine:
                             "detail": title,
                             "url": link,
                         })
+                bundle["kap_disclosures"] = normalized_kaps
                 if len(kap_lines) > 1:
                     ctx_sections.append("\n".join(kap_lines))
         except Exception as exc:

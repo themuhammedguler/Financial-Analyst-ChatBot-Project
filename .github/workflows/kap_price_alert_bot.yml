@@ -33,7 +33,7 @@ jobs:
       - name: Install lightweight alert dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests yfinance pandas certifi python-dotenv
+          pip install requests yfinance pandas certifi python-dotenv plotly
 
       - name: Restore deduplication alert state cache
         uses: actions/cache@v4

@@ -252,7 +252,7 @@ def evaluate_alerts(
                     "severity": level,
                     "severity_badge": badge,
                     "title": title,
-                    "url": str(item.get("url") or ""),
+                    "url": str(item.get("kap_url") or item.get("url") or ""),
                     "summary_bullets": summarize_alert_impact(sym, "KAP", title, summary, mkt),
                     "timestamp_utc": datetime.now(timezone.utc).isoformat(),
                 }
