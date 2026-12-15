@@ -247,7 +247,7 @@ def export_chat_history_html(
             fn = html.escape(str(s.get("file_name") or s.get("file") or ""))
             pg = html.escape(str(s.get("page", "-")))
             period = html.escape(str(s.get("period") or ""))
-            std = html.escape(str(s.get("standard") or ""))
+            std = html.escape(str(s.get("accounting_standard") or s.get("standard") or ""))
             url = str(s.get("kap_url") or s.get("url") or "").strip()
             link_tag = (
                 f" <a href='{html.escape(url)}' target='_blank' rel='noopener' style='color:#38BDF8; text-decoration:none;'>[Resmi KAP PDF ↗]</a>"

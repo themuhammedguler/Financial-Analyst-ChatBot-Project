@@ -124,6 +124,49 @@ def test_asels_report_synced_with_2026_kap_no_contradiction():
     assert rep["key_metrics"]["debt_to_equity"] == "Düşük/Yönetilebilir"
 
 
+def test_collect_live_ticker_bundle_loads_real_kap_master_and_computes_multiples(monkeypatch):
+    """_collect_live_ticker_bundle() gerçek kap_financials_master.json dosyasını sessizce yutmadan yüklemelidir."""
+    FinancialRAGEngine._LIVE_BUNDLE_CACHE.clear()
+    monkeypatch.setattr(
+        "src.market_data.fetch_ticker_market_data",
+        lambda _sym, period="6mo": (
+            None,
+            {
+                "current_price": 349.0,
+                "change_pct": -0.29,
+                "fifty_two_week_low": 310.59,
+                "fifty_two_week_high": 412.21,
+                "market_cap": 1591.44e9,
+                "market_cap_str": "1591.44 Milyar TL",
+                "pe_ratio": None,
+                "pb_ratio": None,
+                "rsi_14": 65.7,
+                "sma_50": 340.85,
+            },
+        ),
+    )
+    monkeypatch.setattr("src.kap_feed.get_recent_kap_disclosures", lambda ticker="", limit=3: [])
+    monkeypatch.setattr(
+        "src.macro_data.get_live_macro_snapshot",
+        lambda: {"cpi_annual_pct": 28.0, "ppf_annual_yield_pct": 46.15},
+    )
+    monkeypatch.setattr("src.macro_data.build_macro_context_for_rag", lambda: "TÜFE: %28.0 | PPF: %46.15")
+
+    eng = _mock_engine()
+    bundle = eng._collect_live_ticker_bundle("ASELS")
+
+    assert bundle.get("kap_master"), "kap_master boş geldi — load_master_financials entegrasyonu kırık!"
+    assert bundle["kap_master"]["latest_period"] == "2026-9A"
+    assert 35.0 <= bundle["computed_valuation"]["pe_ratio"] <= 42.0
+    assert 4.4 <= bundle["computed_valuation"]["pb_ratio"] <= 5.1
+
+    header = eng._build_verified_bulletin_header(bundle)
+    assert "Resmi KAP Bilanço (2026-9A · TMS29)" in header
+    assert "151.5 Mlr TL" in header
+    assert "38.59" in header or "38.6" in header
+    assert "4.75" in header
+
+
 def test_html_export_fixes_ticker_scope_markdown_rules_and_sources():
     """Aselsan sohbeti THYAO seçiliyken dışa aktarılınca ASELS başlığı, <hr>, <em>, <ul> ve KAP kaynakçası üretmelidir."""
     messages = [

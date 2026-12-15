@@ -710,9 +710,10 @@ class FinancialRAGEngine:
 
         # 5. Resmi KAP Çok Dönemli XBRL Röntgeni & Ham Master Verisi (2024-12A -> 2025-12A -> 2026-9A)
         try:
-            from src.financials.kap_xbrl_extractor import get_company_kap_master
+            from src.financials.kap_xbrl_extractor import load_master_financials
             from src.financials.multi_period_xray import build_xray_summary_for_rag, build_multi_period_xray
-            kap_master = get_company_kap_master(sym)
+            master_all = load_master_financials()
+            kap_master = (master_all.get("companies") or {}).get(sym) if isinstance(master_all, dict) else None
             if kap_master:
                 bundle["kap_master"] = kap_master
                 if kap_master.get("accounting_standard"):
@@ -735,7 +736,7 @@ class FinancialRAGEngine:
                     "url": (xr.get("periods") or [{}])[-1].get("kap_url", ""),
                 })
         except Exception as exc:
-            logger.debug(f"[RAGEngine] Çok dönemli KAP röntgeni eklenemedi ({sym}): {exc}")
+            logger.warning(f"[RAGEngine] Çok dönemli KAP röntgeni eklenemedi ({sym}): {exc}")
 
         # 5.5 Canlı Piyasa Değeri ÷ Gerçek KAP TTM/Özkaynak ile Anlık F/K ve PD/DD Doğrulaması
         val_resolved = self._resolve_live_valuation_multiples(bundle)
