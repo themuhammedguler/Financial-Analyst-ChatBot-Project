@@ -310,6 +310,18 @@ def build_health_payload(
         else:
             mg_status = "offline"
             mg_detail = ping_msg or badge or "MG LLM kapalı (Gemini yedeği aktif)"
+    except ModuleNotFoundError:
+        modal_url = os.getenv("MG_LLM_MODAL_URL", "").strip()
+        gw_url = os.getenv("MG_LLM_GATEWAY_URL", "").strip()
+        if modal_url:
+            mg_status = "standby"
+            mg_detail = "Modal Serverless L4 yapılandırıldı (hafif probe · boşta $0)"
+        elif gw_url:
+            mg_status = "standby"
+            mg_detail = "MG LLM Gateway adresi yapılandırıldı (hafif probe)"
+        else:
+            mg_status = "offline"
+            mg_detail = "MG_LLM_MODAL_URL / GATEWAY_URL tanımlı değil (Gemini yedeği aktif)"
     except Exception as exc:
         mg_status = "degraded"
         mg_detail = f"Sağlayıcı durumu okunamadı: {type(exc).__name__}"
