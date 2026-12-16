@@ -32,37 +32,9 @@ from src.config import (
 )
 import plotly.graph_objects as go
 import importlib
-import src.export_report
-import src.chat_export
-import src.llm_provider
-import src.rag.guard
-import src.rag.fts_store
-import src.rag.engine
-import src.visualizations
-import src.comparison
-import src.portfolio
-import src.dupont_analysis
-import src.market_heatmap
-import src.screener
-import src.integration.report_generator
-import src.market_data
-import src.kap_feed
-import src.network
-import src.financials.kap_xbrl_extractor
-import src.financials.multi_period_xray
-import src.rag.reranker
-import src.rag.table_aligner
-import src.macro_data
-import src.portfolio_risk_desk
-import src.observability.ops_analytics
-import src.rag.stream_utils
-import src.alerts.alert_engine
-import src.alerts.telegram_notifier
-import src.auth
-import src.committee_pdf
-import src.integration.forecaster_bridge
 
-# Streamlit Cloud canlı hot-reload sırasında diskte değişen tüm iç modülleri mtime bazlı otomatik tazele
+# Streamlit Cloud canlı hot-reload: yalnızca halihazırda bellekte yüklü modülleri en fazla 60 sn'de bir denetle
+# (Her menü tıklamasında 30 dosya için disk stat() yapmayı ve 11 sn'lik ağır RAG importunu engeller!)
 def _reload_module_if_changed(mod) -> None:
     try:
         mod_file = getattr(mod, "__file__", None)
@@ -109,26 +81,17 @@ _HOT_RELOAD_MODULE_NAMES = (
     "src.export_report",
     "src.chat_export",
 )
-for _hot_mod_name in _HOT_RELOAD_MODULE_NAMES:
-    _hot_mod = sys.modules.get(_hot_mod_name)
-    if _hot_mod is not None:
-        _reload_module_if_changed(_hot_mod)
+_now_hr = time.time()
+if (_now_hr - float(st.session_state.get("_last_hot_reload_ts", 0.0))) >= 60.0:
+    st.session_state["_last_hot_reload_ts"] = _now_hr
+    for _hot_mod_name in _HOT_RELOAD_MODULE_NAMES:
+        _hot_mod = sys.modules.get(_hot_mod_name)
+        if _hot_mod is not None:
+            _reload_module_if_changed(_hot_mod)
 
-# Ek geriye dönük sembol koruması (eski konteynerlerde ilk yükleme güvenliği)
-if not hasattr(src.rag.engine.FinancialRAGEngine, "_collect_live_ticker_bundle"):
-    importlib.reload(src.rag.guard)
-    importlib.reload(src.rag.engine)
-if not hasattr(src.integration.report_generator, "resolve_valuation_multiples"):
-    importlib.reload(src.integration.report_generator)
-if not hasattr(src.kap_feed, "fetch_live_kap_disclosures"):
-    importlib.reload(src.kap_feed)
-
-from src.rag.engine import FinancialRAGEngine
-from src.data_collection.kap_downloader import BIST_100_COMPANIES, download_company_annual_report
-from src.rag.ingestion import add_single_pdf_to_vectorstore
-from src.integration.report_generator import FundamentalReportGenerator, resolve_valuation_multiples
+# Hafif çekirdek importlar (LangChain/FAISS/RAG motoru yalnızca sohbet veya rapor anında lazy-load edilir -> ~11 sn hızlı açılış!)
+from src.data_collection.kap_downloader import BIST_100_COMPANIES
 from src.integration.models import FundamentalReport
-from src.integration.api import get_hybrid_signal
 from src.market_data import fetch_ticker_market_data, create_candlestick_chart
 from src.comparison import create_comparison_radar_chart, generate_peer_comparison_summary
 from src.export_report import generate_executive_html_report, generate_executive_pdf_report
@@ -260,31 +223,35 @@ def get_circular_image(img: Image.Image) -> Image.Image:
     circular.putalpha(mask)
     return circular
 
-CHATBOT_AVATAR = None
-PAGE_FAVICON = None
-LOGO_B64 = ""
+@st.cache_resource(show_spinner=False)
+def _load_brand_assets():
+    """Logo ve Base64 kodlamasını sunucu ömrü boyunca yalnızca 1 kez çalıştırır (her menü tıklamasında 0 ms)."""
+    c_avatar = None
+    p_favicon = None
+    b64_str = ""
+    try:
+        loaded = None
+        if AVATAR_SQUARE_PATH.exists():
+            loaded = Image.open(AVATAR_SQUARE_PATH)
+            loaded.load()
+            if loaded.mode != "RGBA":
+                loaded = get_circular_image(loaded)
+        elif AVATAR_ORIGINAL_PATH.exists():
+            raw = Image.open(AVATAR_ORIGINAL_PATH)
+            loaded = get_circular_image(raw)
+            loaded.load()
+        if loaded is not None:
+            c_avatar = loaded
+            p_favicon = loaded
+            buf = io.BytesIO()
+            loaded.resize((96, 96)).save(buf, format="PNG")
+            b64_str = base64.b64encode(buf.getvalue()).decode()
+    except Exception:
+        pass
+    return c_avatar, p_favicon, b64_str
 
-try:
-    _loaded_img = None
-    if AVATAR_SQUARE_PATH.exists():
-        _loaded_img = Image.open(AVATAR_SQUARE_PATH)
-        _loaded_img.load()
-        if _loaded_img.mode != "RGBA":
-            _loaded_img = get_circular_image(_loaded_img)
-    elif AVATAR_ORIGINAL_PATH.exists():
-        _raw = Image.open(AVATAR_ORIGINAL_PATH)
-        _loaded_img = get_circular_image(_raw)
-        _loaded_img.load()
-    
-    if _loaded_img is not None:
-        CHATBOT_AVATAR = _loaded_img
-        PAGE_FAVICON = _loaded_img
-        _buffered = io.BytesIO()
-        _loaded_img.resize((96, 96)).save(_buffered, format="PNG")
-        LOGO_B64 = base64.b64encode(_buffered.getvalue()).decode()
-except Exception:
-    CHATBOT_AVATAR = None
-    PAGE_FAVICON = None
+
+CHATBOT_AVATAR, PAGE_FAVICON, LOGO_B64 = _load_brand_assets()
 
 ASSISTANT_AVATAR = CHATBOT_AVATAR
 USER_AVATAR = None
@@ -877,6 +844,7 @@ def load_rag_engine(
     api_key: Optional[str] = None,
     vs_version: str = ""
 ):
+    from src.rag.engine import FinancialRAGEngine
     return FinancialRAGEngine(
         model_name=model_choice,
         provider=provider,
@@ -886,7 +854,19 @@ def load_rag_engine(
 
 @st.cache_resource(show_spinner=False)
 def load_report_generator():
+    from src.integration.report_generator import FundamentalReportGenerator
     return FundamentalReportGenerator()
+
+
+def _resolve_multiples_lazy(ticker: str, report: Optional[FundamentalReport] = None) -> tuple:
+    """F/K ve PD/DD çarpanlarını ağır RAG/report_generator importu olmadan hafifçe çözer."""
+    sym = (ticker or "").upper().replace(".IS", "").strip()
+    pe = getattr(report.key_metrics, "pe_ratio", None) if report and report.key_metrics else None
+    pb = getattr(report.key_metrics, "pb_ratio", None) if report and report.key_metrics else None
+    if pe is not None and pb is not None:
+        return round(float(pe), 2), round(float(pb), 2)
+    from src.integration.report_generator import resolve_valuation_multiples
+    return resolve_valuation_multiples(sym, report)
 
 
 @st.dialog("BIST Analytics — Hesap Erişimi")
@@ -1043,6 +1023,48 @@ def get_cached_kap_disclosures(
         days_back=days_back,
         limit=limit,
         allow_live=True,
+    )
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_macro_snapshot() -> Dict[str, Any]:
+    return get_live_macro_snapshot()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_ticker_market_data(ticker: str, period: str = "6mo"):
+    return fetch_ticker_market_data(ticker, period=period)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def get_cached_dividend_metrics(ticker: str) -> Dict[str, Any]:
+    return calculate_dividend_metrics(ticker)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_hybrid_signal(ticker: str):
+    from src.integration.api import get_hybrid_signal
+    return get_hybrid_signal(ticker=ticker)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_forecaster_signal(ticker: str, m_quick_json: str, sentiment_score: float) -> Dict[str, Any]:
+    m_quick = json.loads(m_quick_json) if m_quick_json else {}
+    return get_bidirectional_forecaster_signal(
+        ticker,
+        market_info=m_quick,
+        fundamental_sentiment=sentiment_score,
+    )
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_unified_portfolio(holdings_json: str, portfolio_value_tl: float, max_single_weight: float) -> Dict[str, Any]:
+    holdings = json.loads(holdings_json) if holdings_json else []
+    return analyze_unified_portfolio(
+        holdings,
+        portfolio_value_tl=float(portfolio_value_tl),
+        max_single_weight=float(max_single_weight),
+        use_live_network=True,
     )
 
 
@@ -1257,17 +1279,19 @@ with st.sidebar:
     if "active_module" not in st.session_state or st.session_state.active_module not in MENU_OPTIONS:
         st.session_state.active_module = MENU_OPTIONS[0]
 
+    def _select_nav_module(target_mod: str) -> None:
+        st.session_state.active_module = target_mod
+
     for nav_idx, nav_item in enumerate(MENU_OPTIONS):
         is_current = (st.session_state.active_module == nav_item)
-        if st.button(
+        st.button(
             nav_item,
             key=f"sidebar_nav_{nav_idx}",
             use_container_width=True,
             type="primary" if is_current else "secondary",
-        ):
-            if st.session_state.active_module != nav_item:
-                st.session_state.active_module = nav_item
-                st.rerun()
+            on_click=_select_nav_module,
+            args=(nav_item,),
+        )
 
     active_module = st.session_state.active_module
 
@@ -1911,10 +1935,10 @@ elif active_module == "Fiyat & Mum Grafiği":
             key="chart_currency_toggle",
         )
 
-    macro_snap = get_live_macro_snapshot()
+    macro_snap = get_cached_macro_snapshot()
     st.markdown(
         f"""
-        <div style="background:#0B1220; border:1px solid #2D392A; border-radius:8px; padding:8px 14px; margin-bottom:10px;
+        <div style="background:#182017; border:1px solid #2D392A; border-radius:8px; padding:8px 14px; margin-bottom:10px;
             display:flex; flex-wrap:wrap; gap:18px; font-size:0.78rem; color:#CFCAC0;">
             <span><b>Makro ({macro_snap.get('source', 'TCMB')}):</b></span>
             <span>USD/TRY: <b>{macro_snap['usd_try']:.2f}</b> (1Y: %{macro_snap['usd_try_1y_change_pct']:+.1f})</span>
@@ -1927,7 +1951,7 @@ elif active_module == "Fiyat & Mum Grafiği":
     )
 
     with st.spinner(f"{chart_ticker} için canlı piyasa verileri ve grafik yükleniyor..."):
-        df_hist, m_info = fetch_ticker_market_data(chart_ticker, period=chart_period)
+        df_hist, m_info = get_cached_ticker_market_data(chart_ticker, period=chart_period)
 
     if df_hist is not None and not df_hist.empty:
         ch_val = m_info.get("change_val") or 0.0
@@ -1938,7 +1962,7 @@ elif active_module == "Fiyat & Mum Grafiği":
         m_col1.metric("Son Kapanış Fiyatı", f"{m_info.get('current_price', 0.0):.2f} TL", delta=delta_str)
         m_col2.metric("Piyasa Değeri", m_info.get("market_cap_str", "N/A"), help="Şirketin güncel BIST piyasa değeri")
 
-        fb_pe, fb_pb = resolve_valuation_multiples(chart_ticker)
+        fb_pe, fb_pb = _resolve_multiples_lazy(chart_ticker)
         pe_v = f"{m_info['pe_ratio']:.2f}x" if m_info.get("pe_ratio") else f"{fb_pe:.2f}x"
         pb_v = f"{m_info['pb_ratio']:.2f}x" if m_info.get("pb_ratio") else f"{fb_pb:.2f}x"
         m_col3.metric("F/K & PD/DD", f"{pe_v} / {pb_v}", help="Fiyat/Kazanç ve Piyasa Değeri/Defter Değeri rasyoları")
@@ -2155,7 +2179,7 @@ elif active_module == "Fiyat & Mum Grafiği":
     st.markdown(f"#### {chart_ticker} Temettü Gücü & Serbest Nakit Akışı (FCF) Güvenliği")
     st.caption("Temettü verimi, kâr dağıtım oranı (Payout Ratio), Serbest Nakit Akış Marjı (FCF Margin) ve Temettü Sürdürülebilirlik Skoru.")
 
-    div_metrics = calculate_dividend_metrics(chart_ticker)
+    div_metrics = get_cached_dividend_metrics(chart_ticker)
 
     col_d1, col_d2, col_d3, col_d4 = st.columns(4)
     col_d1.metric(
@@ -2305,8 +2329,8 @@ elif active_module == "Çift Şirket Kıyaslama":
 
         st.markdown("##### Finansal Göstergeler ve Kıyaslama Tablosu")
         from src.agents.quant_agent import QuantAgent
-        pe_a, pb_a = resolve_valuation_multiples(rep_a.ticker, rep_a)
-        pe_b, pb_b = resolve_valuation_multiples(rep_b.ticker, rep_b)
+        pe_a, pb_a = _resolve_multiples_lazy(rep_a.ticker, rep_a)
+        pe_b, pb_b = _resolve_multiples_lazy(rep_b.ticker, rep_b)
         qa_a = QuantAgent.get_company_quant_profile(rep_a.ticker)
         qa_b = QuantAgent.get_company_quant_profile(rep_b.ticker)
         cat_a = rep_a.catalysts[0] if rep_a.catalysts else "Operasyonel verimlilik ve pazar payı artışı"
@@ -2722,11 +2746,10 @@ elif active_module == "Portföy Risk Simülatörü":
         with u_right:
             if st.session_state.unified_portfolio:
                 with st.spinner("Birleşik BIST + TEFAS kovaryans, Markowitz Etkin Sınır ve VaR/CVaR hesaplanıyor..."):
-                    uni_res = analyze_unified_portfolio(
-                        st.session_state.unified_portfolio,
+                    uni_res = get_cached_unified_portfolio(
+                        json.dumps(st.session_state.unified_portfolio, sort_keys=True),
                         portfolio_value_tl=float(port_tl),
                         max_single_weight=float(max_cap_pct) / 100.0,
-                        use_live_network=True,
                     )
                 if "error" in uni_res:
                     st.error(uni_res["error"])
@@ -3313,13 +3336,13 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
     
     with col_rep_l:
         st.markdown("#### BIST-Trend-Forecaster Hibrit Karar Kartı")
-        hybrid_sig = get_hybrid_signal(ticker=active_ticker)
+        hybrid_sig = get_cached_hybrid_signal(active_ticker)
         if hybrid_sig:
             dec = hybrid_sig.decision
             decision_color = "#7FA665" if "AL" in dec else ("#E0B36B" if "TUT" in dec else "#E08679")
             
             st.markdown(f"""
-            <div style="background: linear-gradient(145deg, #0D1628 0%, #162444 100%); border: 1px solid rgba(187, 113, 37, 0.3); border-radius: 12px; padding: 18px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.4);">
+            <div style="background: linear-gradient(145deg, #182017 0%, #253122 100%); border: 1px solid rgba(187, 113, 37, 0.35); border-radius: 12px; padding: 18px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.4);">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
                     <span style="font-size:1.1rem; font-weight:700; color:#F2EFE9;">{active_ticker} Hibrit Karar Sinyali</span>
                     <span style="background:rgba(187, 113, 37,0.15); color:{decision_color}; border:1px solid {decision_color}; padding:4px 12px; border-radius:9999px; font-weight:700; font-size:0.85rem;">{hybrid_sig.decision}</span>
@@ -3350,15 +3373,15 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
         # Antetli Kurumsal Araştırma Raporu (PDF & HTML) + 4 Sayfalık Yatırım Komitesi Bülteni & Forecaster Köprüsü (Plan 10)
         if active_report_obj:
             try:
-                _, m_quick = fetch_ticker_market_data(active_ticker, period="3mo")
-                fc_sig = get_bidirectional_forecaster_signal(
+                _, m_quick = get_cached_ticker_market_data(active_ticker, period="3mo")
+                fc_sig = get_cached_forecaster_signal(
                     active_ticker,
-                    market_info=m_quick,
-                    fundamental_sentiment=active_report_obj.sentiment_score,
+                    json.dumps(m_quick or {}, default=str, sort_keys=True),
+                    float(active_report_obj.sentiment_score),
                 )
                 st.markdown(
                     f"""
-                    <div style="background:#0B1220; border:1px solid #2D392A; border-left:4px solid {fc_sig['decision_color']};
+                    <div style="background:#182017; border:1px solid #2D392A; border-left:4px solid {fc_sig['decision_color']};
                         border-radius:10px; padding:12px 14px; margin:10px 0;">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <span style="font-weight:700; color:#F2EFE9; font-size:0.9rem;">BIST-Trend-Forecaster × Temel Sinyal</span>
