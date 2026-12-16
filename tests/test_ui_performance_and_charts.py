@@ -117,3 +117,41 @@ def test_executive_html_report_accepts_pydantic_hybrid_signal():
     assert "<!DOCTYPE html>" in html
     assert hs.decision in html
     assert f"%{hs.kelly_allocation_percent:.1f}" in html
+
+
+def test_head_to_head_peer_comparison_scoreboard_and_charts():
+    import pandas as pd
+    from src.comparison import (
+        PEER_RIVAL_PRESETS,
+        build_head_to_head_scoreboard,
+        create_comparison_radar_chart,
+        create_dupont_comparison_bar_chart,
+        create_relative_performance_chart,
+        extract_company_peer_snapshot,
+    )
+
+    assert len(PEER_RIVAL_PRESETS) >= 5
+    gen = FundamentalReportGenerator()
+    rep_a = gen.generate_report("THYAO")
+    rep_b = gen.generate_report("PGSUS")
+
+    snap_a = extract_company_peer_snapshot("THYAO", rep_a, {"current_price": 337.5, "market_cap": 465e9}, 4.2, 0.78)
+    snap_b = extract_company_peer_snapshot("PGSUS", rep_b, {"current_price": 240.0, "market_cap": 120e9}, 5.2, 1.35)
+
+    idx = pd.date_range("2026-06-01", periods=10, freq="D")
+    df_a = pd.DataFrame({"Close": [300 + i * 4 for i in range(10)]}, index=idx)
+    df_b = pd.DataFrame({"Close": [220 + i * 2 for i in range(10)]}, index=idx)
+
+    fig_rad = create_comparison_radar_chart(rep_a, rep_b)
+    fig_rel, ret_a, ret_b = create_relative_performance_chart(df_a, df_b, "THYAO", "PGSUS")
+    fig_dup = create_dupont_comparison_bar_chart(snap_a, snap_b, "THYAO", "PGSUS")
+
+    assert fig_rad.layout.dragmode is False
+    assert fig_rel.layout.dragmode is False
+    assert fig_dup.layout.dragmode is False
+    assert ret_a is not None and ret_b is not None and ret_a > ret_b
+
+    h2h = build_head_to_head_scoreboard(snap_a, snap_b, ret_6m_a=ret_a, ret_6m_b=ret_b)
+    assert len(h2h["rows"]) == 10
+    assert h2h["wins_a"] + h2h["wins_b"] + h2h["ties"] >= 5
+    assert h2h["overall_winner"] in ("THYAO", "PGSUS", "Berabere")
