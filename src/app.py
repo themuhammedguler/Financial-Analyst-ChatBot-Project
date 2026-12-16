@@ -33,23 +33,12 @@ from src.config import (
 import plotly.graph_objects as go
 import importlib
 
-# Streamlit Cloud canlı hot-reload: yalnızca halihazırda bellekte yüklü modülleri en fazla 60 sn'de bir denetle
-# (Her menü tıklamasında 30 dosya için disk stat() yapmayı ve 11 sn'lik ağır RAG importunu engeller!)
-def _reload_module_if_changed(mod) -> None:
-    try:
-        mod_file = getattr(mod, "__file__", None)
-        if not mod_file:
-            return
-        curr_mtime = os.path.getmtime(mod_file)
-        prev_mtime = getattr(mod, "__mg_loaded_mtime__", None)
-        if prev_mtime is not None and curr_mtime != prev_mtime:
-            mod = importlib.reload(mod)
-        setattr(mod, "__mg_loaded_mtime__", curr_mtime)
-    except Exception:
-        pass
-
-
+# Streamlit Cloud canlı hot-reload:
+# - Normal menü tıklamalarında yalnızca `src/app.py` mtime'ına bakar (<0.02 ms, sıfır disk taraması).
+# - `git pull` / deploy algılandığında (veya önceki deploy'dan sys.modules'da kalmış modül varsa)
+#   import satırlarından ÖNCE `importlib.reload` ile tüm değişen `src.*` modüllerini anında tazeler!
 _HOT_RELOAD_MODULE_NAMES = (
+    "src.theme",
     "src.network",
     "src.market_data",
     "src.kap_feed",
@@ -64,6 +53,7 @@ _HOT_RELOAD_MODULE_NAMES = (
     "src.macro_data",
     "src.portfolio_risk_desk",
     "src.observability.ops_analytics",
+    "src.observability.health_contract",
     "src.rag.stream_utils",
     "src.rag.qualitative_cache",
     "src.alerts.alert_engine",
@@ -81,13 +71,47 @@ _HOT_RELOAD_MODULE_NAMES = (
     "src.export_report",
     "src.chat_export",
 )
-_now_hr = time.time()
-if (_now_hr - float(st.session_state.get("_last_hot_reload_ts", 0.0))) >= 60.0:
-    st.session_state["_last_hot_reload_ts"] = _now_hr
-    for _hot_mod_name in _HOT_RELOAD_MODULE_NAMES:
-        _hot_mod = sys.modules.get(_hot_mod_name)
-        if _hot_mod is not None:
-            _reload_module_if_changed(_hot_mod)
+
+
+@st.cache_resource(show_spinner=False)
+def _get_hot_reload_state() -> Dict[str, Any]:
+    return {"app_mtime": None, "mod_mtimes": {}}
+
+
+def _sync_hot_reloaded_modules() -> None:
+    state = _get_hot_reload_state()
+    try:
+        curr_app_mtime = os.path.getmtime(__file__)
+    except OSError:
+        return
+
+    prev_app_mtime = state.get("app_mtime")
+    if prev_app_mtime is not None and curr_app_mtime == prev_app_mtime:
+        return
+
+    state["app_mtime"] = curr_app_mtime
+    mod_mtimes: Dict[str, float] = state["mod_mtimes"]
+    for _mod_name in _HOT_RELOAD_MODULE_NAMES:
+        _mod = sys.modules.get(_mod_name)
+        if _mod is None:
+            continue
+        _mod_file = getattr(_mod, "__file__", None)
+        if not _mod_file:
+            continue
+        try:
+            _curr_m = os.path.getmtime(_mod_file)
+        except OSError:
+            continue
+        _prev_m = mod_mtimes.get(_mod_name)
+        if _prev_m is None or _curr_m != _prev_m:
+            try:
+                importlib.reload(_mod)
+            except Exception:
+                pass
+            mod_mtimes[_mod_name] = _curr_m
+
+
+_sync_hot_reloaded_modules()
 
 # Hafif çekirdek importlar (LangChain/FAISS/RAG motoru yalnızca sohbet veya rapor anında lazy-load edilir -> ~11 sn hızlı açılış!)
 from src.data_collection.kap_downloader import BIST_100_COMPANIES
