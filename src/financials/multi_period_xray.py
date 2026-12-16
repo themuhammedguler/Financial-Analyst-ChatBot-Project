@@ -26,7 +26,7 @@ from src.financials.kap_xbrl_extractor import (
 STANDARD_META: Dict[str, Dict[str, str]] = {
     "TMS29": {
         "badge": "TMS 29 · Enflasyon Muhasebesi",
-        "color": "#8B5CF6",
+        "color": "#B59392",
         "bg": "rgba(139,92,246,0.16)",
         "note": (
             "Enflasyon muhasebesi (TMS 29) uygulanmıştır — tüm dönemler cari satın alma "
@@ -35,8 +35,8 @@ STANDARD_META: Dict[str, Dict[str, str]] = {
     },
     "BDDK": {
         "badge": "BDDK · Bankacılık (TMS 29 Dışı)",
-        "color": "#F59E0B",
-        "bg": "rgba(245,158,11,0.16)",
+        "color": "#D49B4B",
+        "bg": "rgba(212, 155, 75,0.16)",
         "note": (
             "BDDK düzenlemesi gereği enflasyon muhasebesi (TMS 29) kapsamı dışındadır — "
             "nominal finansal tablo esas alınır; sanayi şirketleriyle kıyaslarken enflasyon farkı gözetilmelidir."
@@ -261,7 +261,7 @@ def create_multi_period_profitability_chart(xray_data: Dict[str, Any]) -> go.Fig
             name=rev_label,
             x=labels,
             y=revs,
-            marker_color="#38BDF8",
+            marker_color="#D68C45",
             opacity=0.88,
             hovertemplate=f"<b>%{{x}}</b><br>{rev_label}: %{{y:,.2f}} Mlr TL<extra></extra>",
         ),
@@ -272,7 +272,7 @@ def create_multi_period_profitability_chart(xray_data: Dict[str, Any]) -> go.Fig
             name="Net Kâr (Mlr TL)",
             x=labels,
             y=nis,
-            marker_color="#10B981",
+            marker_color="#7FA665",
             opacity=0.92,
             hovertemplate="<b>%{x}</b><br>Net Kâr: %{y:,.2f} Mlr TL<extra></extra>",
         ),
@@ -286,9 +286,9 @@ def create_multi_period_profitability_chart(xray_data: Dict[str, Any]) -> go.Fig
             mode="lines+markers+text",
             text=[f"%{v:.1f}" if v is not None else "" for v in margins],
             textposition="top center",
-            textfont=dict(color="#F59E0B", size=11),
-            line=dict(color="#F59E0B", width=2.8),
-            marker=dict(size=8, color="#F59E0B"),
+            textfont=dict(color="#D49B4B", size=11),
+            line=dict(color="#D49B4B", width=2.8),
+            marker=dict(size=8, color="#D49B4B"),
             hovertemplate="<b>%{x}</b><br>Net Marj: %%{y:.1f}<extra></extra>",
         ),
         secondary_y=True,
@@ -297,23 +297,23 @@ def create_multi_period_profitability_chart(xray_data: Dict[str, Any]) -> go.Fig
     fig.update_layout(
         title=dict(
             text=f"{xray_data.get('ticker', '')} — Çok Dönemli Kârlılık & Marj Trendi",
-            font=dict(size=14, color="#E2E8F0"),
+            font=dict(size=14, color="#E5E0D7"),
             x=0.01,
             y=0.97,
         ),
         barmode="group",
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(15,23,42,0.35)",
+        plot_bgcolor="rgba(26, 34, 25,0.35)",
         height=370,
         margin=dict(l=45, r=45, t=68, b=40),
         legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0.0, font=dict(size=11)),
         dragmode=False,
         hovermode="x unified",
-        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
+        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
     fig.update_xaxes(fixedrange=True, showgrid=False)
-    fig.update_yaxes(title_text="Milyar TL", fixedrange=True, gridcolor="rgba(148,163,184,0.14)", secondary_y=False)
+    fig.update_yaxes(title_text="Milyar TL", fixedrange=True, gridcolor="rgba(188, 228, 229,0.14)", secondary_y=False)
     fig.update_yaxes(title_text="Marj (%)", fixedrange=True, showgrid=False, secondary_y=True)
     return fig
 
@@ -334,7 +334,7 @@ def create_balance_sheet_leverage_chart(xray_data: Dict[str, Any]) -> go.Figure:
             name="Toplam Varlıklar",
             x=labels,
             y=assets,
-            marker_color="#6366F1",
+            marker_color="#B59392",
             opacity=0.85,
             hovertemplate="<b>%{x}</b><br>Toplam Varlık: %{y:,.2f} Mlr TL<extra></extra>",
         )
@@ -344,7 +344,7 @@ def create_balance_sheet_leverage_chart(xray_data: Dict[str, Any]) -> go.Figure:
             name="Özkaynaklar",
             x=labels,
             y=equities,
-            marker_color="#22C55E",
+            marker_color="#7FA665",
             opacity=0.90,
             hovertemplate="<b>%{x}</b><br>Özkaynak: %{y:,.2f} Mlr TL<extra></extra>",
         )
@@ -355,7 +355,7 @@ def create_balance_sheet_leverage_chart(xray_data: Dict[str, Any]) -> go.Figure:
                 name="Net Borç",
                 x=labels,
                 y=net_debts,
-                marker_color="#EF4444",
+                marker_color="#C85A4A",
                 opacity=0.85,
                 hovertemplate="<b>%{x}</b><br>Net Borç: %{y:,.2f} Mlr TL<extra></extra>",
             )
@@ -364,23 +364,23 @@ def create_balance_sheet_leverage_chart(xray_data: Dict[str, Any]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"{xray_data.get('ticker', '')} — Bilanço Büyüklüğü & Özkaynak Gelişimi",
-            font=dict(size=14, color="#E2E8F0"),
+            font=dict(size=14, color="#E5E0D7"),
             x=0.01,
             y=0.97,
         ),
         barmode="group",
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(15,23,42,0.35)",
+        plot_bgcolor="rgba(26, 34, 25,0.35)",
         height=370,
         margin=dict(l=45, r=30, t=68, b=40),
         legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0.0, font=dict(size=11)),
         dragmode=False,
         hovermode="x unified",
-        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
+        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
     fig.update_xaxes(fixedrange=True, showgrid=False)
-    fig.update_yaxes(title_text="Milyar TL", fixedrange=True, gridcolor="rgba(148,163,184,0.14)")
+    fig.update_yaxes(title_text="Milyar TL", fixedrange=True, gridcolor="rgba(188, 228, 229,0.14)")
     return fig
 
 

@@ -105,7 +105,7 @@ def calculate_dividend_metrics(ticker: str) -> Dict[str, Any]:
     if yield_pct <= 0:
         score = 25.0  # Temettü vermiyor, büyüme/yatırım odaklı
         category = "Temettü Dağıtmıyor (Büyüme/Yatırım Odaklı)"
-        badge_color = "#64748B"
+        badge_color = "#7D7870"
         takeaway = "Şirket kârını temettü olarak dağıtmak yerine filo, kapasite veya teknoloji yatırımlarında değerlendirmektedir."
     else:
         # Payout puanı
@@ -133,15 +133,15 @@ def calculate_dividend_metrics(ticker: str) -> Dict[str, Any]:
 
         if score >= 75.0 and yield_pct >= 5.0:
             category = "BIST Temettü Aristokratı / Güçlü Nakit"
-            badge_color = "#10B981"
+            badge_color = "#7FA665"
             takeaway = "Şirket yüksek serbest nakit akışı yaratmakta ve kâr payı dağıtımını borçlanmadan, kendi nakdiyle finanse etmektedir."
         elif score >= 55.0:
             category = "Güvenli & Dengeli Temettü"
-            badge_color = "#38BDF8"
+            badge_color = "#D68C45"
             takeaway = "Temettü ödeme gücü tatmin edici düzeydedir. Nakit akışı dağıtılan kâr payını karşılayabilecek kapasitededir."
         else:
             category = "Riskli / Sürdürülebilirlik Takip Edilmeli"
-            badge_color = "#F59E0B"
+            badge_color = "#D49B4B"
             takeaway = "Dağıtma oranı yüksek veya serbest nakit akışı dalgalıdır; gelecekte temettü kesintisi riski mevcuttur."
 
     return {
@@ -173,7 +173,7 @@ def create_dividend_chart(metrics: Dict[str, Any], ticker: str) -> go.Figure:
         f"%{metrics.get('fcf_margin_pct', 0.0):.1f}"
     ]
 
-    colors = ["#10B981", "#38BDF8", "#F59E0B", "#A855F7"]
+    colors = ["#7FA665", "#D68C45", "#D49B4B", "#B59392"]
 
     fig = go.Figure(
         go.Bar(
@@ -181,21 +181,21 @@ def create_dividend_chart(metrics: Dict[str, Any], ticker: str) -> go.Figure:
             y=values,
             text=texts,
             textposition="outside",
-            marker=dict(color=colors, line=dict(color="#0D1422", width=1.5)),
-            textfont=dict(color="#F8FAFC", size=11, family="Inter, sans-serif")
+            marker=dict(color=colors, line=dict(color="#161C15", width=1.5)),
+            textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif")
         )
     )
 
     fig.update_layout(
         title=dict(
             text=f"<b>{ticker}</b> Temettü & Nakit Akış Karnesi",
-            font=dict(size=13, color="#F8FAFC")
+            font=dict(size=13, color="#F2EFE9")
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
         margin=dict(l=20, r=20, t=40, b=20),
         height=270,
-        xaxis=dict(tickfont=dict(color="#CBD5E1", size=10)),
-        yaxis=dict(showgrid=True, gridcolor="rgba(30, 41, 59, 0.4)", showticklabels=False)
+        xaxis=dict(tickfont=dict(color="#CFCAC0", size=10)),
+        yaxis=dict(showgrid=True, gridcolor="rgba(37, 49, 34, 0.4)", showticklabels=False)
     )
     return fig

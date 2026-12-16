@@ -235,18 +235,18 @@ def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, A
 
     if z_score >= 2.90:
         zone = "Güvenli Bölge (Safe Zone)"
-        zone_color = "#10B981"
-        badge_html = f'<span style="background:rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
+        zone_color = "#7FA665"
+        badge_html = f'<span style="background:rgba(127, 166, 101,0.18); color:#7FA665; border:1px solid #7FA665; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
         interpretation = "Finansal dayanıklılık çok yüksek; kısa ve orta vadeli iflas veya temerrüt riski bulunmuyor."
     elif z_score >= 1.80:
         zone = "Gri Bölge (Grey Zone)"
-        zone_color = "#F59E0B"
-        badge_html = f'<span style="background:rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
+        zone_color = "#D49B4B"
+        badge_html = f'<span style="background:rgba(212, 155, 75,0.18); color:#D49B4B; border:1px solid #D49B4B; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
         interpretation = "Finansal yapı dengeli ancak işletme sermayesi ve borç çevirme oranları dikkatle takip edilmeli."
     else:
         zone = "Stres Bölgesi (Distress Zone)"
-        zone_color = "#EF4444"
-        badge_html = f'<span style="background:rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
+        zone_color = "#C85A4A"
+        badge_html = f'<span style="background:rgba(200, 90, 74,0.18); color:#C85A4A; border:1px solid #C85A4A; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
         interpretation = "Yüksek borç yükü ve zayıf kârlılık marjı finansal kırılganlığı artırıyor."
 
     bank_note = ""
@@ -299,7 +299,7 @@ def create_dupont_breakdown_chart(dupont: Dict[str, Any], ticker: str) -> go.Fig
         f"{dupont.get('equity_multiplier', 2.0):.2f}x"
     ]
 
-    colors = ["#38BDF8", "#10B981", "#F59E0B", "#A855F7"]
+    colors = ["#D68C45", "#7FA665", "#D49B4B", "#B59392"]
 
     fig = go.Figure(
         go.Bar(
@@ -308,22 +308,22 @@ def create_dupont_breakdown_chart(dupont: Dict[str, Any], ticker: str) -> go.Fig
             orientation="h",
             text=labels_display,
             textposition="outside",
-            marker=dict(color=colors, line=dict(color="#0D1422", width=1.5)),
-            textfont=dict(color="#F8FAFC", size=11, family="Inter, sans-serif")
+            marker=dict(color=colors, line=dict(color="#161C15", width=1.5)),
+            textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif")
         )
     )
 
     fig.update_layout(
         title=dict(
             text=f"<b>{ticker}</b> DuPont Ayrıştırma Modeli (ROE Sürücüleri)",
-            font=dict(size=13, color="#F8FAFC")
+            font=dict(size=13, color="#F2EFE9")
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
         margin=dict(l=40, r=40, t=40, b=20),
         height=260,
-        xaxis=dict(showgrid=True, gridcolor="rgba(30, 41, 59, 0.4)", showticklabels=False),
-        yaxis=dict(autorange="reversed", tickfont=dict(color="#CBD5E1", size=11))
+        xaxis=dict(showgrid=True, gridcolor="rgba(37, 49, 34, 0.4)", showticklabels=False),
+        yaxis=dict(autorange="reversed", tickfont=dict(color="#CFCAC0", size=11))
     )
     return fig
 

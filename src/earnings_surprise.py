@@ -40,7 +40,7 @@ def analyze_earnings_surprise(ticker: str) -> Dict[str, Any]:
         "ebitda_margin_pct": 18.2,
         "margin_trend": "Genişleme (+1.4 puan)",
         "surprise_category": "Güçlü Pozitif Sürpriz",
-        "surprise_badge_color": "#10B981",
+        "surprise_badge_color": "#7FA665",
         "analyst_takeaway": "Şirket satış gelirlerini enflasyonun üzerinde artırmış ve operasyonel marjlarını genişletmiştir."
     }
 
@@ -100,21 +100,21 @@ def analyze_earnings_surprise(ticker: str) -> Dict[str, Any]:
 
     if np_growth >= 30.0 and rev_growth >= 25.0:
         res["surprise_category"] = "Güçlü Pozitif Sürpriz"
-        res["surprise_badge_color"] = "#10B981"
+        res["surprise_badge_color"] = "#7FA665"
         res["analyst_takeaway"] = (
             f"Net kâr yıllık bazda %{np_growth:.1f} ve hasılat %{rev_growth:.1f} artış sergileyerek "
             "piyasa konsensüsünün oldukça üzerinde güçlü bir operasyonel performans ortaya koymuştur."
         )
     elif np_growth >= 10.0:
         res["surprise_category"] = "Beklentiye Paralel / Dengeli Büyüme"
-        res["surprise_badge_color"] = "#F59E0B"
+        res["surprise_badge_color"] = "#D49B4B"
         res["analyst_takeaway"] = (
             f"Kârlılık yıllık %{np_growth:.1f} oranında istikrarlı büyüme kaydetmiştir. "
             "Maliyet enflasyonuna rağmen kâr marjları korunmuştur."
         )
     else:
         res["surprise_category"] = "Kâr Daralması / Negatif Sürpriz"
-        res["surprise_badge_color"] = "#EF4444"
+        res["surprise_badge_color"] = "#C85A4A"
         res["analyst_takeaway"] = (
             f"Yıllık kâr değişimi (%{np_growth:.1f}) baskı altında kalmış olup operasyonel giderler "
             "veya finansman maliyetlerindeki artış kârlılığı törpülemiştir."
@@ -138,10 +138,10 @@ def create_growth_comparison_chart(data: Dict[str, Any], ticker: str) -> go.Figu
         x=categories,
         y=prev_vals,
         name="Önceki Yıl",
-        marker=dict(color="#475569", line=dict(color="#0D1422", width=1.5)),
+        marker=dict(color="#475569", line=dict(color="#161C15", width=1.5)),
         text=[f"{v:,.0f}M" for v in prev_vals],
         textposition="outside",
-        textfont=dict(color="#94A3B8", size=10)
+        textfont=dict(color="#9B968D", size=10)
     ))
 
     # Güncel Dönem Barı
@@ -149,19 +149,19 @@ def create_growth_comparison_chart(data: Dict[str, Any], ticker: str) -> go.Figu
         x=categories,
         y=cur_vals,
         name="Son Dönem (Güncel)",
-        marker=dict(color="#38BDF8", line=dict(color="#0D1422", width=1.5)),
+        marker=dict(color="#D68C45", line=dict(color="#161C15", width=1.5)),
         text=[f"{v:,.0f}M" for v in cur_vals],
         textposition="outside",
-        textfont=dict(color="#F8FAFC", size=11, family="Inter, sans-serif")
+        textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif")
     ))
 
     fig.update_layout(
         title=dict(
             text=f"<b>{ticker}</b> Yıllık Bilanço Büyüme Karşılaştırması (YoY)",
-            font=dict(size=13, color="#F8FAFC")
+            font=dict(size=13, color="#F2EFE9")
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
         barmode="group",
         bargap=0.25,
         bargroupgap=0.1,
@@ -173,10 +173,10 @@ def create_growth_comparison_chart(data: Dict[str, Any], ticker: str) -> go.Figu
             y=1.02,
             xanchor="right",
             x=1,
-            font=dict(color="#CBD5E1", size=10)
+            font=dict(color="#CFCAC0", size=10)
         ),
-        xaxis=dict(tickfont=dict(color="#CBD5E1", size=11)),
-        yaxis=dict(showgrid=True, gridcolor="rgba(30, 41, 59, 0.4)", tickfont=dict(color="#64748B", size=10))
+        xaxis=dict(tickfont=dict(color="#CFCAC0", size=11)),
+        yaxis=dict(showgrid=True, gridcolor="rgba(37, 49, 34, 0.4)", tickfont=dict(color="#7D7870", size=10))
     )
 
     return fig

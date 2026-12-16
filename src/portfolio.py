@@ -145,13 +145,13 @@ def analyze_portfolio(
     # Duygu Etiketi
     if weighted_sentiment >= 0.20:
         port_sentiment_label = "Pozitif"
-        port_badge_color = "#10B981"
+        port_badge_color = "#7FA665"
     elif weighted_sentiment <= -0.20:
         port_sentiment_label = "Negatif"
-        port_badge_color = "#EF4444"
+        port_badge_color = "#C85A4A"
     else:
         port_sentiment_label = "Dengeli / Nötr"
-        port_badge_color = "#F59E0B"
+        port_badge_color = "#D49B4B"
 
     return {
         "holdings": holdings_details,
@@ -171,8 +171,8 @@ def create_sector_donut_chart(sector_data: Dict[str, float]) -> go.Figure:
     values = list(sector_data.values())
 
     palette = [
-        "#38BDF8", "#10B981", "#F59E0B", "#A855F7", "#EC4899",
-        "#06B6D4", "#F97316", "#84CC16", "#6366F1", "#14B8A6"
+        "#D68C45", "#7FA665", "#D49B4B", "#B59392", "#EC4899",
+        "#06B6D4", "#F97316", "#84CC16", "#B59392", "#14B8A6"
     ]
 
     fig = go.Figure(
@@ -182,9 +182,9 @@ def create_sector_donut_chart(sector_data: Dict[str, float]) -> go.Figure:
                 values=values,
                 hole=0.55,
                 textinfo="label+percent",
-                marker=dict(colors=palette[:len(labels)], line=dict(color="#0D1422", width=2)),
+                marker=dict(colors=palette[:len(labels)], line=dict(color="#161C15", width=2)),
                 hoverinfo="label+value+percent",
-                textfont=dict(size=11, color="#F8FAFC")
+                textfont=dict(size=11, color="#F2EFE9")
             )
         ]
     )
@@ -192,10 +192,10 @@ def create_sector_donut_chart(sector_data: Dict[str, float]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text="<b>Sektörel Portföy Dağılımı</b>",
-            font=dict(size=14, color="#F8FAFC", family="Inter, sans-serif")
+            font=dict(size=14, color="#F2EFE9", family="Inter, sans-serif")
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#080C14",
+        paper_bgcolor="#111611",
+        plot_bgcolor="#111611",
         showlegend=False,
         margin=dict(l=20, r=20, t=40, b=20),
         height=320
@@ -215,35 +215,35 @@ def create_portfolio_radar_chart(weighted_5d: Dict[str, float]) -> go.Figure:
             r=r_vals,
             theta=r_cats,
             fill='toself',
-            fillcolor='rgba(56, 189, 248, 0.28)',
-            line=dict(color='#38BDF8', width=2.6),
-            marker=dict(size=6, color='#38BDF8'),
+            fillcolor='rgba(187, 113, 37, 0.28)',
+            line=dict(color='#D68C45', width=2.6),
+            marker=dict(size=6, color='#D68C45'),
             name="Portföy Ortalaması",
             hoveron='points',
             hovertemplate="<b>Portföy</b> · %{theta}: <b>%{r:.0f}/100</b><extra></extra>",
-            hoverlabel=dict(bgcolor="#0F172A", bordercolor="#38BDF8", font=dict(color="#F8FAFC", size=12)),
+            hoverlabel=dict(bgcolor="#1A2219", bordercolor="#D68C45", font=dict(color="#F2EFE9", size=12)),
         )
     )
 
     fig.update_layout(
         polar=dict(
-            bgcolor="#0D1422",
+            bgcolor="#161C15",
             radialaxis=dict(
                 visible=True,
                 range=[0, 100],
                 showticklabels=True,
-                gridcolor="rgba(30, 41, 59, 0.6)",
-                linecolor="rgba(30, 41, 59, 0.6)",
-                tickfont=dict(color="#64748B", size=8)
+                gridcolor="rgba(37, 49, 34, 0.6)",
+                linecolor="rgba(37, 49, 34, 0.6)",
+                tickfont=dict(color="#7D7870", size=8)
             ),
             angularaxis=dict(
-                tickfont=dict(size=11, color="#CBD5E1"),
-                gridcolor="rgba(30, 41, 59, 0.6)",
-                linecolor="rgba(30, 41, 59, 0.6)",
+                tickfont=dict(size=11, color="#CFCAC0"),
+                gridcolor="rgba(37, 49, 34, 0.6)",
+                linecolor="rgba(37, 49, 34, 0.6)",
             )
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#080C14",
+        paper_bgcolor="#111611",
+        plot_bgcolor="#111611",
         showlegend=False,
         margin=dict(l=40, r=40, t=30, b=30),
         height=320

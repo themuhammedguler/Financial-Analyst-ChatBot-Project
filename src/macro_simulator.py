@@ -278,27 +278,27 @@ def create_whatif_waterfall_chart(sim_res: Dict[str, Any]) -> go.Figure:
                 d["oil_np_delta_billion_tl"],
                 0,
             ],
-            connector={"line": {"color": "rgba(148, 163, 184, 0.4)", "width": 1.5, "dash": "dot"}},
-            decreasing={"marker": {"color": "#EF4444"}},
-            increasing={"marker": {"color": "#10B981"}},
-            totals={"marker": {"color": "#38BDF8"}},
+            connector={"line": {"color": "rgba(188, 228, 229, 0.4)", "width": 1.5, "dash": "dot"}},
+            decreasing={"marker": {"color": "#C85A4A"}},
+            increasing={"marker": {"color": "#7FA665"}},
+            totals={"marker": {"color": "#D68C45"}},
         )
     )
 
     fig.update_layout(
         title=dict(
             text=f"<b>{tk}</b> — Makro Şok Net Dönem Kârı Geçiş Köprüsü (Waterfall | Milyar TL)",
-            font=dict(size=13, color="#F8FAFC", family="Inter, sans-serif"),
+            font=dict(size=13, color="#F2EFE9", family="Inter, sans-serif"),
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
-        font=dict(color="#F8FAFC", size=11, family="Inter, sans-serif"),
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
+        font=dict(color="#F2EFE9", size=11, family="Inter, sans-serif"),
         margin=dict(l=30, r=30, t=48, b=30),
         height=360,
         yaxis=dict(
             title="Milyar TL",
-            gridcolor="rgba(30, 41, 59, 0.5)",
-            zerolinecolor="rgba(148, 163, 184, 0.3)",
+            gridcolor="rgba(37, 49, 34, 0.5)",
+            zerolinecolor="rgba(188, 228, 229, 0.3)",
         ),
         showlegend=False,
     )
@@ -336,22 +336,22 @@ def create_whatif_before_after_chart(sim_res: Dict[str, Any]) -> go.Figure:
             y=sim_vals,
             text=[f"{v:.1f}" for v in sim_vals],
             textposition="outside",
-            marker=dict(color="#38BDF8"),
+            marker=dict(color="#D68C45"),
         )
     )
 
     fig.update_layout(
         title=dict(
             text=f"<b>{tk}</b> — Baz Bilanço vs. What-If Simülasyon Karşılaştırması",
-            font=dict(size=13, color="#F8FAFC", family="Inter, sans-serif"),
+            font=dict(size=13, color="#F2EFE9", family="Inter, sans-serif"),
         ),
         barmode="group",
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
-        font=dict(color="#F8FAFC", size=11, family="Inter, sans-serif"),
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
+        font=dict(color="#F2EFE9", size=11, family="Inter, sans-serif"),
         margin=dict(l=30, r=30, t=48, b=35),
         height=360,
-        yaxis=dict(gridcolor="rgba(30, 41, 59, 0.5)"),
+        yaxis=dict(gridcolor="rgba(37, 49, 34, 0.5)"),
         legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5),
     )
     return fig

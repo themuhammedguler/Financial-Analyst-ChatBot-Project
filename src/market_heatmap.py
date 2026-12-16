@@ -121,11 +121,11 @@ def create_bist_treemap(df: pd.DataFrame) -> go.Figure:
         values="market_cap_billion",
         color="change_pct",
         color_continuous_scale=[
-            (0.0, "#EF4444"),    # Sert Düşüş
+            (0.0, "#C85A4A"),    # Sert Düşüş
             (0.35, "#7F1D1D"),
-            (0.5, "#1E293B"),    # Nötr (0%)
+            (0.5, "#2D392A"),    # Nötr (0%)
             (0.65, "#065F46"),
-            (1.0, "#10B981")     # Güçlü Yükseliş
+            (1.0, "#7FA665")     # Güçlü Yükseliş
         ],
         color_continuous_midpoint=0.0,
         custom_data=["company_name", "change_pct", "market_cap_billion", "price"],
@@ -141,22 +141,22 @@ def create_bist_treemap(df: pd.DataFrame) -> go.Figure:
             "Fiyat: <b>%{customdata[3]:.2f} TL</b>"
             "<extra></extra>"
         ),
-        textfont=dict(family="Inter, sans-serif", size=13, color="#F8FAFC"),
+        textfont=dict(family="Inter, sans-serif", size=13, color="#F2EFE9"),
         marker=dict(cornerradius=4)
     )
 
     fig.update_layout(
         title=dict(
             text="<b>BIST 100 Sektörel Piyasa Isı Haritası (Market Treemap)</b>",
-            font=dict(size=16, color="#F8FAFC", family="Inter, sans-serif")
+            font=dict(size=16, color="#F2EFE9", family="Inter, sans-serif")
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#080C14",
+        paper_bgcolor="#111611",
+        plot_bgcolor="#111611",
         margin=dict(l=10, r=10, t=50, b=10),
         height=580,
         coloraxis_colorbar=dict(
-            title=dict(text="Değişim (%)", font=dict(color="#94A3B8", size=11)),
-            tickfont=dict(color="#94A3B8", size=10),
+            title=dict(text="Değişim (%)", font=dict(color="#9B968D", size=11)),
+            tickfont=dict(color="#9B968D", size=10),
             tickformat="+.1f%",
             len=0.7,
             thickness=14

@@ -305,26 +305,147 @@ url_ticker = raw_ticker_param.upper().strip() if raw_ticker_param else None
 # Ticker'a karşılık gelen şirket adını belirle
 url_company_name = get_company_for_ticker(url_ticker) if url_ticker else None
 
-# --- KURUMSAL DARK MODE CSS STİLLERİ ---
+# --- SANZO WADA (A DICTIONARY OF COLOR COMBINATIONS · COMBINATION #268) DARK EDITORIAL CSS ---
+# Deep Slate Olive (#253122) · Raw Sienna (#BB7125) · Nile Blue (#BCE4E5) · Light Brown Drab (#B59392)
 st.markdown("""
 <style>
-    /* Global font ve kurumsal dark palet */
-    .stApp {
-        background-color: #080C14;
-        color: #F8FAFC;
+    :root {
+        --sw-canvas: #111611;
+        --sw-sidebar: #161C15;
+        --sw-surface: #1A2219;
+        --sw-olive: #253122;
+        --sw-border: #2D392A;
+        --sw-border-strong: #3E4E3A;
+        --sw-sienna: #BB7125;
+        --sw-sienna-light: #D68C45;
+        --sw-nile: #BCE4E5;
+        --sw-drab: #B59392;
+        --sw-text: #F2EFE9;
+        --sw-text-muted: #9B968D;
+        --sw-pos: #A3C586;
+        --sw-neg: #E08679;
     }
-    
-    /* Sol Kenar Çubuğu (Sidebar) */
+
+    /* Global zemin ve sıcak Washi parşömen tipografi */
+    .stApp {
+        background-color: var(--sw-canvas);
+        color: var(--sw-text);
+    }
+
+    /* Finansal metrik ve tablolarda hizalı rakamlar (tabular-nums) */
+    [data-testid="stMetricValue"],
+    [data-testid="stMetricDelta"],
+    [data-testid="stDataFrame"] {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Kurumsal Metrik Kartları */
+    [data-testid="stMetric"] {
+        background: rgba(26, 34, 25, 0.72) !important;
+        border: 1px solid var(--sw-border) !important;
+        border-radius: 10px !important;
+        padding: 12px 14px !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22) !important;
+    }
+    [data-testid="stMetricLabel"] {
+        color: var(--sw-text-muted) !important;
+        font-size: 0.78rem !important;
+        font-weight: 600 !important;
+    }
+    [data-testid="stMetricValue"] {
+        color: var(--sw-text) !important;
+        font-weight: 700 !important;
+    }
+
+    /* Sol Kenar Çubuğu (Sidebar — Deep Slate Olive Night) */
     [data-testid="stSidebar"] {
-        background-color: #0B111E !important;
-        border-right: 1px solid #1E293B !important;
+        background-color: var(--sw-sidebar) !important;
+        border-right: 1px solid var(--sw-border) !important;
+    }
+
+    /* Multiselect / TEFAS Fon Seçici Etiketleri (Sert Mavi Yerine Mat Deep Slate Olive + Raw Sienna) */
+    [data-baseweb="tag"] {
+        background-color: #253122 !important;
+        color: #F2EFE9 !important;
+        border: 1px solid rgba(187, 113, 37, 0.62) !important;
+        border-radius: 7px !important;
+        font-weight: 600 !important;
+        font-size: 0.80rem !important;
+        padding: 2px 8px !important;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
+        transition: all 0.16s ease !important;
+    }
+    [data-baseweb="tag"]:hover {
+        background-color: #2F3F2B !important;
+        border-color: #D68C45 !important;
+    }
+    [data-baseweb="tag"] span[role="presentation"],
+    [data-baseweb="tag"] svg {
+        color: #D68C45 !important;
+        fill: #D68C45 !important;
+    }
+
+    /* Selectbox, Multiselect, TextInput ve NumberInput Kutuları */
+    [data-baseweb="select"] > div,
+    [data-baseweb="input"] > div,
+    [data-baseweb="base-input"] {
+        background-color: #182017 !important;
+        border-color: var(--sw-border) !important;
+        color: var(--sw-text) !important;
+        border-radius: 9px !important;
+    }
+    [data-baseweb="select"] > div:focus-within,
+    [data-baseweb="input"] > div:focus-within {
+        border-color: var(--sw-sienna) !important;
+        box-shadow: 0 0 0 2px rgba(187, 113, 37, 0.22) !important;
+    }
+    /* Dropdown açılır menü */
+    [data-baseweb="popover"] ul[role="listbox"] {
+        background-color: #161C15 !important;
+        border: 1px solid var(--sw-border-strong) !important;
+    }
+    [data-baseweb="popover"] li[role="option"]:hover,
+    [data-baseweb="popover"] li[aria-selected="true"] {
+        background-color: rgba(187, 113, 37, 0.18) !important;
+        color: #F2EFE9 !important;
+    }
+
+    /* Sekmeler (st.tabs — Raw Sienna aktif alt çizgi) */
+    [data-testid="stTabs"] [data-baseweb="tab-list"] {
+        gap: 6px !important;
+        border-bottom: 1px solid var(--sw-border) !important;
+    }
+    [data-testid="stTabs"] button[role="tab"] {
+        color: var(--sw-text-muted) !important;
+        font-weight: 600 !important;
+        border-radius: 8px 8px 0 0 !important;
+        padding: 8px 14px !important;
+    }
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+        color: #F2EFE9 !important;
+        background-color: rgba(187, 113, 37, 0.12) !important;
+    }
+    [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+        background-color: var(--sw-sienna) !important;
+    }
+
+    /* Expander ve Diyalog (Modal) Pencereleri */
+    [data-testid="stExpander"] {
+        background-color: rgba(26, 34, 25, 0.55) !important;
+        border: 1px solid var(--sw-border) !important;
+        border-radius: 10px !important;
+    }
+    [data-testid="stDialog"] > div > div {
+        background-color: #161C15 !important;
+        border: 1px solid var(--sw-border-strong) !important;
+        border-radius: 14px !important;
     }
 
     /* Başlık ve Alt Başlık */
     .main-header {
         font-size: 2.15rem;
         font-weight: 800;
-        color: #F8FAFC;
+        color: #F2EFE9;
         margin-bottom: 0.3rem;
         letter-spacing: -0.02em;
         display: flex;
@@ -332,21 +453,21 @@ st.markdown("""
         gap: 10px;
     }
     .main-header .brand-highlight {
-        color: #38BDF8;
+        color: #D68C45;
     }
     .main-header .version-tag {
         font-size: 0.78rem;
-        color: #38BDF8;
+        color: #BCE4E5;
         font-weight: 600;
         padding: 3px 8px;
-        background: rgba(56, 189, 248, 0.12);
-        border: 1px solid rgba(56, 189, 248, 0.3);
+        background: rgba(188, 228, 229, 0.10);
+        border: 1px solid rgba(188, 228, 229, 0.28);
         border-radius: 6px;
         margin-left: 6px;
     }
     .sub-header {
         font-size: 0.98rem;
-        color: #94A3B8;
+        color: #9B968D;
         line-height: 1.5;
         margin-bottom: 1.2rem;
     }
@@ -355,61 +476,61 @@ st.markdown("""
     .status-badge {
         display: inline-flex;
         align-items: center;
-        background-color: rgba(16, 185, 129, 0.12);
-        color: #34D399;
+        background-color: rgba(127, 166, 101, 0.14);
+        color: #A3C586;
         font-size: 0.80rem;
         font-weight: 600;
         padding: 4px 12px;
         border-radius: 9999px;
-        border: 1px solid rgba(52, 211, 153, 0.3);
+        border: 1px solid rgba(163, 197, 134, 0.34);
         margin-bottom: 1rem;
     }
     .deep-link-badge {
         display: inline-flex;
         align-items: center;
-        background-color: rgba(56, 189, 248, 0.12);
-        color: #38BDF8;
+        background-color: rgba(187, 113, 37, 0.14);
+        color: #D68C45;
         font-size: 0.80rem;
         font-weight: 600;
         padding: 4px 12px;
         border-radius: 9999px;
-        border: 1px solid rgba(56, 189, 248, 0.35);
+        border: 1px solid rgba(187, 113, 37, 0.38);
         margin-bottom: 1rem;
         margin-left: 6px;
     }
 
-    /* Şirket Rozetleri */
+    /* Şirket Rozetleri (Sanzo Wada Toprak/Mineral Pigmentleri) */
     .tag-akbank {
-        background-color: rgba(239, 68, 68, 0.15);
-        color: #FCA5A5;
-        border: 1px solid rgba(239, 68, 68, 0.35);
+        background-color: rgba(200, 90, 74, 0.15);
+        color: #E08679;
+        border: 1px solid rgba(200, 90, 74, 0.36);
         padding: 2px 8px;
         border-radius: 6px;
         font-weight: 600;
         font-size: 0.78rem;
     }
     .tag-thy {
-        background-color: rgba(99, 102, 241, 0.15);
-        color: #A5B4FC;
-        border: 1px solid rgba(99, 102, 241, 0.35);
+        background-color: rgba(181, 147, 146, 0.16);
+        color: #D4B5B4;
+        border: 1px solid rgba(181, 147, 146, 0.38);
         padding: 2px 8px;
         border-radius: 6px;
         font-weight: 600;
         font-size: 0.78rem;
     }
     .tag-tupras {
-        background-color: rgba(245, 158, 11, 0.15);
-        color: #FCD34D;
-        border: 1px solid rgba(245, 158, 11, 0.35);
+        background-color: rgba(187, 113, 37, 0.16);
+        color: #D68C45;
+        border: 1px solid rgba(187, 113, 37, 0.38);
         padding: 2px 8px;
         border-radius: 6px;
         font-weight: 600;
         font-size: 0.78rem;
     }
     .tag-eregli {
-        background-color: rgba(20, 184, 166, 0.15);
-        color: #5EEAD4;
-        border: 1px solid rgba(20, 184, 166, 0.35);
+        background-color: rgba(188, 228, 229, 0.14);
+        color: #BCE4E5;
+        border: 1px solid rgba(188, 228, 229, 0.35);
         padding: 2px 8px;
         border-radius: 6px;
         font-weight: 600;
@@ -418,10 +539,10 @@ st.markdown("""
 
     /* Kaynak / Alıntı Kartı (Source Box) */
     .source-box {
-        background-color: #0E1626;
-        border: 1px solid #1E293B;
-        border-left: 4px solid #38BDF8;
-        color: #CBD5E1;
+        background-color: #182017;
+        border: 1px solid #2D392A;
+        border-left: 4px solid #BB7125;
+        color: #CFCAC0;
         padding: 12px 14px;
         border-radius: 6px;
         margin-bottom: 8px;
@@ -429,38 +550,38 @@ st.markdown("""
         line-height: 1.5;
     }
     .source-box code {
-        background-color: #172238 !important;
-        color: #38BDF8 !important;
-        border: 1px solid rgba(56, 189, 248, 0.25) !important;
+        background-color: #253122 !important;
+        color: #BCE4E5 !important;
+        border: 1px solid rgba(188, 228, 229, 0.25) !important;
         padding: 1px 5px !important;
         border-radius: 4px !important;
     }
 
-    /* BIST-Trend-Forecaster Köprü Kartı (Sidebar) */
+    /* BIST-Trend-Forecaster Köprü Kartı */
     .forecaster-card {
-        background: linear-gradient(145deg, #0D1628 0%, #162444 100%);
-        border: 1px solid rgba(56, 189, 248, 0.3);
+        background: linear-gradient(145deg, #182017 0%, #253122 100%);
+        border: 1px solid rgba(187, 113, 37, 0.34);
         border-radius: 10px;
         padding: 14px 14px;
         margin-top: 10px;
         margin-bottom: 12px;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
     }
 
-    /* Sohbet Mesajı Kutuları (Claude & ChatGPT Merkezi Okuma Sütunu) */
+    /* Sohbet Mesajı Kutuları (Merkezi Editoryal Okuma Sütunu) */
     [data-testid="stChatMessage"] {
-        background-color: #0D1422 !important;
-        border: 1px solid #182236 !important;
+        background-color: #161C15 !important;
+        border: 1px solid #263124 !important;
         border-radius: 14px !important;
         margin-bottom: 0.9rem !important;
         max-width: 880px !important;
         margin-left: auto !important;
         margin-right: auto !important;
         padding: 14px 18px !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28) !important;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.26) !important;
     }
 
-    /* Claude & ChatGPT Stili Karşılama Ekranı (Hero Empty State) */
+    /* Karşılama Ekranı (Hero Empty State) */
     .claude-hero-wrapper {
         max-width: 840px;
         margin: 2.2rem auto 1.4rem auto;
@@ -472,21 +593,21 @@ st.markdown("""
         height: 72px;
         border-radius: 50%;
         object-fit: cover;
-        border: 2px solid rgba(56, 189, 248, 0.55);
-        box-shadow: 0 0 24px rgba(56, 189, 248, 0.32), 0 0 48px rgba(168, 85, 247, 0.18);
+        border: 2px solid rgba(187, 113, 37, 0.65);
+        box-shadow: 0 0 24px rgba(187, 113, 37, 0.28), 0 0 42px rgba(188, 228, 229, 0.10);
         margin-bottom: 16px;
     }
     .claude-hero-title {
         font-size: 1.95rem;
         font-weight: 800;
-        color: #F8FAFC;
+        color: #F2EFE9;
         letter-spacing: -0.025em;
         margin-bottom: 8px;
         line-height: 1.25;
     }
     .claude-hero-sub {
         font-size: 0.94rem;
-        color: #94A3B8;
+        color: #9B968D;
         max-width: 620px;
         margin: 0 auto 14px auto;
         line-height: 1.55;
@@ -502,14 +623,14 @@ st.markdown("""
         margin-bottom: 8px;
     }
     .model-pill-mg {
-        background: rgba(168, 85, 247, 0.16);
-        color: #C084FC;
-        border: 1px solid rgba(168, 85, 247, 0.42);
+        background: rgba(187, 113, 37, 0.16);
+        color: #D68C45;
+        border: 1px solid rgba(187, 113, 37, 0.44);
     }
     .model-pill-gemini {
-        background: rgba(56, 189, 248, 0.15);
-        color: #38BDF8;
-        border: 1px solid rgba(56, 189, 248, 0.40);
+        background: rgba(188, 228, 229, 0.12);
+        color: #BCE4E5;
+        border: 1px solid rgba(188, 228, 229, 0.35);
     }
 
     /* Alt Composer (Mesaj Gönderme + Model Seçici) Hizalaması */
@@ -518,10 +639,9 @@ st.markdown("""
         margin-left: auto !important;
         margin-right: auto !important;
     }
-    /* Composer içi yatay radio model seçiciyi Claude/ChatGPT hap butonlarına dönüştür */
     [data-testid="stBottom"] [data-testid="stRadio"] > div {
-        background: #0D1422 !important;
-        border: 1px solid #1E293B !important;
+        background: #161C15 !important;
+        border: 1px solid #2D392A !important;
         border-radius: 12px !important;
         padding: 3px 6px !important;
         display: inline-flex !important;
@@ -533,16 +653,16 @@ st.markdown("""
         padding: 4px 12px !important;
         font-size: 0.80rem !important;
         font-weight: 600 !important;
-        color: #94A3B8 !important;
+        color: #9B968D !important;
         cursor: pointer !important;
         transition: all 0.18s ease !important;
         margin: 0 !important;
     }
     [data-testid="stBottom"] [data-testid="stRadio"] label:has(input:checked) {
-        background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 60%, #0284C7 100%) !important;
-        color: #FFFFFF !important;
-        border: 1px solid rgba(56, 189, 248, 0.5) !important;
-        box-shadow: 0 0 12px rgba(56, 189, 248, 0.3) !important;
+        background: linear-gradient(135deg, #8F5219 0%, #BB7125 65%, #C97D30 100%) !important;
+        color: #F2EFE9 !important;
+        border: 1px solid rgba(214, 140, 69, 0.65) !important;
+        box-shadow: 0 0 12px rgba(187, 113, 37, 0.30) !important;
     }
     [data-testid="stBottom"] [data-testid="stRadio"] label > div:first-child {
         display: none !important;
@@ -553,29 +673,42 @@ st.markdown("""
     [data-testid="stChatMessage"] img {
         border-radius: 50% !important;
         object-fit: cover !important;
-        border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
-        box-shadow: 0 0 10px rgba(56, 189, 248, 0.25) !important;
+        border: 1.5px solid rgba(187, 113, 37, 0.50) !important;
+        box-shadow: 0 0 10px rgba(187, 113, 37, 0.22) !important;
     }
 
-    /* Hızlı Butonlar (Prompt Chips) ve Standart Butonlar */
+    /* Standart Butonlar & Prompt Chips */
     div.stButton > button {
-        background-color: #0F172A !important;
-        color: #CBD5E1 !important;
-        border: 1px solid #1E293B !important;
+        background-color: #1A2219 !important;
+        color: #CFCAC0 !important;
+        border: 1px solid #2D392A !important;
         border-radius: 8px !important;
         font-weight: 500 !important;
-        transition: all 0.2s ease-in-out !important;
+        transition: all 0.18s ease-in-out !important;
     }
     div.stButton > button:hover {
-        background-color: #172554 !important;
-        color: #38BDF8 !important;
-        border-color: #38BDF8 !important;
-        box-shadow: 0 0 12px rgba(56, 189, 248, 0.25) !important;
+        background-color: #253122 !important;
+        color: #F2EFE9 !important;
+        border-color: #BB7125 !important;
+        box-shadow: 0 0 10px rgba(187, 113, 37, 0.22) !important;
+    }
+    div.stButton > button[kind="primary"],
+    button[kind="primaryFormSubmit"] {
+        background: linear-gradient(135deg, #9A5A1C 0%, #BB7125 100%) !important;
+        color: #F2EFE9 !important;
+        border: 1px solid #D68C45 !important;
+        font-weight: 600 !important;
+    }
+    div.stButton > button[kind="primary"]:hover,
+    button[kind="primaryFormSubmit"]:hover {
+        background: linear-gradient(135deg, #BB7125 0%, #D68C45 100%) !important;
+        color: #FFFFFF !important;
+        box-shadow: 0 0 14px rgba(187, 113, 37, 0.34) !important;
     }
 
-    /* Taban Chat Input Barı (Modern, Pürüzsüz & Tek Parça Tasarım) */
+    /* Taban Chat Input Barı */
     [data-testid="stBottom"] {
-        background: linear-gradient(180deg, rgba(10, 15, 29, 0) 0%, rgba(10, 15, 29, 0.95) 40%, #0A0F1D 100%) !important;
+        background: linear-gradient(180deg, rgba(17, 22, 17, 0) 0%, rgba(17, 22, 17, 0.96) 40%, #111611 100%) !important;
         padding-bottom: 1.2rem !important;
         padding-top: 0.8rem !important;
     }
@@ -589,24 +722,22 @@ st.markdown("""
         padding: 0 !important;
         z-index: 99 !important;
     }
-    /* Tek ve Pürüzsüz Dış Çerçeve */
     [data-testid="stChatInput"] > div {
-        background-color: #0E1626 !important;
-        border: 1.5px solid #1E293B !important;
+        background-color: #182017 !important;
+        border: 1.5px solid #2D392A !important;
         border-radius: 16px !important;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
-        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(242, 239, 233, 0.04) !important;
+        transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
         padding: 4px 8px !important;
     }
     [data-testid="stChatInput"] > div:hover {
-        border-color: #334155 !important;
+        border-color: #3E4E3A !important;
     }
     [data-testid="stChatInput"] > div:focus-within {
-        background-color: #0F1A2E !important;
-        border-color: #38BDF8 !important;
-        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15), 0 8px 25px rgba(0, 0, 0, 0.5) !important;
+        background-color: #1C251B !important;
+        border-color: #BB7125 !important;
+        box-shadow: 0 0 0 3px rgba(187, 113, 37, 0.18), 0 8px 25px rgba(0, 0, 0, 0.48) !important;
     }
-    /* İçteki Textarea: Kutu hissi yok, şeffaf ve pürüzsüz */
     [data-testid="stChatInput"] textarea,
     [data-testid="stChatInput"] div[data-baseweb="base-input"],
     [data-testid="stChatInput"] div[data-baseweb="textarea"] {
@@ -614,40 +745,38 @@ st.markdown("""
         border: none !important;
         outline: none !important;
         box-shadow: none !important;
-        color: #F8FAFC !important;
+        color: #F2EFE9 !important;
         font-size: 0.96rem !important;
         line-height: 1.5 !important;
     }
     [data-testid="stChatInput"] textarea::placeholder {
-        color: #64748B !important;
+        color: #7D7870 !important;
         font-weight: 400 !important;
     }
-    /* Gönder Butonu (Şık & Canlı) */
     [data-testid="stChatInputSubmitButton"] button,
     [data-testid="stChatInput"] button {
         background-color: transparent !important;
         border: none !important;
-        color: #38BDF8 !important;
+        color: #D68C45 !important;
         border-radius: 10px !important;
         transition: all 0.2s ease !important;
     }
     [data-testid="stChatInputSubmitButton"] button:hover,
     [data-testid="stChatInput"] button:hover {
-        background-color: rgba(56, 189, 248, 0.15) !important;
-        color: #7DD3FC !important;
+        background-color: rgba(187, 113, 37, 0.18) !important;
+        color: #F2EFE9 !important;
         transform: scale(1.05) !important;
     }
 
-    /* Sidebar Navigation Menüsü: Aktif Menü Aydınlık, Diğerleri Karanlık (Check/Daire Yok) */
+    /* Sidebar Navigation Menüsü: Aktif Menü Sıcak Raw Sienna, Diğerleri Sakin Zeytin-Kömür */
     [data-testid="stSidebar"] .stButton {
         margin-bottom: -6px !important;
     }
-    /* Aktif Olmayan (Diğer) Menüler -> KARANLIK & SÖNÜK */
     [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"],
     [data-testid="stSidebar"] button[kind="secondary"] {
-        background: #060A12 !important;
-        color: #64748B !important;
-        border: 1px solid #111827 !important;
+        background: #121711 !important;
+        color: #8E8A82 !important;
+        border: 1px solid #20291E !important;
         border-radius: 9px !important;
         padding: 9px 14px !important;
         font-weight: 500 !important;
@@ -656,34 +785,34 @@ st.markdown("""
         text-align: left !important;
         width: 100% !important;
         box-shadow: none !important;
-        opacity: 0.62 !important;
+        opacity: 0.78 !important;
         transition: all 0.18s ease-in-out !important;
     }
     [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] p,
     [data-testid="stSidebar"] button[kind="secondary"] p {
-        color: #64748B !important;
+        color: #8E8A82 !important;
         font-weight: 500 !important;
         font-size: 0.87rem !important;
         margin: 0 !important;
     }
     [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover,
     [data-testid="stSidebar"] button[kind="secondary"]:hover {
-        background: #0F172A !important;
-        color: #CBD5E1 !important;
-        border-color: #1E293B !important;
-        opacity: 0.92 !important;
+        background: #1E271D !important;
+        color: #F2EFE9 !important;
+        border-color: #3E4E3A !important;
+        opacity: 1 !important;
     }
     [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover p,
     [data-testid="stSidebar"] button[kind="secondary"]:hover p {
-        color: #CBD5E1 !important;
+        color: #F2EFE9 !important;
     }
 
-    /* Olduğumuz (Aktif) Menü -> AYDINLIK & PARLAK */
+    /* Aktif Menü -> Sanzo Wada Raw Sienna (#BB7125) Editoryal Vurgu */
     [data-testid="stSidebar"] [data-testid="stBaseButton-primary"],
     [data-testid="stSidebar"] button[kind="primary"] {
-        background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 55%, #0284C7 100%) !important;
-        color: #FFFFFF !important;
-        border: 1px solid #38BDF8 !important;
+        background: linear-gradient(135deg, #8F5219 0%, #BB7125 65%, #C97D30 100%) !important;
+        color: #F2EFE9 !important;
+        border: 1px solid #D68C45 !important;
         border-radius: 9px !important;
         padding: 10px 14px !important;
         font-weight: 700 !important;
@@ -691,25 +820,23 @@ st.markdown("""
         justify-content: flex-start !important;
         text-align: left !important;
         width: 100% !important;
-        box-shadow: 0 0 16px rgba(56, 189, 248, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+        box-shadow: 0 2px 14px rgba(187, 113, 37, 0.34), inset 0 1px 0 rgba(242, 239, 233, 0.18) !important;
         opacity: 1 !important;
         transition: all 0.18s ease-in-out !important;
     }
     [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] p,
     [data-testid="stSidebar"] button[kind="primary"] p {
-        color: #FFFFFF !important;
+        color: #F2EFE9 !important;
         font-weight: 700 !important;
         font-size: 0.88rem !important;
         margin: 0 !important;
     }
 
-    /* Radio kullanılırsa yanındaki check/daire ikonunu tamamen gizle */
     [data-testid="stSidebar"] [data-testid="stRadio"] input,
     [data-testid="stSidebar"] [data-testid="stRadio"] div[data-testid="stRadioCircle"],
     [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child {
         display: none !important;
     }
-    /* Tarayıcı çerezi (cookie) yazıcı gizli bileşen: display:none OLMAMALI (yoksa tarayıcı scripti çalıştırmaz) */
     [data-testid="stSidebar"] iframe[height="1"] {
         opacity: 0 !important;
         pointer-events: none !important;
@@ -767,13 +894,13 @@ def _render_auth_dialog() -> None:
     """Modern ortalanmış Giriş Yap / Hesap Oluştur penceresi."""
     st.markdown(
         """
-        <div style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.78));
-                    border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 12px;
+        <div style="background: linear-gradient(135deg, rgba(26, 34, 25, 0.95), rgba(37, 49, 34, 0.78));
+                    border: 1px solid rgba(187, 113, 37, 0.28); border-radius: 12px;
                     padding: 14px 16px; margin-bottom: 14px;">
-            <div style="font-size: 0.96rem; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">
+            <div style="font-size: 0.96rem; font-weight: 700; color: #F2EFE9; margin-bottom: 4px;">
                 Kurumsal BIST Araştırma Hesabı
             </div>
-            <div style="font-size: 0.78rem; color: #94A3B8; line-height: 1.45;">
+            <div style="font-size: 0.78rem; color: #9B968D; line-height: 1.45;">
                 İzleme listenizi, portföyünüzü ve analiz notlarınızı hesabınıza bağlayın.
                 Misafir oturumundaki mevcut verileriniz giriş yapınca otomatik aktarılır.
             </div>
@@ -1004,13 +1131,13 @@ def create_radar_chart(report: FundamentalReport) -> go.Figure:
         r=values_closed,
         theta=categories_closed,
         fill='toself',
-        fillcolor='rgba(56, 189, 248, 0.22)',
-        line=dict(color='#38BDF8', width=2),
-        marker=dict(size=5, color='#38BDF8'),
+        fillcolor='rgba(187, 113, 37, 0.22)',
+        line=dict(color='#D68C45', width=2),
+        marker=dict(size=5, color='#D68C45'),
         name=report.ticker,
         hoveron='points',
         hovertemplate=f"<b>{report.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
-        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#38BDF8", font=dict(color="#F8FAFC", size=12)),
+        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#D68C45", font=dict(color="#F2EFE9", size=12)),
     ))
 
     fig.update_layout(
@@ -1019,15 +1146,15 @@ def create_radar_chart(report: FundamentalReport) -> go.Figure:
                 visible=True,
                 range=[0, 100],
                 showticklabels=False,
-                linecolor='rgba(148, 163, 184, 0.2)',
-                gridcolor='rgba(148, 163, 184, 0.15)',
+                linecolor='rgba(188, 228, 229, 0.2)',
+                gridcolor='rgba(188, 228, 229, 0.15)',
             ),
             angularaxis=dict(
-                tickfont=dict(size=10, color='#CBD5E1'),
-                linecolor='rgba(148, 163, 184, 0.2)',
-                gridcolor='rgba(148, 163, 184, 0.15)',
+                tickfont=dict(size=10, color='#CFCAC0'),
+                linecolor='rgba(188, 228, 229, 0.2)',
+                gridcolor='rgba(188, 228, 229, 0.15)',
             ),
-            bgcolor='rgba(15, 23, 42, 0.6)'
+            bgcolor='rgba(26, 34, 25, 0.6)'
         ),
         paper_bgcolor='rgba(0,0,0,0)',
         plot_bgcolor='rgba(0,0,0,0)',
@@ -1048,7 +1175,7 @@ def get_company_badge(company_name: str) -> str:
         return f'<span class="tag-tupras">Tüpraş</span>'
     elif "ereğli" in comp or "eregli" in comp or "erdemir" in comp:
         return f'<span class="tag-eregli">Ereğli</span>'
-    return f'<span style="background:rgba(148, 163, 184, 0.12); color:#CBD5E1; border:1px solid rgba(148, 163, 184, 0.25); padding:2px 8px; border-radius:6px; font-size:0.78rem;">{company_name}</span>'
+    return f'<span style="background:rgba(188, 228, 229, 0.12); color:#CFCAC0; border:1px solid rgba(188, 228, 229, 0.25); padding:2px 8px; border-radius:6px; font-size:0.78rem;">{company_name}</span>'
 
 
 def parse_cot_response(text: str) -> tuple[Optional[str], str]:
@@ -1077,7 +1204,7 @@ def render_analyst_response(content: str, msg_key: str = "live"):
     if thought:
         with st.expander("Analistin Akıl Yürütme Süreci (Chain of Thought)", expanded=False):
             st.markdown(
-                f"""<div style="font-size:0.84rem; color:#94A3B8; background:rgba(15,23,42,0.65); padding:12px 14px; border-radius:8px; border-left:3px solid #38BDF8; font-family:monospace; white-space:pre-wrap; line-height:1.6;">{thought}</div>""",
+                f"""<div style="font-size:0.84rem; color:#9B968D; background:rgba(26, 34, 25,0.65); padding:12px 14px; border-radius:8px; border-left:3px solid #D68C45; font-family:monospace; white-space:pre-wrap; line-height:1.6;">{thought}</div>""",
                 unsafe_allow_html=True
             )
     st.markdown(clean_text, unsafe_allow_html=True)
@@ -1097,13 +1224,13 @@ def render_analyst_response(content: str, msg_key: str = "live"):
 
 # --- KENAR ÇUBUĞU (SIDEBAR) ---
 with st.sidebar:
-    sidebar_brand_icon = f'<img src="data:image/png;base64,{LOGO_B64}"style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);">' if LOGO_B64 else '<span style="font-size: 1.5rem;"></span>'
+    sidebar_brand_icon = f'<img src="data:image/png;base64,{LOGO_B64}"style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(187, 113, 37, 0.45); box-shadow: 0 0 10px rgba(187, 113, 37, 0.2);">' if LOGO_B64 else '<span style="font-size: 1.5rem;"></span>'
     st.markdown(f"""
-    <div style="padding: 12px 14px; margin-bottom: 12px; background: linear-gradient(135deg, #0F172A, #1E293B); border: 1px solid #1E293B; border-radius: 10px; display: flex; align-items: center; gap: 12px;">
+    <div style="padding: 12px 14px; margin-bottom: 12px; background: linear-gradient(135deg, #1A2219, #2D392A); border: 1px solid #2D392A; border-radius: 10px; display: flex; align-items: center; gap: 12px;">
         {sidebar_brand_icon}
         <div>
-            <div style="font-weight: 700; font-size: 0.96rem; color: #F8FAFC; letter-spacing: -0.01em;">BIST ANALYTICS</div>
-            <div style="font-size: 0.73rem; color: #38BDF8; font-weight: 600;">KAP RAG & Finans Terminali</div>
+            <div style="font-weight: 700; font-size: 0.96rem; color: #F2EFE9; letter-spacing: -0.01em;">BIST ANALYTICS</div>
+            <div style="font-size: 0.73rem; color: #D68C45; font-weight: 600;">KAP RAG & Finans Terminali</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -1198,7 +1325,7 @@ with st.sidebar:
 
     # BIST-Trend-Forecaster Köprü Linki
     st.markdown(f'''<div style="text-align: center; margin-top: 8px; margin-bottom: 12px;">
-<a href="{FORECASTER_BASE_URL}/?ticker={active_ticker if active_ticker != "BIST" else ""}" target="_blank" style="display: block; background: #172554; color: #93C5FD; padding: 7px 10px; border-radius: 6px; text-decoration: none; font-size: 0.78rem; font-weight: 600; border: 1px solid rgba(56, 189, 248, 0.25);">
+<a href="{FORECASTER_BASE_URL}/?ticker={active_ticker if active_ticker != "BIST" else ""}" target="_blank" style="display: block; background: #253122; color: #BCE4E5; padding: 7px 10px; border-radius: 6px; text-decoration: none; font-size: 0.78rem; font-weight: 600; border: 1px solid rgba(187, 113, 37, 0.25);">
 BIST-Trend-Forecaster ↗
 </a>
 </div>''', unsafe_allow_html=True)
@@ -1208,16 +1335,16 @@ BIST-Trend-Forecaster ↗
         st.markdown(
             """
             <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
-                        background:rgba(15, 23, 42, 0.72); border:1px solid rgba(148, 163, 184, 0.18);
+                        background:rgba(26, 34, 25, 0.72); border:1px solid rgba(188, 228, 229, 0.18);
                         border-radius:10px;">
-                <div style="width:32px; height:32px; border-radius:50%; background:rgba(56, 189, 248, 0.14);
-                            border:1px solid rgba(56, 189, 248, 0.35); color:#38BDF8; font-weight:700;
+                <div style="width:32px; height:32px; border-radius:50%; background:rgba(187, 113, 37, 0.14);
+                            border:1px solid rgba(187, 113, 37, 0.35); color:#D68C45; font-weight:700;
                             font-size:0.85rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                     M
                 </div>
                 <div style="min-width:0; line-height:1.25;">
-                    <div style="font-size:0.80rem; font-weight:600; color:#E2E8F0;">Misafir Modu</div>
-                    <div style="font-size:0.69rem; color:#94A3B8;">Yerel oturum aktif</div>
+                    <div style="font-size:0.80rem; font-weight:600; color:#E5E0D7;">Misafir Modu</div>
+                    <div style="font-size:0.69rem; color:#9B968D;">Yerel oturum aktif</div>
                 </div>
             </div>
             """,
@@ -1230,22 +1357,22 @@ BIST-Trend-Forecaster ↗
         _initial = html_lib.escape((str(_curr_user.get("username", "U")).strip()[:1] or "U").upper())
         _is_adm = str(_curr_user.get("role", "user")).lower() == "admin"
         _role_badge = (
-            "<span style='background:rgba(16,185,129,0.16); color:#34D399; border:1px solid rgba(16,185,129,0.35); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ADMIN</span>"
+            "<span style='background:rgba(127, 166, 101,0.16); color:#A3C586; border:1px solid rgba(127, 166, 101,0.35); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ADMIN</span>"
             if _is_adm
-            else "<span style='background:rgba(56,189,248,0.14); color:#38BDF8; border:1px solid rgba(56,189,248,0.30); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ÜYE</span>"
+            else "<span style='background:rgba(187, 113, 37,0.14); color:#D68C45; border:1px solid rgba(187, 113, 37,0.30); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ÜYE</span>"
         )
         st.markdown(
             f"""
             <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
-                        background:rgba(15, 23, 42, 0.85); border:1px solid rgba(16, 185, 129, 0.28);
+                        background:rgba(26, 34, 25, 0.85); border:1px solid rgba(127, 166, 101, 0.28);
                         border-radius:10px;">
-                <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#0EA5E9,#10B981);
+                <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#BB7125,#7FA665);
                             color:#FFFFFF; font-weight:700; font-size:0.86rem;
                             display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                     {_initial}
                 </div>
                 <div style="min-width:0; line-height:1.3;">
-                    <div style="font-size:0.82rem; font-weight:700; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{_safe_uname}</div>
+                    <div style="font-size:0.82rem; font-weight:700; color:#F2EFE9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{_safe_uname}</div>
                     <div>{_role_badge}</div>
                 </div>
             </div>
@@ -1272,7 +1399,7 @@ if (
 
 # Diğer sekmelerde (Sohbet dışındaki modüllerde) üst kurumsal başlığı göster
 if active_module != "AI Analist Terminali":
-    main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}"style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;"></span>'
+    main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}"style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid rgba(187, 113, 37, 0.45); box-shadow: 0 0 12px rgba(187, 113, 37, 0.25);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;"></span>'
     st.markdown(f"""
     <div class="main-header" style="display: flex; align-items: center;">
         {main_header_icon}
@@ -1388,13 +1515,13 @@ if active_module == "AI Analist Terminali":
         with comp_bar_c2:
             if provider_choice == "mg_llm":
                 st.markdown(
-                    f"<div style='text-align:right; font-size:0.75rem; color:#C084FC; padding-top:6px;'>"
+                    f"<div style='text-align:right; font-size:0.75rem; color:#D4B5B4; padding-top:6px;'>"
                     f"{mg_schedule_info['status_badge']}</div>",
                     unsafe_allow_html=True,
                 )
             else:
                 st.markdown(
-                    "<div style='text-align:right; font-size:0.75rem; color:#38BDF8; padding-top:6px;'>"
+                    "<div style='text-align:right; font-size:0.75rem; color:#D68C45; padding-top:6px;'>"
                     "Gemini 3.5 Flash • KAP RAG Aktif</div>",
                     unsafe_allow_html=True,
                 )
@@ -1438,11 +1565,11 @@ if active_module == "AI Analist Terminali":
                             comp_badge = get_company_badge(src.get("company", ""))
                             kap_lnk = src.get("kap_url", "")
                             kap_html = (
-                                f' &nbsp;<a href="{kap_lnk}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
+                                f' &nbsp;<a href="{kap_lnk}" target="_blank" style="color:#D68C45; text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
                                 if kap_lnk else ""
                             )
                             meta_bits = [b for b in (src.get("period"), src.get("accounting_standard"), src.get("monetary_unit")) if b]
-                            meta_tag = f" | <span style='color:#94A3B8; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
+                            meta_tag = f" | <span style='color:#9B968D; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge}{kap_html}
@@ -1458,13 +1585,13 @@ if active_module == "AI Analist Terminali":
                             l_detail = l_src.get("detail", "")
                             l_url = l_src.get("url", "")
                             link_html = (
-                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
+                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:#D68C45; text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
                                 if l_url else ""
                             )
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>{l_badge}</strong> &nbsp;|&nbsp; <strong>{l_title}</strong>{link_html}
-                                <br><span style="color:#CBD5E1; font-size:0.84rem;">{l_detail}</span>
+                                <br><span style="color:#CFCAC0; font-size:0.84rem;">{l_detail}</span>
                                 </div>""",
                                 unsafe_allow_html=True
                             )
@@ -1615,18 +1742,18 @@ if active_module == "AI Analist Terminali":
 
                 if captured_guard and captured_guard.get("status_badge"):
                     guard_badge_text = captured_guard["status_badge"]
-                    guard_color = "#34D399" if captured_guard.get("is_safe", True) else "#FBBF24"
+                    guard_color = "#A3C586" if captured_guard.get("is_safe", True) else "#E0B36B"
                     st.markdown(f"""
-                    <div style="margin-top: 10px; margin-bottom: 4px; padding: 5px 12px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(52, 211, 153, 0.25); border-radius: 6px; font-size: 0.80rem; color: {guard_color}; display: inline-flex; align-items: center; gap: 8px;">
+                    <div style="margin-top: 10px; margin-bottom: 4px; padding: 5px 12px; background: rgba(127, 166, 101, 0.08); border: 1px solid rgba(52, 211, 153, 0.25); border-radius: 6px; font-size: 0.80rem; color: {guard_color}; display: inline-flex; align-items: center; gap: 8px;">
                         <span>{guard_badge_text}</span>
                     </div>
                     """, unsafe_allow_html=True)
 
                 detected_or_active_ticker = captured_tickers[0] if captured_tickers else active_ticker
                 st.markdown(f"""
-                <div style="margin-top: 14px; padding: 10px 16px; background: #0E1626; border-radius: 8px; border: 1px solid #1E293B; display: inline-flex; align-items: center; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);">
-                    <span style="font-size: 0.85rem; color: #E2E8F0;"><strong>{detected_or_active_ticker}</strong> hissesinin teknik model tahminlerini görmek ister misiniz?</span>
-                    <a href="{FORECASTER_BASE_URL}/?ticker={detected_or_active_ticker}" target="_blank" style="background: linear-gradient(135deg, #2563EB, #1D4ED8); color: white; font-size: 0.78rem; font-weight: 600; padding: 5px 12px; border-radius: 6px; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.35); box-shadow: 0 2px 6px rgba(37,99,235,0.3);">BIST-Trend-Forecaster'a Git ↗</a>
+                <div style="margin-top: 14px; padding: 10px 16px; background: #182017; border-radius: 8px; border: 1px solid #2D392A; display: inline-flex; align-items: center; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);">
+                    <span style="font-size: 0.85rem; color: #E5E0D7;"><strong>{detected_or_active_ticker}</strong> hissesinin teknik model tahminlerini görmek ister misiniz?</span>
+                    <a href="{FORECASTER_BASE_URL}/?ticker={detected_or_active_ticker}" target="_blank" style="background: linear-gradient(135deg, #BB7125, #9A5A1C); color: white; font-size: 0.78rem; font-weight: 600; padding: 5px 12px; border-radius: 6px; text-decoration: none; border: 1px solid rgba(187, 113, 37, 0.35); box-shadow: 0 2px 6px rgba(187, 113, 37,0.3);">BIST-Trend-Forecaster'a Git ↗</a>
                 </div>
                 """, unsafe_allow_html=True)
 
@@ -1663,11 +1790,11 @@ if active_module == "AI Analist Terminali":
 
                             comp_badge = get_company_badge(comp)
                             kap_html = (
-                                f' &nbsp;<a href="{kap_url}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
+                                f' &nbsp;<a href="{kap_url}" target="_blank" style="color:#D68C45; text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
                                 if kap_url else ""
                             )
                             meta_bits = [b for b in (period, std, unit) if b]
-                            meta_tag = f" | <span style='color:#94A3B8; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
+                            meta_tag = f" | <span style='color:#9B968D; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge}{kap_html}
@@ -1683,13 +1810,13 @@ if active_module == "AI Analist Terminali":
                             l_detail = l_src.get("detail", "")
                             l_url = l_src.get("url", "")
                             link_html = (
-                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:#38BDF8; text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
+                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:#D68C45; text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
                                 if l_url else ""
                             )
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>{l_badge}</strong> &nbsp;|&nbsp; <strong>{l_title}</strong>{link_html}
-                                <br><span style="color:#CBD5E1; font-size:0.84rem;">{l_detail}</span>
+                                <br><span style="color:#CFCAC0; font-size:0.84rem;">{l_detail}</span>
                                 </div>""",
                                 unsafe_allow_html=True
                             )
@@ -1787,8 +1914,8 @@ elif active_module == "Fiyat & Mum Grafiği":
     macro_snap = get_live_macro_snapshot()
     st.markdown(
         f"""
-        <div style="background:#0B1220; border:1px solid #1E293B; border-radius:8px; padding:8px 14px; margin-bottom:10px;
-            display:flex; flex-wrap:wrap; gap:18px; font-size:0.78rem; color:#CBD5E1;">
+        <div style="background:#0B1220; border:1px solid #2D392A; border-radius:8px; padding:8px 14px; margin-bottom:10px;
+            display:flex; flex-wrap:wrap; gap:18px; font-size:0.78rem; color:#CFCAC0;">
             <span><b>Makro ({macro_snap.get('source', 'TCMB')}):</b></span>
             <span>USD/TRY: <b>{macro_snap['usd_try']:.2f}</b> (1Y: %{macro_snap['usd_try_1y_change_pct']:+.1f})</span>
             <span>Yıllık TÜFE: <b>%{macro_snap['cpi_annual_pct']:.1f}</b></span>
@@ -1870,18 +1997,18 @@ elif active_module == "Fiyat & Mum Grafiği":
     col_dp1, col_dp2 = st.columns([1, 1])
     with col_dp1:
         st.markdown(f"""
-        <div style="background: #0D1422; border: 1px solid #1E293B; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
+        <div style="background: #161C15; border: 1px solid #2D392A; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #F8FAFC; font-size: 0.95rem;">Altman Z-Skoru (İflas/Stres Riski)</span>
+                <span style="font-weight: 700; color: #F2EFE9; font-size: 0.95rem;">Altman Z-Skoru (İflas/Stres Riski)</span>
                 {altman_res['badge_html']}
             </div>
             <div style="font-size: 1.8rem; font-weight: 800; color: {altman_res['zone_color']}; margin: 6px 0;">
                 Z = {altman_res['z_score']:.2f}
             </div>
-            <p style="font-size: 0.82rem; color: #CBD5E1; margin-bottom: 12px; line-height: 1.5;">
+            <p style="font-size: 0.82rem; color: #CFCAC0; margin-bottom: 12px; line-height: 1.5;">
                 {altman_res['interpretation']}
             </p>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.78rem; color: #94A3B8; background: #080C14; padding: 10px; border-radius: 8px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.78rem; color: #9B968D; background: #111611; padding: 10px; border-radius: 8px;">
                 <div><b>X1 Likidite:</b> {altman_res['components']['Likidite (X1)']:.2f}</div>
                 <div><b>X2 Küm. Kâr:</b> {altman_res['components']['Kümülatif Kârlılık (X2)']:.2f}</div>
                 <div><b>X3 Faaliyet Get.:</b> {altman_res['components']['Faaliyet Getirisi (X3)']:.2f}</div>
@@ -1893,20 +2020,20 @@ elif active_module == "Fiyat & Mum Grafiği":
 
     with col_dp2:
         st.markdown(f"""
-        <div style="background: #0D1422; border: 1px solid #1E293B; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
+        <div style="background: #161C15; border: 1px solid #2D392A; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #F8FAFC; font-size: 0.95rem;">DuPont 3-Aşamalı ROE Ayrıştırması</span>
-                <span style="background: rgba(56, 189, 248, 0.15); color: #38BDF8; border: 1px solid #38BDF8; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">
+                <span style="font-weight: 700; color: #F2EFE9; font-size: 0.95rem;">DuPont 3-Aşamalı ROE Ayrıştırması</span>
+                <span style="background: rgba(187, 113, 37, 0.15); color: #D68C45; border: 1px solid #D68C45; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">
                     ROE: %{dupont_res['roe_pct']:.1f}
                 </span>
             </div>
-            <div style="font-size: 0.85rem; color: #94A3B8; margin-bottom: 6px;">
-                <b>Ana Sürücü:</b> <span style="color: #38BDF8; font-weight: 600;">{dupont_res['driver']}</span>
+            <div style="font-size: 0.85rem; color: #9B968D; margin-bottom: 6px;">
+                <b>Ana Sürücü:</b> <span style="color: #D68C45; font-weight: 600;">{dupont_res['driver']}</span>
             </div>
-            <p style="font-size: 0.82rem; color: #CBD5E1; margin-bottom: 10px; line-height: 1.4;">
+            <p style="font-size: 0.82rem; color: #CFCAC0; margin-bottom: 10px; line-height: 1.4;">
                 {dupont_res['quality_assessment']}
             </p>
-            <div style="display: flex; justify-content: space-between; font-size: 0.78rem; background: #080C14; padding: 8px 10px; border-radius: 8px; color: #E2E8F0;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.78rem; background: #111611; padding: 8px 10px; border-radius: 8px; color: #E5E0D7;">
                 <span><b>Net Marj:</b> %{dupont_res['net_profit_margin_pct']:.1f}</span>
                 <span></span>
                 <span><b>Aktif Devir:</b> {dupont_res['asset_turnover']:.2f}x</span>
@@ -1936,13 +2063,13 @@ elif active_module == "Fiyat & Mum Grafiği":
             else ""
         )
         kap_links_html = " · ".join(
-            f'<a href="{p["kap_url"]}" target="_blank" style="color:#38BDF8; text-decoration:none;">{p["period_key"]} KAP ↗</a>'
+            f'<a href="{p["kap_url"]}" target="_blank" style="color:#D68C45; text-decoration:none;">{p["period_key"]} KAP ↗</a>'
             for p in xray_data["periods"]
             if p.get("kap_url")
         )
         st.markdown(
             f"""
-            <div style="background:#0D1422; border:1px solid #1E293B; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
+            <div style="background:#161C15; border:1px solid #2D392A; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
                     <div>
                         <span style="background:{std_meta['bg']}; color:{std_meta['color']}; border:1px solid {std_meta['color']};
@@ -1951,9 +2078,9 @@ elif active_module == "Fiyat & Mum Grafiği":
                         </span>
                         {fx_badge_html}
                     </div>
-                    <div style="font-size:0.78rem; color:#94A3B8;">Resmi Kaynaklar: {kap_links_html or 'KAP XBRL Arşivi'}</div>
+                    <div style="font-size:0.78rem; color:#9B968D;">Resmi Kaynaklar: {kap_links_html or 'KAP XBRL Arşivi'}</div>
                 </div>
-                <div style="font-size:0.80rem; color:#CBD5E1; margin-top:8px; line-height:1.45;">
+                <div style="font-size:0.80rem; color:#CFCAC0; margin-top:8px; line-height:1.45;">
                     {std_meta['note']}
                 </div>
             </div>
@@ -2013,11 +2140,11 @@ elif active_module == "Fiyat & Mum Grafiği":
 
     with col_text_s:
         st.markdown(f"""
-        <div style="background: #0D1422; border-left: 4px solid {surprise_data['surprise_badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
-            <div style="font-size: 0.95rem; font-weight: 700; color: #F8FAFC; margin-bottom: 8px;">
+        <div style="background: #161C15; border-left: 4px solid {surprise_data['surprise_badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
+            <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
                 {surprise_data['surprise_category']}
             </div>
-            <p style="font-size: 0.85rem; color: #CBD5E1; line-height: 1.5; margin-bottom: 0;">
+            <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 0;">
                 {surprise_data['analyst_takeaway']}
             </p>
         </div>
@@ -2059,14 +2186,14 @@ elif active_module == "Fiyat & Mum Grafiği":
 
     with col_text_d:
         st.markdown(f"""
-        <div style="background: #0D1422; border-left: 4px solid {div_metrics['badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
-            <div style="font-size: 0.95rem; font-weight: 700; color: #F8FAFC; margin-bottom: 8px;">
+        <div style="background: #161C15; border-left: 4px solid {div_metrics['badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
+            <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
                 {div_metrics['category']}
             </div>
-            <p style="font-size: 0.85rem; color: #CBD5E1; line-height: 1.5; margin-bottom: 10px;">
+            <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 10px;">
                 {div_metrics['takeaway']}
             </p>
-            <div style="font-size: 0.78rem; color: #94A3B8;">
+            <div style="font-size: 0.78rem; color: #9B968D;">
                 ● Düzenli Temettü Geçmişi: <b>{div_metrics['consecutive_years']} Yıl</b><br>
                 ● Sermaye Koruma Puanı: <b>{div_metrics['dividend_safety_score']:.0f} Puan</b>
             </div>
@@ -2106,14 +2233,14 @@ elif active_module == "Fiyat & Mum Grafiği":
 
     with col_text_m:
         st.markdown(f"""
-        <div style="background: #0D1422; border-left: 4px solid {sens_data['badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
-            <div style="font-size: 0.95rem; font-weight: 700; color: #F8FAFC; margin-bottom: 8px;">
+        <div style="background: #161C15; border-left: 4px solid {sens_data['badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
+            <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
                 {sens_data['resilience_badge']}
             </div>
-            <p style="font-size: 0.85rem; color: #CBD5E1; line-height: 1.5; margin-bottom: 12px;">
+            <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 12px;">
                 {sens_data['verdict']}
             </p>
-            <div style="font-size: 0.76rem; color: #94A3B8; line-height: 1.45; background: #080C14; padding: 10px; border-radius: 6px;">
+            <div style="font-size: 0.76rem; color: #9B968D; line-height: 1.45; background: #111611; padding: 10px; border-radius: 6px;">
                 <div><b>Kur Dinamiği:</b> {u_sc['driver']}</div>
                 <div style="margin-top: 4px;"><b>Faiz Dinamiği:</b> {r_sc['driver']}</div>
                 <div style="margin-top: 4px;"><b>Emtia/Enerji:</b> {o_sc['driver']}</div>
@@ -2164,14 +2291,14 @@ elif active_module == "Çift Şirket Kıyaslama":
             st.info(f"**Karşılaştırma Değerlendirmesi:**\n\n{comp_summary['verdict_text']}")
 
             st.markdown(f"""
-            <div style="background:#0F172A; border:1px solid #1E293B; border-radius:8px; padding:12px; margin-top:10px;">
+            <div style="background:#1A2219; border:1px solid #2D392A; border-radius:8px; padding:12px; margin-top:10px;">
                 <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                    <span style="color:#38BDF8; font-weight:700;">{rep_a.ticker} Genel Sağlık Skoru:</span>
-                    <span style="color:#F8FAFC; font-weight:700;">{comp_summary['score1']}/100</span>
+                    <span style="color:#D68C45; font-weight:700;">{rep_a.ticker} Genel Sağlık Skoru:</span>
+                    <span style="color:#F2EFE9; font-weight:700;">{comp_summary['score1']}/100</span>
                 </div>
                 <div style="display:flex; justify-content:space-between;">
-                    <span style="color:#F59E0B; font-weight:700;">{rep_b.ticker} Genel Sağlık Skoru:</span>
-                    <span style="color:#F8FAFC; font-weight:700;">{comp_summary['score2']}/100</span>
+                    <span style="color:#D49B4B; font-weight:700;">{rep_b.ticker} Genel Sağlık Skoru:</span>
+                    <span style="color:#F2EFE9; font-weight:700;">{comp_summary['score2']}/100</span>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -2477,7 +2604,7 @@ elif active_module == "Makro What-If Simülatörü":
     with st.expander("Analistin Makro Şok Geçişkenlik Muhakemesi (<think>)", expanded=False):
         clean_th = sim_res["think_reasoning"].replace("<think>", "").replace("</think>", "").strip()
         st.markdown(
-            f"""<div style="font-size:0.84rem; color:#7DD3FC; background:rgba(15,23,42,0.8); padding:12px 14px; border-radius:8px; border-left:3px solid #38BDF8; font-family:monospace; white-space:pre-wrap; line-height:1.6;">{clean_th}</div>""",
+            f"""<div style="font-size:0.84rem; color:#BCE4E5; background:rgba(26, 34, 25,0.8); padding:12px 14px; border-radius:8px; border-left:3px solid #D68C45; font-family:monospace; white-space:pre-wrap; line-height:1.6;">{clean_th}</div>""",
             unsafe_allow_html=True,
         )
 
@@ -2491,14 +2618,14 @@ elif active_module == "Makro What-If Simülatörü":
 
     st.markdown(
         f"""
-        <div style="background: #0D1422; border-left: 4px solid {sim_res['badge_color']}; padding: 14px 18px; border-radius: 8px; margin-top: 8px; margin-bottom: 18px;">
-            <div style="font-size: 0.98rem; font-weight: 700; color: #F8FAFC; margin-bottom: 6px;">
+        <div style="background: #161C15; border-left: 4px solid {sim_res['badge_color']}; padding: 14px 18px; border-radius: 8px; margin-top: 8px; margin-bottom: 18px;">
+            <div style="font-size: 0.98rem; font-weight: 700; color: #F2EFE9; margin-bottom: 6px;">
                 {sim_res['resilience_badge']} — Stratejik Bilanço Değerlendirmesi
             </div>
-            <p style="font-size: 0.86rem; color: #CBD5E1; line-height: 1.55; margin-bottom: 8px;">
+            <p style="font-size: 0.86rem; color: #CFCAC0; line-height: 1.55; margin-bottom: 8px;">
                 {sim_res['verdict']}
             </p>
-            <div style="font-size: 0.80rem; color: #94A3B8; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; background: #080C14; padding: 10px 12px; border-radius: 6px;">
+            <div style="font-size: 0.80rem; color: #9B968D; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; background: #111611; padding: 10px 12px; border-radius: 6px;">
                 <div><b>Kur Geçişkenliği:</b> {sim_res['scenarios']['usd_try']['driver']}</div>
                 <div><b>Faiz Hassasiyeti:</b> {sim_res['scenarios']['interest_rate']['driver']}</div>
                 <div><b>Emtia / Enerji:</b> {sim_res['scenarios']['brent_oil']['driver']}</div>
@@ -2756,7 +2883,7 @@ elif active_module == "Portföy Risk Simülatörü":
 
                     sec_cnt = len(res_port['sector_distribution'])
                     st.markdown(f"""
-                    <div style="background: #0D1422; border-left: 4px solid #38BDF8; padding: 12px 16px; border-radius: 6px; margin-top: 10px; font-size: 0.85rem; color: #CBD5E1;">
+                    <div style="background: #161C15; border-left: 4px solid #D68C45; padding: 12px 16px; border-radius: 6px; margin-top: 10px; font-size: 0.85rem; color: #CFCAC0;">
                         <b>Analist Strateji Notu:</b> Portföyünüz {sec_cnt} farklı sektöre dağılmış olup genel temel sağlık skoru 100 üzerinden <b>{comp_score:.1f}</b> seviyesindedir. Ağırlıklı piyasa duygu derecesi <b>{res_port.get('port_sentiment_label', 'Dengeli')}</b> ({res_port['weighted_sentiment']:+.2f}) olarak ölçülmüştür. Kelly optimizasyonuna göre yüksek sağlık puanına sahip hisselere sermaye kaydırılması riski minimize eder.
                     </div>
                     """, unsafe_allow_html=True)
@@ -2942,7 +3069,7 @@ elif active_module == "Canlı KAP Akışı & Radar":
         src_badge = "Yedek Arşiv Modu (KAP API geçici erişilemedi)"
 
     st.markdown(
-        f"<div style='font-size:0.78rem; color:#94A3B8; margin-bottom:10px;'>"
+        f"<div style='font-size:0.78rem; color:#9B968D; margin-bottom:10px;'>"
         f"<b>{src_badge}</b> &nbsp;•&nbsp; Kapsam: <b>{kap_scope}</b> ({kap_days_label}) "
         f"&nbsp;•&nbsp; Listelenen: <b>{len(disclosures)} bildirim</b>"
         f"</div>",
@@ -2953,26 +3080,26 @@ elif active_module == "Canlı KAP Akışı & Radar":
         for item in disclosures:
             btn_label = f"Bildirimi KAP'ta Aç (#{item['id']}) ↗" if "/Bildirim/" in item.get("kap_url", "") else f"{item['ticker']} Resmi KAP Bildirimleri ↗"
             st.markdown(f"""
-            <div style="background: #0D1422; border: 1px solid #182236; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
+            <div style="background: #161C15; border: 1px solid #182236; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <span style="font-weight: 800; font-size: 0.95rem; color: #38BDF8;">{item['ticker']}</span>
-                        <span style="color: #94A3B8; font-size: 0.82rem;">{item['company_name']}</span>
-                        <span style="background: rgba(148, 163, 184, 0.1); color: #94A3B8; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem;">{item['category']}</span>
+                        <span style="font-weight: 800; font-size: 0.95rem; color: #D68C45;">{item['ticker']}</span>
+                        <span style="color: #9B968D; font-size: 0.82rem;">{item['company_name']}</span>
+                        <span style="background: rgba(188, 228, 229, 0.1); color: #9B968D; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem;">{item['category']}</span>
                     </div>
                     <div>
                         {item['badge_html']}
                     </div>
                 </div>
-                <div style="font-weight: 600; font-size: 0.88rem; color: #F8FAFC; margin-bottom: 6px;">
+                <div style="font-weight: 600; font-size: 0.88rem; color: #F2EFE9; margin-bottom: 6px;">
                     {item['title']}
                 </div>
-                <div style="color: #CBD5E1; font-size: 0.82rem; line-height: 1.5; margin-bottom: 8px;">
+                <div style="color: #CFCAC0; font-size: 0.82rem; line-height: 1.5; margin-bottom: 8px;">
                     {item['summary']}
                 </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: #64748B;">
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: #7D7870;">
                     <span>Bildirim Tarihi: {item['time_str']}</span>
-                    <a href="{item['kap_url']}" target="_blank" style="color: #38BDF8; text-decoration: none; font-weight: 600; background: rgba(56, 189, 248, 0.08); padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.25);">{btn_label}</a>
+                    <a href="{item['kap_url']}" target="_blank" style="color: #D68C45; text-decoration: none; font-weight: 600; background: rgba(187, 113, 37, 0.08); padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(187, 113, 37, 0.25);">{btn_label}</a>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -3015,10 +3142,10 @@ elif active_module == "İzleme Listesi & Not Defteri":
                     sec_n = info.get("sector", "Genel")
 
                     st.markdown(f"""
-                    <div style="background:#0E1626; border:1px solid #1E293B; border-radius:10px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+                    <div style="background:#182017; border:1px solid #2D392A; border-radius:10px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
                         <div>
-                            <div style="font-weight:700; color:#38BDF8; font-size:1.05rem;">{sym} <span style="font-size:0.78rem; color:#94A3B8; font-weight:normal;">({sec_n})</span></div>
-                            <div style="font-size:0.84rem; color:#E2E8F0;">{comp_n}</div>
+                            <div style="font-weight:700; color:#D68C45; font-size:1.05rem;">{sym} <span style="font-size:0.78rem; color:#9B968D; font-weight:normal;">({sec_n})</span></div>
+                            <div style="font-size:0.84rem; color:#E5E0D7;">{comp_n}</div>
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
@@ -3056,13 +3183,13 @@ elif active_module == "İzleme Listesi & Not Defteri":
             if saved_notes_list:
                 for n in saved_notes_list:
                     st.markdown(f"""
-                    <div style="background: #080C14; border: 1px solid #1E293B; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
+                    <div style="background: #111611; border: 1px solid #2D392A; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <span style="font-weight: 700; color: #38BDF8; font-size: 0.92rem;">{n.get('ticker', 'GENEL')}</span>
-                            <span style="font-size: 0.74rem; color: #64748B;">{n.get('created_at', '')}</span>
+                            <span style="font-weight: 700; color: #D68C45; font-size: 0.92rem;">{n.get('ticker', 'GENEL')}</span>
+                            <span style="font-size: 0.74rem; color: #7D7870;">{n.get('created_at', '')}</span>
                         </div>
-                        <div style="font-weight: 600; font-size: 0.88rem; color: #F8FAFC; margin-bottom: 6px;">{n.get('title', '')}</div>
-                        <div style="font-size: 0.82rem; color: #CBD5E1; line-height: 1.5; white-space: pre-wrap;">{n.get('content', '')}</div>
+                        <div style="font-weight: 600; font-size: 0.88rem; color: #F2EFE9; margin-bottom: 6px;">{n.get('title', '')}</div>
+                        <div style="font-size: 0.82rem; color: #CFCAC0; line-height: 1.5; white-space: pre-wrap;">{n.get('content', '')}</div>
                     </div>
                     """, unsafe_allow_html=True)
                     if st.button("Notu Sil", key=f"screen_del_note_{n.get('id')}", use_container_width=True):
@@ -3077,9 +3204,9 @@ elif active_module == "İzleme Listesi & Not Defteri":
         tg_ready = bool(tg_tok and tg_cid)
         st.markdown(
             f"""
-            <div style="background:#0B1220; border:1px solid #1E293B; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
+            <div style="background:#0B1220; border:1px solid #2D392A; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
                 <b>Telegram Bot Durumu:</b> {'Bağlı (`TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` tanımlı)' if tg_ready else 'Yapılandırma Bekliyor — GitHub Secrets / `.env` içine `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` ekleyin'}
-                <div style="font-size:0.78rem; color:#94A3B8; margin-top:4px;">
+                <div style="font-size:0.78rem; color:#9B968D; margin-top:4px;">
                     GitHub Actions (<code>.github/workflows/kap_price_alert_bot.yml</code>) BIST seans saatlerinde (Pzt–Cum 09:00–19:00 TR) her 30 dakikada bir ücretsiz ve 7/24 tarama yapar.
                 </div>
             </div>
@@ -3189,32 +3316,32 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
         hybrid_sig = get_hybrid_signal(ticker=active_ticker)
         if hybrid_sig:
             dec = hybrid_sig.decision
-            decision_color = "#10B981" if "AL" in dec else ("#FBBF24" if "TUT" in dec else "#F87171")
+            decision_color = "#7FA665" if "AL" in dec else ("#E0B36B" if "TUT" in dec else "#E08679")
             
             st.markdown(f"""
-            <div style="background: linear-gradient(145deg, #0D1628 0%, #162444 100%); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 12px; padding: 18px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.4);">
+            <div style="background: linear-gradient(145deg, #0D1628 0%, #162444 100%); border: 1px solid rgba(187, 113, 37, 0.3); border-radius: 12px; padding: 18px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.4);">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                    <span style="font-size:1.1rem; font-weight:700; color:#F8FAFC;">{active_ticker} Hibrit Karar Sinyali</span>
-                    <span style="background:rgba(56,189,248,0.15); color:{decision_color}; border:1px solid {decision_color}; padding:4px 12px; border-radius:9999px; font-weight:700; font-size:0.85rem;">{hybrid_sig.decision}</span>
+                    <span style="font-size:1.1rem; font-weight:700; color:#F2EFE9;">{active_ticker} Hibrit Karar Sinyali</span>
+                    <span style="background:rgba(187, 113, 37,0.15); color:{decision_color}; border:1px solid {decision_color}; padding:4px 12px; border-radius:9999px; font-weight:700; font-size:0.85rem;">{hybrid_sig.decision}</span>
                 </div>
                 <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:14px; font-size:0.88rem;">
-                    <div style="background:rgba(15,23,42,0.6); padding:8px 12px; border-radius:8px; border:1px solid #1E293B;">
-                        <span style="color:#94A3B8;">Temel Analiz Skoru:</span><br><strong style="color:#38BDF8; font-size:1.05rem;">{hybrid_sig.fundamental_score} / 100</strong>
+                    <div style="background:rgba(26, 34, 25,0.6); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;">
+                        <span style="color:#9B968D;">Temel Analiz Skoru:</span><br><strong style="color:#D68C45; font-size:1.05rem;">{hybrid_sig.fundamental_score} / 100</strong>
                     </div>
-                    <div style="background:rgba(15,23,42,0.6); padding:8px 12px; border-radius:8px; border:1px solid #1E293B;">
-                        <span style="color:#94A3B8;">Teknik Trend:</span><br><strong style="color:#34D399; font-size:1.05rem;">{hybrid_sig.technical_trend}</strong>
+                    <div style="background:rgba(26, 34, 25,0.6); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;">
+                        <span style="color:#9B968D;">Teknik Trend:</span><br><strong style="color:#A3C586; font-size:1.05rem;">{hybrid_sig.technical_trend}</strong>
                     </div>
-                    <div style="background:rgba(15,23,42,0.6); padding:8px 12px; border-radius:8px; border:1px solid #1E293B;">
-                        <span style="color:#94A3B8;">Bileşik Karar Skoru:</span><br><strong style="color:#F8FAFC; font-size:1.05rem;">{hybrid_sig.composite_score} / 100</strong>
+                    <div style="background:rgba(26, 34, 25,0.6); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;">
+                        <span style="color:#9B968D;">Bileşik Karar Skoru:</span><br><strong style="color:#F2EFE9; font-size:1.05rem;">{hybrid_sig.composite_score} / 100</strong>
                     </div>
-                    <div style="background:rgba(15,23,42,0.6); padding:8px 12px; border-radius:8px; border:1px solid #1E293B;">
-                        <span style="color:#94A3B8;">Kelly Tahsisi:</span><br><strong style="color:#F59E0B; font-size:1.05rem;">%{hybrid_sig.kelly_allocation_percent} Portföy</strong>
+                    <div style="background:rgba(26, 34, 25,0.6); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;">
+                        <span style="color:#9B968D;">Kelly Tahsisi:</span><br><strong style="color:#D49B4B; font-size:1.05rem;">%{hybrid_sig.kelly_allocation_percent} Portföy</strong>
                     </div>
                 </div>
-                <div style="font-size:0.82rem; color:#CBD5E1; line-height:1.4; margin-bottom:14px;">
+                <div style="font-size:0.82rem; color:#CFCAC0; line-height:1.4; margin-bottom:14px;">
                     {hybrid_sig.rationale}
                 </div>
-                <a href="{FORECASTER_BASE_URL}/?ticker={active_ticker}" target="_blank" style="display:block; text-align:center; background:linear-gradient(135deg, #2563EB, #1D4ED8); color:white; padding:10px 14px; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.88rem; box-shadow:0 2px 8px rgba(37,99,235,0.4);">
+                <a href="{FORECASTER_BASE_URL}/?ticker={active_ticker}" target="_blank" style="display:block; text-align:center; background:linear-gradient(135deg, #BB7125, #9A5A1C); color:white; padding:10px 14px; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.88rem; box-shadow:0 2px 8px rgba(187, 113, 37,0.4);">
                     BIST-Trend-Forecaster'da Teknik Modeli İncele ↗
                 </a>
             </div>
@@ -3231,16 +3358,16 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
                 )
                 st.markdown(
                     f"""
-                    <div style="background:#0B1220; border:1px solid #1E293B; border-left:4px solid {fc_sig['decision_color']};
+                    <div style="background:#0B1220; border:1px solid #2D392A; border-left:4px solid {fc_sig['decision_color']};
                         border-radius:10px; padding:12px 14px; margin:10px 0;">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-weight:700; color:#F8FAFC; font-size:0.9rem;">BIST-Trend-Forecaster × Temel Sinyal</span>
+                            <span style="font-weight:700; color:#F2EFE9; font-size:0.9rem;">BIST-Trend-Forecaster × Temel Sinyal</span>
                             <span style="color:{fc_sig['decision_color']}; font-weight:800; font-size:0.88rem;">{fc_sig['combined_decision']} (Kelly: %{fc_sig['kelly_pct']:.1f})</span>
                         </div>
-                        <div style="font-size:0.79rem; color:#CBD5E1; margin-top:6px;">
+                        <div style="font-size:0.79rem; color:#CFCAC0; margin-top:6px;">
                             <b>Teknik Yön:</b> {fc_sig['trend_label']} · <b>30G Beklenti:</b> %{fc_sig['expected_30d_return_pct']:+.1f} · <b>Birleşik Skor:</b> {fc_sig['blended_score_100']:.1f}/100
                         </div>
-                        <div style="font-size:0.75rem; color:#94A3B8; margin-top:4px;">
+                        <div style="font-size:0.75rem; color:#9B968D; margin-top:4px;">
                             {fc_sig['technical_notes']} · <i>Kaynak: {fc_sig['source']}</i>
                         </div>
                     </div>
@@ -3395,33 +3522,33 @@ elif active_module == "LLMOps & DPO Merkezi":
     total_comp = max(1, len(health_rows))
     health_pct = round((healthy_cnt / total_comp) * 100.0)
     sla_success_pct = round(max(0.0, 100.0 - float(kpis["error_rate_pct"])), 2)
-    _health_color = "#10B981" if health_pct >= 80 else ("#F59E0B" if health_pct >= 55 else "#EF4444")
+    _health_color = "#7FA665" if health_pct >= 80 else ("#D49B4B" if health_pct >= 55 else "#C85A4A")
     _role_pill = (
-        "<span style='background:rgba(16,185,129,0.16); color:#34D399; border:1px solid rgba(16,185,129,0.35); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:700;'>ADMIN YETKİSİ AKTİF</span>"
+        "<span style='background:rgba(127, 166, 101,0.16); color:#A3C586; border:1px solid rgba(127, 166, 101,0.35); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:700;'>ADMIN YETKİSİ AKTİF</span>"
         if _ops_is_admin
-        else "<span style='background:rgba(148,163,184,0.14); color:#CBD5E1; border:1px solid rgba(148,163,184,0.28); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:600;'>Salt İzleme Modu (Yönetici işlemleri için Admin girişi)</span>"
+        else "<span style='background:rgba(188, 228, 229,0.14); color:#CFCAC0; border:1px solid rgba(188, 228, 229,0.28); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:600;'>Salt İzleme Modu (Yönetici işlemleri için Admin girişi)</span>"
     )
 
     st.markdown(
         f"""
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
                     padding:14px 18px; margin:4px 0 14px 0; border-radius:12px;
-                    background:linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.72));
-                    border:1px solid rgba(56,189,248,0.24);">
+                    background:linear-gradient(135deg, rgba(26, 34, 25,0.92), rgba(37, 49, 34,0.72));
+                    border:1px solid rgba(187, 113, 37,0.24);">
             <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
                 <div>
-                    <div style="font-size:0.72rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.05em;">Sistem Sağlık Skoru</div>
-                    <div style="font-size:1.35rem; font-weight:800; color:{_health_color};">%{health_pct} <span style="font-size:0.78rem; font-weight:600; color:#CBD5E1;">({healthy_cnt}/{total_comp} bileşen sağlıklı)</span></div>
+                    <div style="font-size:0.72rem; color:#9B968D; text-transform:uppercase; letter-spacing:0.05em;">Sistem Sağlık Skoru</div>
+                    <div style="font-size:1.35rem; font-weight:800; color:{_health_color};">%{health_pct} <span style="font-size:0.78rem; font-weight:600; color:#CFCAC0;">({healthy_cnt}/{total_comp} bileşen sağlıklı)</span></div>
                 </div>
-                <div style="height:28px; width:1px; background:rgba(148,163,184,0.22);"></div>
+                <div style="height:28px; width:1px; background:rgba(188, 228, 229,0.22);"></div>
                 <div>
-                    <div style="font-size:0.72rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.05em;">SLA Başarı Oranı</div>
-                    <div style="font-size:1.15rem; font-weight:700; color:#38BDF8;">%{sla_success_pct:.1f}</div>
+                    <div style="font-size:0.72rem; color:#9B968D; text-transform:uppercase; letter-spacing:0.05em;">SLA Başarı Oranı</div>
+                    <div style="font-size:1.15rem; font-weight:700; color:#D68C45;">%{sla_success_pct:.1f}</div>
                 </div>
-                <div style="height:28px; width:1px; background:rgba(148,163,184,0.22);"></div>
+                <div style="height:28px; width:1px; background:rgba(188, 228, 229,0.22);"></div>
                 <div>
-                    <div style="font-size:0.72rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.05em;">DPO Flywheel Havuzu</div>
-                    <div style="font-size:1.15rem; font-weight:700; color:#A855F7;">{kpis['curated_dpo_pairs']} Çift</div>
+                    <div style="font-size:0.72rem; color:#9B968D; text-transform:uppercase; letter-spacing:0.05em;">DPO Flywheel Havuzu</div>
+                    <div style="font-size:1.15rem; font-weight:700; color:#B59392;">{kpis['curated_dpo_pairs']} Çift</div>
                 </div>
             </div>
             <div>{_role_pill}</div>
@@ -3522,20 +3649,20 @@ elif active_module == "LLMOps & DPO Merkezi":
         for idx_h, h_row in enumerate(health_rows):
             status_txt = str(h_row.get("Durum", ""))
             if _is_ops_healthy(status_txt):
-                border_c, pill_bg, pill_c = "rgba(16,185,129,0.30)", "rgba(16,185,129,0.14)", "#34D399"
+                border_c, pill_bg, pill_c = "rgba(127, 166, 101,0.30)", "rgba(127, 166, 101,0.14)", "#A3C586"
             elif _is_ops_warning(status_txt):
-                border_c, pill_bg, pill_c = "rgba(245,158,11,0.32)", "rgba(245,158,11,0.14)", "#FBBF24"
+                border_c, pill_bg, pill_c = "rgba(212, 155, 75,0.32)", "rgba(212, 155, 75,0.14)", "#E0B36B"
             else:
-                border_c, pill_bg, pill_c = "rgba(239,68,68,0.35)", "rgba(239,68,68,0.15)", "#F87171"
+                border_c, pill_bg, pill_c = "rgba(200, 90, 74,0.35)", "rgba(200, 90, 74,0.15)", "#E08679"
 
             card_html = (
                 f"<div style='padding:12px 14px; margin-bottom:10px; border-radius:10px; "
-                f"background:rgba(15,23,42,0.72); border:1px solid {border_c};'>"
+                f"background:rgba(26, 34, 25,0.72); border:1px solid {border_c};'>"
                 f"<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;'>"
-                f"<span style='font-weight:700; font-size:0.86rem; color:#F8FAFC;'>{html_lib.escape(str(h_row['Bileşen']))}</span>"
+                f"<span style='font-weight:700; font-size:0.86rem; color:#F2EFE9;'>{html_lib.escape(str(h_row['Bileşen']))}</span>"
                 f"<span style='background:{pill_bg}; color:{pill_c}; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; white-space:nowrap;'>{html_lib.escape(status_txt)}</span>"
                 f"</div>"
-                f"<div style='font-size:0.76rem; color:#94A3B8;'>{html_lib.escape(str(h_row['Detay']))}</div>"
+                f"<div style='font-size:0.76rem; color:#9B968D;'>{html_lib.escape(str(h_row['Detay']))}</div>"
                 f"</div>"
             )
             with (hc1 if idx_h % 2 == 0 else hc2):
@@ -3595,12 +3722,12 @@ elif active_module == "LLMOps & DPO Merkezi":
         with dpo_top1:
             st.markdown(
                 f"""
-                <div style="padding:12px 15px; border-radius:10px; background:rgba(88,28,135,0.16);
-                            border:1px solid rgba(168,85,247,0.32); margin-bottom:8px;">
-                    <div style="font-weight:700; font-size:0.90rem; color:#F3E8FF; margin-bottom:3px;">
+                <div style="padding:12px 15px; border-radius:10px; background:rgba(181, 147, 146,0.16);
+                            border:1px solid rgba(181, 147, 146,0.32); margin-bottom:8px;">
+                    <div style="font-weight:700; font-size:0.90rem; color:#F2EFE9; margin-bottom:3px;">
                         MG LLM v2 Kapalı Döngü DPO Havuzu — {curated_cnt} / {target_pairs} Hedef Çift
                     </div>
-                    <div style="font-size:0.76rem; color:#D8B4FE;">
+                    <div style="font-size:0.76rem; color:#D4B5B4;">
                         Tüm dışa aktarımlar e-posta, telefon ve API anahtarlarını otomatik maskeler (PII-Safe) ve doğrudan Unsloth <code>DPOTrainer</code> ile uyumludur.
                     </div>
                 </div>

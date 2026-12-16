@@ -17,12 +17,12 @@ from src.config import TICKER_TO_COMPANY
 from src.tools.financial_tools import _VERIFIED_2024_BASELINES
 
 
-# Neon Kurumsal Renk Paleti (Camgöbeği, Kehribar, Zümrüt, Mor)
+# Sanzo Wada — Combination #268 Renk Paleti (Raw Sienna · Nile Blue · Olive Sage · Light Brown Drab)
 NEON_PALETTE = [
-    {"line": "#38BDF8", "fill": "rgba(56, 189, 248, 0.22)"},
-    {"line": "#F59E0B", "fill": "rgba(245, 158, 11, 0.20)"},
-    {"line": "#10B981", "fill": "rgba(16, 185, 129, 0.20)"},
-    {"line": "#A855F7", "fill": "rgba(168, 85, 247, 0.20)"},
+    {"line": "#D68C45", "fill": "rgba(187, 113, 37, 0.22)"},
+    {"line": "#BCE4E5", "fill": "rgba(188, 228, 229, 0.18)"},
+    {"line": "#A3C586", "fill": "rgba(127, 166, 101, 0.20)"},
+    {"line": "#B59392", "fill": "rgba(181, 147, 146, 0.20)"},
 ]
 
 
@@ -119,7 +119,7 @@ def create_quant_spider_chart(tickers: List[str]) -> go.Figure:
                 name=f"{sym} (ROE %{prof['roe_pct']:.1f} | Z: {prof['z_score']:.2f})",
                 hoveron="points",
                 hovertemplate=hover_text + "<extra></extra>",
-                hoverlabel=dict(bgcolor="#0F172A", bordercolor=palette["line"], font=dict(color="#F8FAFC", size=12)),
+                hoverlabel=dict(bgcolor="#1A2219", bordercolor=palette["line"], font=dict(color="#F2EFE9", size=12)),
             )
         )
 
@@ -127,29 +127,29 @@ def create_quant_spider_chart(tickers: List[str]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"<b>{title_str}</b> — 5 Eksenli Kantitatif Finansal Sağlık Radarı",
-            font=dict(size=13.5, color="#F8FAFC", family="Inter, sans-serif"),
+            font=dict(size=13.5, color="#F2EFE9", family="Inter, sans-serif"),
             x=0.5,
             xanchor="center",
         ),
         polar=dict(
-            bgcolor="#0D1422",
+            bgcolor="#161C15",
             radialaxis=dict(
                 visible=True,
                 range=[0, 100],
                 showticklabels=True,
                 ticks="",
-                gridcolor="rgba(56, 189, 248, 0.16)",
-                linecolor="rgba(56, 189, 248, 0.22)",
-                tickfont=dict(color="#64748B", size=9),
+                gridcolor="rgba(187, 113, 37, 0.16)",
+                linecolor="rgba(187, 113, 37, 0.22)",
+                tickfont=dict(color="#7D7870", size=9),
             ),
             angularaxis=dict(
-                tickfont=dict(size=11, color="#E2E8F0", family="Inter, sans-serif"),
-                gridcolor="rgba(56, 189, 248, 0.16)",
-                linecolor="rgba(56, 189, 248, 0.25)",
+                tickfont=dict(size=11, color="#E5E0D7", family="Inter, sans-serif"),
+                gridcolor="rgba(187, 113, 37, 0.16)",
+                linecolor="rgba(187, 113, 37, 0.25)",
             ),
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#080C14",
+        paper_bgcolor="#111611",
+        plot_bgcolor="#111611",
         showlegend=True,
         legend=dict(
             orientation="h",
@@ -157,9 +157,9 @@ def create_quant_spider_chart(tickers: List[str]) -> go.Figure:
             y=-0.18,
             xanchor="center",
             x=0.5,
-            font=dict(size=11.5, color="#F8FAFC"),
+            font=dict(size=11.5, color="#F2EFE9"),
             bgcolor="rgba(13, 20, 34, 0.7)",
-            bordercolor="#1E293B",
+            bordercolor="#2D392A",
             borderwidth=1,
         ),
         margin=dict(l=55, r=55, t=48, b=58),
@@ -202,13 +202,13 @@ def create_dupont_sankey_chart(ticker: str) -> go.Figure:
     ]
 
     node_colors = [
-        "#38BDF8",  # 0: Hasılat
+        "#D68C45",  # 0: Hasılat
         "#475569",  # 1: Maliyet & OpEx
-        "#0EA5E9",  # 2: Faaliyet Kârı
-        "#64748B",  # 3: Finansman & Vergi
-        "#10B981",  # 4: Net Kâr
-        "#F59E0B",  # 5: ROA
-        "#A855F7",  # 6: ROE
+        "#BB7125",  # 2: Faaliyet Kârı
+        "#7D7870",  # 3: Finansman & Vergi
+        "#7FA665",  # 4: Net Kâr
+        "#D49B4B",  # 5: ROA
+        "#B59392",  # 6: ROE
     ]
 
     # Sankey akış ağırlıkları (görsel denge için yüzdesel ölçekli)
@@ -231,11 +231,11 @@ def create_dupont_sankey_chart(ticker: str) -> go.Figure:
     ]
     link_colors = [
         "rgba(100, 116, 139, 0.25)",
-        "rgba(56, 189, 248, 0.38)",
-        "rgba(148, 163, 184, 0.25)",
-        "rgba(16, 185, 129, 0.45)",
-        "rgba(245, 158, 11, 0.45)",
-        "rgba(168, 85, 247, 0.50)",
+        "rgba(187, 113, 37, 0.38)",
+        "rgba(188, 228, 229, 0.25)",
+        "rgba(127, 166, 101, 0.45)",
+        "rgba(212, 155, 75, 0.45)",
+        "rgba(181, 147, 146, 0.50)",
     ]
 
     fig = go.Figure(
@@ -245,7 +245,7 @@ def create_dupont_sankey_chart(ticker: str) -> go.Figure:
                 node=dict(
                     pad=18,
                     thickness=20,
-                    line=dict(color="#0F172A", width=1.5),
+                    line=dict(color="#1A2219", width=1.5),
                     label=labels,
                     color=node_colors,
                 ),
@@ -262,11 +262,11 @@ def create_dupont_sankey_chart(ticker: str) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"<b>{sym} ({prof['company_name']})</b> — DuPont 3-Aşamalı Gelir & ROE Akış Diyagramı (Sankey)",
-            font=dict(size=13, color="#F8FAFC", family="Inter, sans-serif"),
+            font=dict(size=13, color="#F2EFE9", family="Inter, sans-serif"),
         ),
-        font=dict(size=11, color="#F8FAFC", family="Inter, sans-serif"),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
+        font=dict(size=11, color="#F2EFE9", family="Inter, sans-serif"),
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
         margin=dict(l=20, r=20, t=45, b=20),
         height=340,
     )
@@ -340,11 +340,11 @@ def detect_visualizable_fund_codes_from_text(text: str) -> Tuple[List[str], bool
 
 
 _FUND_NEON_PALETTE = [
-    ("#38BDF8", "rgba(56, 189, 248, 0.22)"),
-    ("#A855F7", "rgba(168, 85, 247, 0.20)"),
-    ("#34D399", "rgba(52, 211, 153, 0.20)"),
-    ("#F59E0B", "rgba(245, 158, 11, 0.20)"),
-    ("#F43F5E", "rgba(244, 63, 94, 0.18)"),
+    ("#D68C45", "rgba(187, 113, 37, 0.22)"),
+    ("#BCE4E5", "rgba(188, 228, 229, 0.18)"),
+    ("#A3C586", "rgba(127, 166, 101, 0.20)"),
+    ("#B59392", "rgba(181, 147, 146, 0.20)"),
+    ("#C85A4A", "rgba(200, 90, 74, 0.18)"),
 ]
 
 
@@ -395,7 +395,7 @@ def create_fund_spider_chart(fund_codes: List[str]) -> go.Figure:
                 marker=dict(size=6, color=line_color),
                 name=f"{code} ({prof['category']})",
                 hoveron="points",
-                hoverlabel=dict(bgcolor="#0F172A", bordercolor=line_color, font=dict(color="#F8FAFC", size=12)),
+                hoverlabel=dict(bgcolor="#1A2219", bordercolor=line_color, font=dict(color="#F2EFE9", size=12)),
                 hovertemplate=(
                     f"<b>{code} — {prof['name']}</b><br>"
                     "%{theta}: <b>%{r:.1f} / 100</b><br>"
@@ -410,37 +410,37 @@ def create_fund_spider_chart(fund_codes: List[str]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"<b>{title_str}</b> — 5 Eksenli Kurumsal TEFAS Fon Performans Radarı",
-            font=dict(size=14, color="#F8FAFC", family="Inter, sans-serif"),
+            font=dict(size=14, color="#F2EFE9", family="Inter, sans-serif"),
             x=0.02,
         ),
         polar=dict(
-            bgcolor="#0D1422",
+            bgcolor="#161C15",
             radialaxis=dict(
                 visible=True,
                 range=[0, 100],
                 tickvals=[20, 40, 60, 80, 100],
-                tickfont=dict(color="#64748B", size=10),
-                gridcolor="#1E293B",
-                linecolor="#1E293B",
+                tickfont=dict(color="#7D7870", size=10),
+                gridcolor="#2D392A",
+                linecolor="#2D392A",
             ),
             angularaxis=dict(
-                tickfont=dict(color="#CBD5E1", size=11, family="Inter, sans-serif"),
-                gridcolor="#1E293B",
-                linecolor="#334155",
+                tickfont=dict(color="#CFCAC0", size=11, family="Inter, sans-serif"),
+                gridcolor="#2D392A",
+                linecolor="#3E4E3A",
             ),
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#080C14",
-        font=dict(color="#F8FAFC", family="Inter, sans-serif"),
+        paper_bgcolor="#111611",
+        plot_bgcolor="#111611",
+        font=dict(color="#F2EFE9", family="Inter, sans-serif"),
         legend=dict(
             orientation="h",
             yanchor="bottom",
             y=-0.22,
             xanchor="center",
             x=0.5,
-            font=dict(size=11, color="#E2E8F0"),
+            font=dict(size=11, color="#E5E0D7"),
             bgcolor="rgba(13, 20, 34, 0.85)",
-            bordercolor="#1E293B",
+            bordercolor="#2D392A",
             borderwidth=1,
         ),
         margin=dict(l=55, r=55, t=48, b=64),
@@ -506,22 +506,22 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
 
     fig_growth.update_layout(
         title=dict(text="Baz 100 Kümülatif Getiri Kıyaslaması (TL)", font=dict(size=13, color="# F8FAFC")),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
-        font=dict(color="#E2E8F0", size=11),
-        xaxis=dict(gridcolor="#1E293B"),
-        yaxis=dict(title="Baz 100 Değer", gridcolor="#1E293B"),
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
+        font=dict(color="#E5E0D7", size=11),
+        xaxis=dict(gridcolor="#2D392A"),
+        yaxis=dict(title="Baz 100 Değer", gridcolor="#2D392A"),
         legend=dict(orientation="h", y=-0.22, x=0.5, xanchor="center"),
         margin=dict(l=45, r=20, t=42, b=55),
         height=360,
     )
     fig_dd.update_layout(
         title=dict(text="Sualtı Düşüş (Underwater Drawdown %) Analizi", font=dict(size=13, color="# F8FAFC")),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
-        font=dict(color="#E2E8F0", size=11),
-        xaxis=dict(gridcolor="#1E293B"),
-        yaxis=dict(title="Tepeden Düşüş (%)", gridcolor="#1E293B"),
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
+        font=dict(color="#E5E0D7", size=11),
+        xaxis=dict(gridcolor="#2D392A"),
+        yaxis=dict(title="Tepeden Düşüş (%)", gridcolor="#2D392A"),
         legend=dict(orientation="h", y=-0.22, x=0.5, xanchor="center"),
         margin=dict(l=45, r=20, t=42, b=55),
         height=340,
@@ -538,18 +538,18 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
             y=valid,
             text=text_vals,
             texttemplate="%{text}",
-            textfont=dict(color="#F8FAFC", size=12),
-            colorscale=[[0.0, "#0F766E"], [0.5, "#1E293B"], [0.8, "#F59E0B"], [1.0, "#EF4444"]],
+            textfont=dict(color="#F2EFE9", size=12),
+            colorscale=[[0.0, "#0F766E"], [0.5, "#2D392A"], [0.8, "#D49B4B"], [1.0, "#C85A4A"]],
             zmin=-0.2,
             zmax=1.0,
-            colorbar=dict(title="r", tickfont=dict(color="#CBD5E1")),
+            colorbar=dict(title="r", tickfont=dict(color="#CFCAC0")),
         )
     )
     fig_corr.update_layout(
         title=dict(text="Fonlar Arası Korelasyon & Örtüşme Matrisi (r ≥ 0.80 = Yüksek Örtüşme)", font=dict(size=13, color="# F8FAFC")),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
-        font=dict(color="#E2E8F0", size=11),
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
+        font=dict(color="#E5E0D7", size=11),
         margin=dict(l=45, r=20, t=45, b=40),
         height=340,
     )

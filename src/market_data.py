@@ -242,10 +242,10 @@ def create_candlestick_chart(
             low=df["Low"],
             close=df["Close"],
             name="Fiyat",
-            increasing_line_color="#10B981",  # Zümrüt Yeşili
-            increasing_fillcolor="#10B981",
-            decreasing_line_color="#EF4444",  # Kırmızı
-            decreasing_fillcolor="#EF4444",
+            increasing_line_color="#7FA665",  # Zümrüt Yeşili
+            increasing_fillcolor="#7FA665",
+            decreasing_line_color="#C85A4A",  # Kırmızı
+            decreasing_fillcolor="#C85A4A",
         ),
         row=1, col=1
     )
@@ -256,7 +256,7 @@ def create_candlestick_chart(
             go.Scatter(
                 x=df.index, y=df["SMA20"],
                 mode="lines", name="SMA 20",
-                line=dict(color="#38BDF8", width=1.4)  # Camgöbeği
+                line=dict(color="#D68C45", width=1.4)  # Camgöbeği
             ),
             row=1, col=1
         )
@@ -265,7 +265,7 @@ def create_candlestick_chart(
             go.Scatter(
                 x=df.index, y=df["SMA50"],
                 mode="lines", name="SMA 50",
-                line=dict(color="#F59E0B", width=1.6)  # Kehribar
+                line=dict(color="#D49B4B", width=1.6)  # Kehribar
             ),
             row=1, col=1
         )
@@ -274,14 +274,14 @@ def create_candlestick_chart(
             go.Scatter(
                 x=df.index, y=df["SMA200"],
                 mode="lines", name="SMA 200 (Ana Trend)",
-                line=dict(color="#A855F7", width=1.8, dash="dot")  # Mor
+                line=dict(color="#B59392", width=1.8, dash="dot")  # Mor
             ),
             row=1, col=1
         )
 
     # 3. İşlem Hacmi (Volume)
     colors = [
-        "#10B981" if c >= o else "#EF4444"
+        "#7FA665" if c >= o else "#C85A4A"
         for c, o in zip(df["Close"], df["Open"])
     ]
     fig.add_trace(
@@ -298,15 +298,15 @@ def create_candlestick_chart(
     fig.update_layout(
         title=dict(
             text=f"<b>{company_name} ({ticker})</b> Fiyat & Hacim Grafiği",
-            font=dict(size=15, color="#F8FAFC", family="Inter, sans-serif"),
+            font=dict(size=15, color="#F2EFE9", family="Inter, sans-serif"),
             x=0.01,
             xanchor="left",
             y=0.98,
             yanchor="top",
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#0D1422",
-        font=dict(color="#94A3B8"),
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
+        font=dict(color="#9B968D"),
         dragmode="pan",
         showlegend=True,
         legend=dict(
@@ -316,14 +316,14 @@ def create_candlestick_chart(
             xanchor="center",
             x=0.5,
             bgcolor="rgba(13, 20, 34, 0.85)",
-            bordercolor="#1E293B",
+            bordercolor="#2D392A",
             borderwidth=1,
-            font=dict(size=11, color="#CBD5E1"),
+            font=dict(size=11, color="#CFCAC0"),
         ),
         margin=dict(l=45, r=55, t=105, b=72),
         height=560,
         xaxis=dict(
-            gridcolor="rgba(30, 41, 59, 0.6)",
+            gridcolor="rgba(37, 49, 34, 0.6)",
             showgrid=True,
             rangeslider=dict(visible=False),
             rangeselector=dict(
@@ -338,24 +338,24 @@ def create_candlestick_chart(
                     dict(count=1, label="1 Yıl", step="year", stepmode="backward"),
                     dict(step="all", label="Tümü")
                 ],
-                bgcolor="#1E293B",
-                activecolor="#2563EB",
-                font=dict(color="#F8FAFC", size=10.5)
+                bgcolor="#2D392A",
+                activecolor="#BB7125",
+                font=dict(color="#F2EFE9", size=10.5)
             )
         ),
         xaxis2=dict(
-            gridcolor="rgba(30, 41, 59, 0.6)",
+            gridcolor="rgba(37, 49, 34, 0.6)",
             showgrid=True
         ),
         yaxis=dict(
             title="Fiyat (TL)",
-            gridcolor="rgba(30, 41, 59, 0.6)",
+            gridcolor="rgba(37, 49, 34, 0.6)",
             showgrid=True,
             side="right"
         ),
         yaxis2=dict(
             title="Hacim",
-            gridcolor="rgba(30, 41, 59, 0.3)",
+            gridcolor="rgba(37, 49, 34, 0.3)",
             showgrid=True,
             side="right"
         ),

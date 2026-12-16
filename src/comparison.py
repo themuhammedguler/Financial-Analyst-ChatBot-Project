@@ -84,13 +84,13 @@ def create_comparison_radar_chart(
             r=r_vals1,
             theta=r_cats,
             fill='toself',
-            fillcolor='rgba(56, 189, 248, 0.22)',
-            line=dict(color='#38BDF8', width=2.4),
-            marker=dict(size=6, color='#38BDF8'),
+            fillcolor='rgba(187, 113, 37, 0.22)',
+            line=dict(color='#D68C45', width=2.4),
+            marker=dict(size=6, color='#D68C45'),
             name=f"{report1.company_name} ({report1.ticker})",
             hoveron='points',
             hovertemplate=f"<b>{report1.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
-            hoverlabel=dict(bgcolor="#0F172A", bordercolor="#38BDF8", font=dict(color="#F8FAFC", size=12)),
+            hoverlabel=dict(bgcolor="#1A2219", bordercolor="#D68C45", font=dict(color="#F2EFE9", size=12)),
         )
     )
 
@@ -100,36 +100,36 @@ def create_comparison_radar_chart(
             r=r_vals2,
             theta=r_cats,
             fill='toself',
-            fillcolor='rgba(245, 158, 11, 0.20)',
-            line=dict(color='#F59E0B', width=2.4),
-            marker=dict(size=6, color='#F59E0B'),
+            fillcolor='rgba(212, 155, 75, 0.20)',
+            line=dict(color='#D49B4B', width=2.4),
+            marker=dict(size=6, color='#D49B4B'),
             name=f"{report2.company_name} ({report2.ticker})",
             hoveron='points',
             hovertemplate=f"<b>{report2.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
-            hoverlabel=dict(bgcolor="#0F172A", bordercolor="#F59E0B", font=dict(color="#F8FAFC", size=12)),
+            hoverlabel=dict(bgcolor="#1A2219", bordercolor="#D49B4B", font=dict(color="#F2EFE9", size=12)),
         )
     )
 
     fig.update_layout(
         polar=dict(
-            bgcolor="#0D1422",
+            bgcolor="#161C15",
             radialaxis=dict(
                 visible=True,
                 range=[0, 100],
                 showticklabels=True,
                 ticks="",
-                gridcolor="rgba(30, 41, 59, 0.6)",
-                linecolor="rgba(30, 41, 59, 0.6)",
-                tickfont=dict(color="#64748B", size=9)
+                gridcolor="rgba(37, 49, 34, 0.6)",
+                linecolor="rgba(37, 49, 34, 0.6)",
+                tickfont=dict(color="#7D7870", size=9)
             ),
             angularaxis=dict(
-                tickfont=dict(size=11, color="#CBD5E1", family="Inter, sans-serif"),
-                gridcolor="rgba(30, 41, 59, 0.6)",
-                linecolor="rgba(30, 41, 59, 0.6)",
+                tickfont=dict(size=11, color="#CFCAC0", family="Inter, sans-serif"),
+                gridcolor="rgba(37, 49, 34, 0.6)",
+                linecolor="rgba(37, 49, 34, 0.6)",
             )
         ),
-        paper_bgcolor="#080C14",
-        plot_bgcolor="#080C14",
+        paper_bgcolor="#111611",
+        plot_bgcolor="#111611",
         showlegend=True,
         legend=dict(
             orientation="h",
@@ -137,7 +137,7 @@ def create_comparison_radar_chart(
             y=-0.16,
             xanchor="center",
             x=0.5,
-            font=dict(size=12, color="#F8FAFC")
+            font=dict(size=12, color="#F2EFE9")
         ),
         margin=dict(l=60, r=60, t=30, b=50),
         height=450

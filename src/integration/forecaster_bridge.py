@@ -143,16 +143,16 @@ def get_bidirectional_forecaster_signal(
 
     if blended_p >= 0.66:
         decision = "GÜÇLÜ AL"
-        color = "#10B981"
+        color = "#7FA665"
     elif blended_p >= 0.55:
         decision = "AL / BİRİKTİR"
-        color = "#22C55E"
+        color = "#7FA665"
     elif blended_p <= 0.40:
         decision = "DİKKAT / AZALT"
-        color = "#EF4444"
+        color = "#C85A4A"
     else:
         decision = "TUT / İZLE"
-        color = "#F59E0B"
+        color = "#D49B4B"
 
     # Yarım-Kelly (b = 1.65 ödül/risk oranı, max %20 tavan)
     b_ratio = 1.65

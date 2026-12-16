@@ -325,25 +325,25 @@ def generate_committee_html_bulletin(
 <title>{sym} — 4 Sayfalık Yatırım Komitesi Bülteni</title>
 <style>
   @page {{ size: A4; margin: 16mm; }}
-  body {{ font-family: 'Segoe UI', Arial, sans-serif; color: #0F172A; margin: 0; background: #F8FAFC; }}
+  body {{ font-family: 'Segoe UI', Arial, sans-serif; color: #1A2219; margin: 0; background: #F2EFE9; }}
   .page {{ background: #FFFFFF; padding: 28px 32px; margin: 16px auto; max-width: 820px; border-radius: 10px;
-           box-shadow: 0 4px 16px rgba(15,23,42,0.08); page-break-after: always; }}
+           box-shadow: 0 4px 16px rgba(26, 34, 25,0.08); page-break-after: always; }}
   .page:last-child {{ page-break-after: auto; }}
-  .hdr {{ background: #0B1120; color: #F8FAFC; padding: 18px 22px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }}
-  h2 {{ color: #0369A1; border-bottom: 2px solid #E2E8F0; padding-bottom: 6px; margin-top: 22px; font-size: 1.05rem; }}
+  .hdr {{ background: #161C15; color: #F2EFE9; padding: 18px 22px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }}
+  h2 {{ color: #0369A1; border-bottom: 2px solid #E5E0D7; padding-bottom: 6px; margin-top: 22px; font-size: 1.05rem; }}
   table {{ width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }}
-  th, td {{ border: 1px solid #CBD5E1; padding: 8px 10px; text-align: left; }}
+  th, td {{ border: 1px solid #CFCAC0; padding: 8px 10px; text-align: left; }}
   th {{ background: #F1F5F9; }}
   .kpi-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }}
-  .kpi {{ background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px; }}
-  .kpi .lbl {{ font-size: 0.75rem; color: #64748B; }}
-  .kpi .val {{ font-size: 1.1rem; font-weight: 700; color: #0F172A; margin-top: 2px; }}
+  .kpi {{ background: #F2EFE9; border: 1px solid #E5E0D7; border-radius: 8px; padding: 10px; }}
+  .kpi .lbl {{ font-size: 0.75rem; color: #7D7870; }}
+  .kpi .val {{ font-size: 1.1rem; font-weight: 700; color: #1A2219; margin-top: 2px; }}
 </style>
 </head>
 <body>
   <section class="page">
     <div class="hdr">
-      <div><div style="font-size:1.3rem;font-weight:800;">{sym} — {cname}</div><div style="font-size:0.85rem;color:#38BDF8;">Yatırım Komitesi Kurumsal Araştırma Bülteni</div></div>
+      <div><div style="font-size:1.3rem;font-weight:800;">{sym} — {cname}</div><div style="font-size:0.85rem;color:#D68C45;">Yatırım Komitesi Kurumsal Araştırma Bülteni</div></div>
       <div style="text-align:right;font-size:0.8rem;">Sayfa 1 / 4<br/>{ctx['generated_at']}</div>
     </div>
     <div class="kpi-grid">
@@ -377,7 +377,7 @@ def generate_committee_html_bulletin(
     <div class="hdr"><div><b>{sym} — Büyüme Katalizörleri, Riskler &amp; Kaynaklar</b></div><div>Sayfa 4 / 4</div></div>
     <h2>Büyüme Katalizörleri</h2><ul>{cats_li}</ul>
     <h2>Temel Riskler</h2><ul>{risks_li}</ul>
-    <p style="font-size:0.78rem;color:#64748B;margin-top:24px;"><b>SPK Yasal Uyarısı:</b> Bu bülten bilgilendirme amaçlıdır; yatırım danışmanlığı kapsamında değildir (YTD).</p>
+    <p style="font-size:0.78rem;color:#7D7870;margin-top:24px;"><b>SPK Yasal Uyarısı:</b> Bu bülten bilgilendirme amaçlıdır; yatırım danışmanlığı kapsamında değildir (YTD).</p>
   </section>
 </body>
 </html>"""

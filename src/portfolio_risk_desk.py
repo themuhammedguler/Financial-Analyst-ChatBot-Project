@@ -592,8 +592,8 @@ def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
 
     markers = [
         ("Mevcut Portföy", risk.get("annual_vol_pct", 0), risk.get("annual_return_pct", 0), "# F59E0B", "star", 16),
-        ("Max-Sharpe Optimal", opt.get("max_sharpe", {}).get("vol_pct", 0), opt.get("max_sharpe", {}).get("return_pct", 0), "#10B981", "diamond", 14),
-        ("Min-Volatilite", opt.get("min_vol", {}).get("vol_pct", 0), opt.get("min_vol", {}).get("return_pct", 0), "#38BDF8", "circle", 13),
+        ("Max-Sharpe Optimal", opt.get("max_sharpe", {}).get("vol_pct", 0), opt.get("max_sharpe", {}).get("return_pct", 0), "#7FA665", "diamond", 14),
+        ("Min-Volatilite", opt.get("min_vol", {}).get("vol_pct", 0), opt.get("min_vol", {}).get("return_pct", 0), "#D68C45", "circle", 13),
     ]
     for label, vx, ry, color, sym, sz in markers:
         fig.add_trace(
@@ -604,24 +604,24 @@ def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
                 name=label,
                 text=[label.split(" ")[0]],
                 textposition="top center",
-                marker=dict(size=sz, color=color, symbol=sym, line=dict(width=1.5, color="#0F172A")),
+                marker=dict(size=sz, color=color, symbol=sym, line=dict(width=1.5, color="#1A2219")),
                 hovertemplate=f"<b>{label}</b><br>Volatilite: %%{{x:.1f}}<br>Beklenen Getiri: %%{{y:.1f}}<extra></extra>",
             )
         )
 
     fig.update_layout(
-        title=dict(text="Markowitz Etkin Sınır (Efficient Frontier — BIST + TEFAS)", font=dict(size=14, color="#E2E8F0"), x=0.01),
+        title=dict(text="Markowitz Etkin Sınır (Efficient Frontier — BIST + TEFAS)", font=dict(size=14, color="#E5E0D7"), x=0.01),
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(15,23,42,0.35)",
+        plot_bgcolor="rgba(26, 34, 25,0.35)",
         height=380,
         margin=dict(l=45, r=30, t=65, b=45),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0.0, font=dict(size=11)),
         dragmode=False,
-        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
+        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
-    fig.update_xaxes(title_text="Yıllık Volatilite / Risk (%)", fixedrange=True, gridcolor="rgba(148,163,184,0.14)")
-    fig.update_yaxes(title_text="Beklenen Yıllık Getiri (%)", fixedrange=True, gridcolor="rgba(148,163,184,0.14)")
+    fig.update_xaxes(title_text="Yıllık Volatilite / Risk (%)", fixedrange=True, gridcolor="rgba(188, 228, 229,0.14)")
+    fig.update_yaxes(title_text="Beklenen Yıllık Getiri (%)", fixedrange=True, gridcolor="rgba(188, 228, 229,0.14)")
     return fig
 
 
@@ -629,7 +629,7 @@ def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
     buckets = exposure.get("exposures_pct", {})
     labels = list(buckets.keys())
     values = list(buckets.values())
-    colors = ["#38BDF8", "#8B5CF6", "#F59E0B", "#10B981", "#64748B"][: len(labels)]
+    colors = ["#D68C45", "#B59392", "#D49B4B", "#7FA665", "#7D7870"][: len(labels)]
 
     fig = go.Figure(
         data=[
@@ -637,9 +637,9 @@ def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
                 labels=labels,
                 values=values,
                 hole=0.52,
-                marker=dict(colors=colors, line=dict(color="#0B1120", width=2)),
+                marker=dict(colors=colors, line=dict(color="#161C15", width=2)),
                 textinfo="label+percent",
-                textfont=dict(size=11, color="#F8FAFC"),
+                textfont=dict(size=11, color="#F2EFE9"),
                 hovertemplate="<b>%{label}</b><br>Efektif Ağırlık: %%{value:.1f}<extra></extra>",
             )
         ]
@@ -647,7 +647,7 @@ def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"Gerçek Efektif Varlık Maruziyeti (Döviz: %{exposure.get('fx_exposure_pct', 0):.0f} · TL: %{exposure.get('tl_exposure_pct', 0):.0f})",
-            font=dict(size=13.5, color="#E2E8F0"),
+            font=dict(size=13.5, color="#E5E0D7"),
             x=0.01,
         ),
         template="plotly_dark",
@@ -655,7 +655,7 @@ def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
         height=350,
         margin=dict(l=20, r=20, t=55, b=20),
         showlegend=False,
-        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
+        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
     return fig
 
@@ -665,7 +665,7 @@ def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
     names = [s["name"] for s in scenarios]
     pcts = [s["impact_pct"] for s in scenarios]
     tls = [s["impact_tl"] for s in scenarios]
-    colors = ["#10B981" if v >= 0 else "#EF4444" for v in pcts]
+    colors = ["#7FA665" if v >= 0 else "#C85A4A" for v in pcts]
 
     fig = go.Figure(
         data=[
@@ -676,21 +676,21 @@ def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
                 marker_color=colors,
                 text=[f"%{p:+.1f} ({t:+,.0f} TL)" for p, t in zip(pcts, tls)],
                 textposition="outside",
-                textfont=dict(color="#E2E8F0", size=11),
+                textfont=dict(color="#E5E0D7", size=11),
                 hovertemplate="<b>%{y}</b><br>Tahmini Etki: %%{x:+.1f}<extra></extra>",
             )
         ]
     )
     fig.update_layout(
-        title=dict(text="Kurumsal Stres Testi — Beklenen Portföy Tepkisi", font=dict(size=14, color="#E2E8F0"), x=0.01),
+        title=dict(text="Kurumsal Stres Testi — Beklenen Portföy Tepkisi", font=dict(size=14, color="#E5E0D7"), x=0.01),
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(15,23,42,0.35)",
+        plot_bgcolor="rgba(26, 34, 25,0.35)",
         height=320,
         margin=dict(l=18, r=95, t=52, b=35),
         dragmode=False,
-        hoverlabel=dict(bgcolor="#0F172A", bordercolor="#334155", font=dict(color="#F8FAFC", size=12)),
+        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
-    fig.update_xaxes(title_text="Portföy Etkisi (%)", fixedrange=True, zeroline=True, zerolinecolor="#475569", gridcolor="rgba(148,163,184,0.14)")
+    fig.update_xaxes(title_text="Portföy Etkisi (%)", fixedrange=True, zeroline=True, zerolinecolor="#475569", gridcolor="rgba(188, 228, 229,0.14)")
     fig.update_yaxes(fixedrange=True, autorange="reversed")
     return fig
