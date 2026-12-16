@@ -36,10 +36,11 @@ import importlib
 # Streamlit Cloud canlı hot-reload:
 # - Normal menü tıklamalarında yalnızca `src/app.py` mtime'ına bakar (<0.02 ms, sıfır disk taraması).
 # - `git pull` / deploy algılandığında (veya önceki deploy'dan sys.modules'da kalmış modül varsa)
-#   import satırlarından ÖNCE `importlib.reload` ile tüm değişen `src.*` modüllerini anında tazeler!
+#   import satırlarından ÖNCE `_reload_module_if_changed` ile değişen `src.*` modüllerini tazeler.
+# - `src.network` gibi süreç-geneli singleton (Circuit Breaker) tutan modüller ve pytest oturumu
+#   asla reload edilmez (nesne kimliği bölünmesini önler).
 _HOT_RELOAD_MODULE_NAMES = (
     "src.theme",
-    "src.network",
     "src.market_data",
     "src.kap_feed",
     "src.llm_provider",
@@ -78,7 +79,30 @@ def _get_hot_reload_state() -> Dict[str, Any]:
     return {"app_mtime": None, "mod_mtimes": {}}
 
 
+def _reload_module_if_changed(mod, mod_mtimes: Optional[Dict[str, float]] = None, force_if_untracked: bool = False) -> None:
+    try:
+        mod_file = getattr(mod, "__file__", None)
+        if not mod_file:
+            return
+        mod_name = getattr(mod, "__name__", mod_file)
+        curr_mtime = os.path.getmtime(mod_file)
+        if mod_mtimes is not None:
+            prev_mtime = mod_mtimes.get(mod_name)
+            if (prev_mtime is not None and curr_mtime != prev_mtime) or (force_if_untracked and prev_mtime is None):
+                mod = importlib.reload(mod)
+            mod_mtimes[mod_name] = curr_mtime
+        else:
+            prev_mtime = getattr(mod, "__mg_loaded_mtime__", None)
+            if prev_mtime is not None and curr_mtime != prev_mtime:
+                mod = importlib.reload(mod)
+            setattr(mod, "__mg_loaded_mtime__", curr_mtime)
+    except Exception:
+        pass
+
+
 def _sync_hot_reloaded_modules() -> None:
+    if "pytest" in sys.modules or os.getenv("PYTEST_CURRENT_TEST"):
+        return
     state = _get_hot_reload_state()
     try:
         curr_app_mtime = os.path.getmtime(__file__)
@@ -93,22 +117,8 @@ def _sync_hot_reloaded_modules() -> None:
     mod_mtimes: Dict[str, float] = state["mod_mtimes"]
     for _mod_name in _HOT_RELOAD_MODULE_NAMES:
         _mod = sys.modules.get(_mod_name)
-        if _mod is None:
-            continue
-        _mod_file = getattr(_mod, "__file__", None)
-        if not _mod_file:
-            continue
-        try:
-            _curr_m = os.path.getmtime(_mod_file)
-        except OSError:
-            continue
-        _prev_m = mod_mtimes.get(_mod_name)
-        if _prev_m is None or _curr_m != _prev_m:
-            try:
-                importlib.reload(_mod)
-            except Exception:
-                pass
-            mod_mtimes[_mod_name] = _curr_m
+        if _mod is not None:
+            _reload_module_if_changed(_mod, mod_mtimes=mod_mtimes, force_if_untracked=True)
 
 
 _sync_hot_reloaded_modules()
