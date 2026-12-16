@@ -37,3 +37,22 @@ jobs:
         with:
           name: weekly-mlops-eval-report
           path: reports/weekly_eval_gate.json
+
+      - name: Refresh ControlCenter Health Snapshot
+        if: always()
+        run: |
+          python scripts/controlcenter_health_probe.py --output reports/health_snapshot.json
+
+      - name: Notify ControlCenter (HMAC-SHA256 Push & Heartbeat Reset)
+        if: always()
+        env:
+          CONTROLCENTER_WEBHOOK_URL: ${{ secrets.CONTROLCENTER_WEBHOOK_URL }}
+          CONTROLCENTER_WEBHOOK_SECRET: ${{ secrets.CONTROLCENTER_WEBHOOK_SECRET }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/notify_controlcenter.py \
+            --project-id financial-analyst-chatbot \
+            --workflow scheduled_data_refresh.yml \
+            --conclusion "$JOB_STATUS" \
+            --heartbeat-id financial-data-refresh-cron \
+            --metrics-file reports/health_snapshot.json

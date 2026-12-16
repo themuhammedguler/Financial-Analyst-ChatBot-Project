@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import os
 import threading
 import time
@@ -10,12 +11,17 @@ from pydantic import BaseModel, Field
 
 from src.config import TICKER_TO_COMPANY, REPORTS_DIR, get_company_for_ticker
 from src.guardrails import SlidingWindowRateLimiter, validate_financial_output, validate_user_input
+from src.observability.health_contract import (
+    build_health_payload,
+    build_observability_summary,
+    clear_runtime_caches,
+    render_controlcenter_prometheus_metrics,
+    reset_all_circuit_breakers,
+)
 from src.observability.telemetry import (
     generate_trace_id,
-    get_telemetry_summary,
     record_inference_event,
     record_user_feedback,
-    render_prometheus_metrics,
 )
 from src.integration.models import (
     FundamentalReport,
@@ -135,21 +141,56 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
     return response
 
 
+def _resolve_server_api_keys() -> List[str]:
+    """Sunucu tarafında tanımlı API anahtarlarını (`FINANCIAL_API_KEY` / `BIST_API_KEY`) döner."""
+    keys: List[str] = []
+    for env_name in ("FINANCIAL_API_KEY", "BIST_API_KEY"):
+        val = os.environ.get(env_name, "").strip()
+        if val and val not in keys:
+            keys.append(val)
+    return keys
+
+
+def _extract_request_api_key(request: Optional[Request]) -> str:
+    if request is None:
+        return ""
+    x_key = (request.headers.get("X-API-Key") or "").strip()
+    if x_key:
+        return x_key
+    auth = (request.headers.get("Authorization") or "").strip()
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return ""
+
+
 def _enforce_optional_api_key(request: Optional[Request], required_for_write: bool = False) -> None:
     """
-    `BIST_API_KEY` ortam değişkeni tanımlıysa hassas / maliyetli uçlarda X-API-Key doğrular.
+    `FINANCIAL_API_KEY` veya `BIST_API_KEY` tanımlıysa hassas / maliyetli uçlarda doğrulama yapar.
     """
-    expected = os.environ.get("BIST_API_KEY", "").strip()
-    if not expected or request is None:
+    expected_keys = _resolve_server_api_keys()
+    if not expected_keys or request is None:
         return
     if not required_for_write:
         return
-    req_key = (
-        request.headers.get("X-API-Key")
-        or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
-    )
-    if req_key != expected:
-        raise HTTPException(status_code=401, detail="Yetkisiz erişim: Geçersiz veya eksik X-API-Key.")
+    req_key = _extract_request_api_key(request)
+    if not req_key or not any(hmac.compare_digest(req_key, k) for k in expected_keys):
+        raise HTTPException(status_code=401, detail="Yetkisiz erişim: Geçersiz veya eksik X-API-Key / Bearer token.")
+
+
+def _enforce_control_plane_auth(request: Request) -> None:
+    """ControlCenter kontrol uçları için fail-closed anahtar doğrulaması uygular."""
+    expected_keys = _resolve_server_api_keys()
+    if not expected_keys:
+        raise HTTPException(
+            status_code=503,
+            detail="Kontrol düzlemi kilitli: Sunucuda FINANCIAL_API_KEY veya BIST_API_KEY tanımlı değil.",
+        )
+    req_key = _extract_request_api_key(request)
+    if not req_key or not any(hmac.compare_digest(req_key, k) for k in expected_keys):
+        raise HTTPException(
+            status_code=401,
+            detail="Yetkisiz kontrol aksiyonu: Geçersiz veya eksik X-API-Key / Bearer token.",
+        )
 
 
 report_generator = FundamentalReportGenerator()
@@ -182,19 +223,73 @@ def get_all_reports(force_reload: bool = False) -> List[FundamentalReport]:
 
 @app.get("/health", tags=["Status"])
 def health_check() -> Dict[str, Any]:
-    return {"status": "ok", "service": "BIST-Fundamental-RAG-API", "version": "2.1.0"}
+    """ControlCenter `observability-contract.md` uyumlu, yan etkisiz ve zero-wakeup derin sağlık ucu."""
+    return build_health_payload(include_live_checks=False)
 
 
 @app.get("/metrics", response_class=PlainTextResponse, tags=["Observability"])
 def prometheus_metrics() -> str:
-    """Prometheus uyumlu canlı LLMOps & API telemetri metriklerini döner."""
-    return render_prometheus_metrics()
+    """ControlCenter `metric_prefixes: [http_, rag_, llm_, kap_]` uyumlu Prometheus metriklerini döner."""
+    return render_controlcenter_prometheus_metrics()
 
 
 @app.get("/api/v1/observability/summary", tags=["Observability"])
-def observability_summary() -> Dict[str, Any]:
-    """Son telemetri, gecikme (P95/Avg), cache hit ve feedback özetini JSON döner."""
-    return get_telemetry_summary()
+def observability_summary(
+    window_days: int = Query(default=7, ge=1, le=90, description="Gözlemlenebilirlik penceresi (gün)"),
+) -> Dict[str, Any]:
+    """Zero-PII toplu LLMOps performansı, P50/P95 gecikme, cache hit, guard ve bileşen sağlık özeti."""
+    return build_observability_summary(window_days=window_days)
+
+
+class ClearCacheRequest(BaseModel):
+    """ControlCenter uzaktan önbellek temizleme isteği."""
+    clear_qualitative: bool = Field(
+        default=False,
+        description="24 saatlik hisse niteliksel önbelleğini de sıfırla",
+    )
+
+
+@app.get("/api/v1/control/capabilities", tags=["Control Plane"])
+def control_plane_capabilities() -> Dict[str, Any]:
+    """ControlCenter için bu servisin desteklediği uzaktan kontrol ve tanılama yeteneklerini döner."""
+    return {
+        "service": "financial-analyst-chatbot",
+        "control_auth_configured": bool(_resolve_server_api_keys()),
+        "actions": [
+            {"id": "reset-breakers", "method": "POST", "path": "/api/v1/control/reset-breakers"},
+            {"id": "clear-cache", "method": "POST", "path": "/api/v1/control/clear-cache"},
+        ],
+        "health_endpoint": "/health",
+        "summary_endpoint": "/api/v1/observability/summary",
+        "metrics_endpoint": "/metrics",
+    }
+
+
+@app.post("/api/v1/control/reset-breakers", tags=["Control Plane"])
+def control_reset_breakers(request: Request) -> Dict[str, Any]:
+    """Tüm dış servis devre kesicilerini ve Modal 404 önbelleğini yetkili olarak sıfırlar."""
+    _enforce_control_plane_auth(request)
+    res = reset_all_circuit_breakers()
+    res["health_status"] = build_health_payload(include_live_checks=False)["status"]
+    return res
+
+
+@app.post("/api/v1/control/clear-cache", tags=["Control Plane"])
+def control_clear_cache(
+    request: Request,
+    body: Optional[ClearCacheRequest] = None,
+) -> Dict[str, Any]:
+    """API yanıt, rapor ve isteğe bağlı olarak 24 saatlik niteliksel önbelleği sıfırlar."""
+    _enforce_control_plane_auth(request)
+    ask_cleared = len(_ASK_RESPONSE_CACHE)
+    _ASK_RESPONSE_CACHE.clear()
+    _REPORTS_CACHE["ts"] = 0.0
+    _REPORTS_CACHE["data"] = []
+    clear_qual = bool(body.clear_qualitative) if body is not None else False
+    res = clear_runtime_caches(clear_qualitative=clear_qual)
+    res["ask_cache_entries_removed"] = ask_cleared
+    res["reports_cache_cleared"] = True
+    return res
 
 
 @app.get("/api/v1/tickers", tags=["Tickers"])
@@ -770,4 +865,9 @@ def get_forecaster_bridge_signal(ticker: str) -> Dict[str, Any]:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("src.integration.api:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run(
+        "src.integration.api:app",
+        host=os.environ.get("API_HOST", "127.0.0.1"),
+        port=int(os.environ.get("API_PORT", "8000")),
+        reload=True,
+    )

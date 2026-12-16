@@ -274,6 +274,29 @@ st.set_page_config(
 
 # --- DEEP-LINKING (URL QUERY PARAMS DESTEĞİ - 1. ADIM) ---
 query_params = st.query_params
+if str(query_params.get("mode", "")).strip().lower() == "health":
+    from src.observability.health_contract import build_health_payload, build_observability_summary
+
+    _hc = build_health_payload(include_live_checks=False)
+    _obs = build_observability_summary(window_days=7)
+    _sum = _hc["summary"]
+    st.title("Financial Analyst ChatBot — ControlCenter Health & Telemetry")
+    st.caption(
+        f"Servis: {_hc['service']} | Sürüm: {_hc['version']} | "
+        f"Durum: {_hc['status'].upper()} | Zaman (UTC): {_hc['checked_at']}"
+    )
+    _c1, _c2, _c3, _c4 = st.columns(4)
+    _c1.metric("Genel Durum", _hc["status"].upper())
+    _c2.metric("Sağlıklı Bileşen", f"{_sum['healthy']} / {_sum['total']}", f"%{_sum['health_score_pct']}")
+    _c3.metric("KAP XBRL Kapsamı", f"{int(_hc['metrics'].get('kap_xbrl_companies', 0))} Şirket")
+    _c4.metric("7G Toplam Sorgu", f"{_obs['total_requests']}", f"P95: {_obs['p95_latency_ms']} ms")
+    st.dataframe(pd.DataFrame(_hc["components"]), use_container_width=True, hide_index=True)
+    with st.expander("ControlCenter Ham JSON Sözleşmesi (/health)", expanded=True):
+        st.json(_hc)
+    with st.expander("Zero-PII Gözlemlenebilirlik Özeti (/api/v1/observability/summary)", expanded=False):
+        st.json(_obs)
+    st.stop()
+
 raw_ticker_param = query_params.get("ticker") or query_params.get("symbol")
 url_ticker = raw_ticker_param.upper().strip() if raw_ticker_param else None
 

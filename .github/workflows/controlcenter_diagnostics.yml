@@ -1,0 +1,103 @@
+name: ControlCenter Diagnostics & Health Snapshot
+
+on:
+  schedule:
+    # Her gün 08:00 TRT (05:00 UTC) BIST açılışı öncesi derin sistem sağlığı taraması
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      live_checks:
+        description: "Yahoo Finance, KAP ve Streamlit Cloud canlı erişim testlerini çalıştır"
+        required: false
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+      sync_reports:
+        description: "Self-Heal: 97 şirketin temel analiz JSON raporlarını KAP Master ile yeniden eşitle"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+
+jobs:
+  health-diagnostics:
+    name: Deep Health Probe & ControlCenter Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Lightweight Probe Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests certifi pandas plotly pydantic python-dotenv
+
+      - name: Optional Self-Heal — Sync Fundamental Reports
+        if: ${{ github.event.inputs.sync_reports == 'true' }}
+        run: |
+          python scripts/sync_fundamental_reports.py
+
+      - name: Run ControlCenter Deep Health Probe
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TCMB_EVDS_API_KEY: ${{ secrets.TCMB_EVDS_API_KEY }}
+          MG_LLM_MODAL_URL: ${{ secrets.MG_LLM_MODAL_URL }}
+        run: |
+          LIVE_FLAG=""
+          if [ "${{ github.event.inputs.live_checks }}" != "false" ]; then
+            LIVE_FLAG="--live-checks"
+          fi
+          python scripts/controlcenter_health_probe.py $LIVE_FLAG --output reports/health_snapshot.json
+
+      - name: Upload Health Snapshot Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: controlcenter-health-snapshot
+          path: reports/health_snapshot.json
+
+      - name: Publish Fresh Health Snapshot to Repository
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/health_snapshot.json
+          if [ "${{ github.event.inputs.sync_reports }}" = "true" ]; then
+            git add reports/*_latest.json
+          fi
+          if git diff --cached --quiet; then
+            echo "Health snapshot unchanged; skipping commit."
+          else
+            git commit -m "chore(health): update ControlCenter health snapshot [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+
+      - name: Notify ControlCenter (HMAC-SHA256 Push)
+        if: always()
+        env:
+          CONTROLCENTER_WEBHOOK_URL: ${{ secrets.CONTROLCENTER_WEBHOOK_URL }}
+          CONTROLCENTER_WEBHOOK_SECRET: ${{ secrets.CONTROLCENTER_WEBHOOK_SECRET }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/notify_controlcenter.py \
+            --project-id financial-analyst-chatbot \
+            --workflow controlcenter_diagnostics.yml \
+            --conclusion "$JOB_STATUS" \
+            --metrics-file reports/health_snapshot.json

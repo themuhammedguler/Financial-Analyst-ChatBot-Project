@@ -49,8 +49,20 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           if [ "${{ github.event.inputs.dry_run }}" = "true" ] || [ -z "$TELEGRAM_BOT_TOKEN" ]; then
-            echo "ℹ️ Dry-run modu aktif (TELEGRAM_BOT_TOKEN tanımlı değil veya dry_run seçildi)."
+            echo "Dry-run modu aktif (TELEGRAM_BOT_TOKEN tanımlı değil veya dry_run seçildi)."
             python scripts/run_alert_monitor.py --dry-run
           else
             python scripts/run_alert_monitor.py
           fi
+
+      - name: Notify ControlCenter (HMAC-SHA256 Push)
+        if: always()
+        env:
+          CONTROLCENTER_WEBHOOK_URL: ${{ secrets.CONTROLCENTER_WEBHOOK_URL }}
+          CONTROLCENTER_WEBHOOK_SECRET: ${{ secrets.CONTROLCENTER_WEBHOOK_SECRET }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python scripts/notify_controlcenter.py \
+            --project-id financial-analyst-chatbot \
+            --workflow kap_price_alert_bot.yml \
+            --conclusion "$JOB_STATUS"
