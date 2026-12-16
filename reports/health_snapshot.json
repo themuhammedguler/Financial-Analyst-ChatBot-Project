@@ -1,14 +1,14 @@
 {
   "status": "ok",
   "service": "financial-analyst-chatbot",
-  "version": "2.3.0+018ec07",
-  "created_at": "2026-12-16T00:49:13.563658Z",
-  "checked_at": "2026-12-16T00:49:13.563658Z",
+  "version": "2.3.0+a80e9f7",
+  "created_at": "2026-12-16T00:52:53.572269Z",
+  "checked_at": "2026-12-16T00:52:53.572269Z",
   "data_cutoff_date": "2026-12-16",
   "summary": {
     "healthy": 15,
-    "degraded": 1,
-    "offline": 1,
+    "degraded": 0,
+    "offline": 2,
     "error": 0,
     "total": 17,
     "health_score_pct": 88.2
@@ -18,7 +18,7 @@
     "fundamental_reports": "ok",
     "hot_faiss": "ok",
     "kap_fts5": "standby",
-    "mg_llm": "degraded",
+    "mg_llm": "offline",
     "gemini_api": "offline",
     "telegram_bot": "ok",
     "tcmb_evds3": "ok",
@@ -64,9 +64,9 @@
     {
       "id": "mg_llm",
       "name": "MG LLM Çıkarım Motoru",
-      "status": "degraded",
+      "status": "offline",
       "critical": false,
-      "detail": "Sağlayıcı durumu okunamadı: ModuleNotFoundError"
+      "detail": "MG_LLM_MODAL_URL / GATEWAY_URL tanımlı değil (Gemini yedeği aktif)"
     },
     {
       "id": "gemini_api",
@@ -136,24 +136,24 @@
       "name": "Yahoo Finance Canlı Erişim",
       "status": "ok",
       "critical": false,
-      "detail": "HTTP 200 (104.0 ms)",
-      "latency_ms": 104.0
+      "detail": "HTTP 200 (70.9 ms)",
+      "latency_ms": 70.9
     },
     {
       "id": "live_kap_portal",
       "name": "KAP Resmi Portal Erişim",
       "status": "ok",
       "critical": false,
-      "detail": "HTTP 200 (1041.7 ms)",
-      "latency_ms": 1041.7
+      "detail": "HTTP 200 (1764.1 ms)",
+      "latency_ms": 1764.1
     },
     {
       "id": "live_streamlit_cloud",
       "name": "Streamlit Cloud Container",
       "status": "ok",
       "critical": false,
-      "detail": "HTTP 200 (1028.3 ms)",
-      "latency_ms": 1028.3
+      "detail": "HTTP 200 (1116.5 ms)",
+      "latency_ms": 1116.5
     }
   ],
   "metrics": {
