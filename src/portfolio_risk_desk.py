@@ -663,9 +663,14 @@ def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
 def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
     scenarios = risk.get("stress_scenarios", [])
     names = [s["name"] for s in scenarios]
-    pcts = [s["impact_pct"] for s in scenarios]
-    tls = [s["impact_tl"] for s in scenarios]
+    pcts = [float(s["impact_pct"]) for s in scenarios]
+    tls = [float(s["impact_tl"]) for s in scenarios]
     colors = ["#7FA665" if v >= 0 else "#C85A4A" for v in pcts]
+
+    min_x = min(pcts + [0.0]) if pcts else -10.0
+    max_x = max(pcts + [0.0]) if pcts else 10.0
+    span = max(max_x - min_x, 6.0)
+    x_range = [round(min_x - span * 0.48, 1), round(max_x + span * 0.48, 1)]
 
     fig = go.Figure(
         data=[
@@ -677,7 +682,9 @@ def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
                 text=[f"%{p:+.1f} ({t:+,.0f} TL)" for p, t in zip(pcts, tls)],
                 textposition="outside",
                 textfont=dict(color="#E5E0D7", size=11),
-                hovertemplate="<b>%{y}</b><br>Tahmini Etki: %%{x:+.1f}<extra></extra>",
+                cliponaxis=False,
+                customdata=tls,
+                hovertemplate="<b>%{y}</b><br>Tahmini Etki: %%{x:+.1f} (%{customdata:+,.0f} TL)<extra></extra>",
             )
         ]
     )
@@ -686,11 +693,19 @@ def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(26, 34, 25,0.35)",
-        height=320,
-        margin=dict(l=18, r=95, t=52, b=35),
+        height=330,
+        margin=dict(l=24, r=42, t=52, b=38),
         dragmode=False,
         hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
-    fig.update_xaxes(title_text="Portföy Etkisi (%)", fixedrange=True, zeroline=True, zerolinecolor="#475569", gridcolor="rgba(188, 228, 229,0.14)")
+    fig.update_xaxes(
+        title_text="Portföy Etkisi (%)",
+        fixedrange=True,
+        range=x_range,
+        ticksuffix="%",
+        zeroline=True,
+        zerolinecolor="#475569",
+        gridcolor="rgba(188, 228, 229,0.14)",
+    )
     fig.update_yaxes(fixedrange=True, autorange="reversed")
     return fig
