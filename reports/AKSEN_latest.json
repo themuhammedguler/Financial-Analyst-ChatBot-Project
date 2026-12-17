@@ -2,8 +2,8 @@
   "ticker": "AKSEN",
   "company_name": "Aksa Enerji Üretim A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Aksa Enerji Üretim A.Ş. (AKSEN), resmi 2026-9A (TMS29) KAP finansal tablolarında 35.4 Milyar TL hasılat (yıllık %-12.3) ve 3.6 Milyar TL net kâr (yıllık %-2.3) açıkladı. Şirket %347.8 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
-  "sentiment_score": 0.38,
+  "fundamental_summary": "Aksa Enerji Üretim A.Ş. (AKSEN), resmi 2026-9A (TMS29) KAP finansal tablolarında 35.4 Milyar TL hasılat (yıllık %-12.3) ve 2.8 Milyar TL net kâr (yıllık %-10.0) açıkladı. Şirket %272.3 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
+  "sentiment_score": 0.24,
   "sentiment_label": "Pozitif",
   "key_metrics": {
     "pe_ratio": 7.5,

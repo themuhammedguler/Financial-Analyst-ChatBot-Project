@@ -172,6 +172,13 @@ def _extract_numeric_columns_from_line(
         tail,
         flags=re.IGNORECASE,
     )
+    # 0. Katılım bankaları ve BDDK bölüm dipnotlarını temizle: (Beşinci Bölüm-IV)(12), (Beşinci Bölüm-IV)(1)
+    tail = re.sub(
+        r"^\s*\([^)]*bölüm[^)]*\)\s*(?:\(\d{1,3}\))?\s*",
+        " ",
+        tail,
+        flags=re.IGNORECASE,
+    )
     # 1. Parantezli veya Roma rakamlı banka dipnot kodlarını temizle: (I-f), (IV-a), V-II-h, IV-b-4
     tail = re.sub(
         r"^\s*(?:\([IVX0-9a-z,\-\s]+\)|[IVX]+-[IVX]+-[a-z0-9]+|[IVX]+-[a-z0-9]+)\s+",
@@ -359,8 +366,9 @@ _STANDARD_RULES: List[Tuple[str, Tuple[str, ...], List[str], List[str]]] = [
         [
             r"^(?:kar\s+veya\s+zarar\s+kısmı\s+)?hasılat\b",
             r"^satış\s+gelirleri\b",
-            r"^teknik\s+gelir\b",
-            r"^kazanılmış\s+primler\b",
+            r"^(?:[a-z]-\s*)?hayat\s+teknik\s+gelir\b",
+            r"^(?:[a-z]-\s*)?(?:hayat\s+dışı\s+)?teknik\s+gelir\b",
+            r"^(?:1-\s*)?kazanılmış\s+primler\b",
             r"^(?:[a-z]-\s*)?(?:life\s+|non-life\s+)?technical\s+income\b",
             r"^(?:1-\s*)?earned\s+premiums\b",
             r"^revenue\b",
@@ -394,7 +402,7 @@ _STANDARD_RULES: List[Tuple[str, Tuple[str, ...], List[str], List[str]]] = [
         "net_income_parent",
         ("is",),
         [
-            r"^ana\s+ortaklık\s+payları\b",
+            r"^(?:dönem\s+k[aâ]rının\s+dağılımı\s+)?[-•]?\s*ana\s+ortaklık\s+payları\b",
         ],
         ["kapsamlı", "özkaynak"],
     ),
@@ -499,6 +507,7 @@ _BANK_RULES: List[Tuple[str, Tuple[str, ...], List[str], List[str]]] = [
         ("is",),
         [
             r"^(?:gelir\s+ve\s+gider\s+kalemleri\s+)?(?:[iıvx]+\.\s*)?faiz\s+gelirleri\b",
+            r"^(?:gelir\s+ve\s+gider\s+kalemleri\s+)?(?:[iıvx]+\.\s*)?k[aâ]r\s+payı\s+gelirleri\b",
             r"^[iı]\.\s*\([iı]v-a\)",
         ],
         ["diğer", "kiralama", "net", "düzeltme"],
@@ -508,6 +517,7 @@ _BANK_RULES: List[Tuple[str, Tuple[str, ...], List[str], List[str]]] = [
         ("is",),
         [
             r"^(?:[iıvx]+\.\s*)?net\s+faiz\s+geliri\b",
+            r"^(?:[iıvx]+\.\s*)?net\s+k[aâ]r\s+payı\s+geliri\b",
             r"^(?:[iıvx]+\.\s*)?brüt\s+faaliyet\s+karı\b",
             r"^(?:[iıvx]+\.\s*)?net\s+faaliyet\s+karı\b",
             r"^[iı]{3}\.\s+(?=\d)",
@@ -577,6 +587,8 @@ def _classify_statement_page(page_text: str, page_no: int, current_stmt: str, is
         or "technical division" in head
         or ("hasılat" in low and ("brüt kar" in low or "brüt kâr" in low))
         or ("faiz gelirleri" in low and ("faiz giderleri" in low or "mevduata verilen faizler" in low))
+        or ("kar payı gelirleri" in low and ("kar payı giderleri" in low or "katılma hesaplarına" in low))
+        or ("hayat teknik gelir" in low or "hayat dışı teknik gelir" in low)
         or ("(ıv-a)" in low and "(ıv-b)" in low)
         or ("(iv-a)" in low and "(iv-b)" in low)
         or ("cari dönem 3 aylık" in head)

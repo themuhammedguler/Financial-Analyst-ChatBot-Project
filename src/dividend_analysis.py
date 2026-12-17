@@ -144,6 +144,26 @@ def calculate_dividend_metrics(ticker: str) -> Dict[str, Any]:
             badge_color = "#D49B4B"
             takeaway = "Dağıtma oranı yüksek veya serbest nakit akışı dalgalıdır; gelecekte temettü kesintisi riski mevcuttur."
 
+    # Resmi KAP Kâr Payı Dağıtım / Temettü bildirimlerini ekle (çevrimdışı/cache dostu)
+    kap_dividends = []
+    try:
+        from src.kap_feed import get_recent_kap_disclosures
+
+        kap_items = get_recent_kap_disclosures(ticker_filter=clean_sym, days_back=120, allow_live=False)
+        for item in kap_items:
+            title_low = str(item.get("title", "")).lower()
+            cat_low = str(item.get("category", "")).lower()
+            if any(k in title_low or k in cat_low for k in ("temettü", "kâr payı", "kar payı")):
+                kap_dividends.append(
+                    {
+                        "title": item.get("title", ""),
+                        "time_str": item.get("time_str", ""),
+                        "kap_url": item.get("kap_url", ""),
+                    }
+                )
+    except Exception:
+        pass
+
     return {
         "ticker": clean_sym,
         "yield_pct": yield_pct,
@@ -153,7 +173,8 @@ def calculate_dividend_metrics(ticker: str) -> Dict[str, Any]:
         "dividend_safety_score": round(score, 1),
         "category": category,
         "badge_color": badge_color,
-        "takeaway": takeaway
+        "takeaway": takeaway,
+        "kap_dividend_disclosures": kap_dividends[:3],
     }
 
 
