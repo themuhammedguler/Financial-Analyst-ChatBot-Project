@@ -2446,76 +2446,51 @@ elif active_module == "Çift Şirket Kıyaslama":
         )
         win_color = "#D68C45" if h2h["overall_winner"] == ticker_a else ("#BCE4E5" if h2h["overall_winner"] == ticker_b else "#B59392")
 
-        # Hero Head-to-Head Skorbord Kartı
-        st.markdown(
-            f"""
-            <div style="display:grid; grid-template-columns: 1.35fr 0.7fr 1.35fr; gap:14px; align-items:stretch;
-                        margin:10px 0 16px 0;">
-                <div style="background:linear-gradient(145deg, #182017 0%, #253122 100%);
-                            border:1px solid rgba(187,113,37,0.48); border-top:3px solid #D68C45;
-                            border-radius:12px; padding:16px 18px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                        <span style="font-size:1.25rem; font-weight:800; color:#D68C45;">{html_lib.escape(snap_a['ticker'])}</span>
-                        <span style="font-size:0.72rem; font-weight:700; color:#F2EFE9; background:rgba(187,113,37,0.22);
-                                     border:1px solid rgba(187,113,37,0.5); padding:2px 8px; border-radius:999px;">
-                            {html_lib.escape(snap_a['accounting_standard'])} · {html_lib.escape(snap_a['latest_period'])}
-                        </span>
-                    </div>
-                    <div style="font-size:0.84rem; color:#CFCAC0; margin-bottom:10px;">
-                        {html_lib.escape(snap_a['company_name'])} · <span style="color:#9B968D;">{html_lib.escape(snap_a['sector'])}</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between; font-size:0.86rem; color:#F2EFE9; font-weight:700; margin-bottom:4px;">
-                        <span>{_fmt_px(snap_a)}</span>
-                        <span>{html_lib.escape(snap_a['market_cap_str'])}</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between; font-size:0.77rem; color:#9B968D;">
-                        <span>{_fmt_mult(snap_a)}</span>
-                        <span>5D Skor: <b style="color:#D68C45;">{comp_summary['score1']}/100</b></span>
-                    </div>
-                </div>
-
-                <div style="background:#161C15; border:1px solid #2D392A; border-radius:12px; padding:14px 10px;
-                            display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
-                    <div style="font-size:0.70rem; color:#9B968D; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:4px;">
-                        10 KRİTER DÜELLO
-                    </div>
-                    <div style="font-size:1.65rem; font-weight:800; color:#F2EFE9; letter-spacing:0.03em; margin-bottom:6px;">
-                        <span style="color:#D68C45;">{h2h['wins_a']}</span>
-                        <span style="color:#7D7870; font-size:1.1rem; margin:0 6px;">–</span>
-                        <span style="color:#BCE4E5;">{h2h['wins_b']}</span>
-                    </div>
-                    <span style="font-size:0.72rem; font-weight:700; color:{win_color}; background:rgba(37,49,34,0.85);
-                                 border:1px solid {win_color}; padding:3px 10px; border-radius:999px;">
-                        {html_lib.escape(winner_txt)}
-                    </span>
-                </div>
-
-                <div style="background:linear-gradient(145deg, #182017 0%, #253122 100%);
-                            border:1px solid rgba(188,228,229,0.40); border-top:3px solid #BCE4E5;
-                            border-radius:12px; padding:16px 18px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                        <span style="font-size:1.25rem; font-weight:800; color:#BCE4E5;">{html_lib.escape(snap_b['ticker'])}</span>
-                        <span style="font-size:0.72rem; font-weight:700; color:#F2EFE9; background:rgba(188,228,229,0.16);
-                                     border:1px solid rgba(188,228,229,0.42); padding:2px 8px; border-radius:999px;">
-                            {html_lib.escape(snap_b['accounting_standard'])} · {html_lib.escape(snap_b['latest_period'])}
-                        </span>
-                    </div>
-                    <div style="font-size:0.84rem; color:#CFCAC0; margin-bottom:10px;">
-                        {html_lib.escape(snap_b['company_name'])} · <span style="color:#9B968D;">{html_lib.escape(snap_b['sector'])}</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between; font-size:0.86rem; color:#F2EFE9; font-weight:700; margin-bottom:4px;">
-                        <span>{_fmt_px(snap_b)}</span>
-                        <span>{html_lib.escape(snap_b['market_cap_str'])}</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between; font-size:0.77rem; color:#9B968D;">
-                        <span>{_fmt_mult(snap_b)}</span>
-                        <span>5D Skor: <b style="color:#BCE4E5;">{comp_summary['score2']}/100</b></span>
-                    </div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        # Hero Head-to-Head Skorbord Kartı (CommonMark kod bloğu tuzağını önlemek için sıfır girintili tek parça HTML)
+        hero_html = (
+            "<div style='display:grid; grid-template-columns:1.35fr 0.7fr 1.35fr; gap:14px; align-items:stretch; margin:10px 0 16px 0;'>"
+            "<div style='background:linear-gradient(145deg, #182017 0%, #253122 100%); border:1px solid rgba(187,113,37,0.48); border-top:3px solid #D68C45; border-radius:12px; padding:16px 18px; min-width:0;'>"
+            "<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;'>"
+            f"<span style='font-size:1.25rem; font-weight:800; color:#D68C45;'>{html_lib.escape(snap_a['ticker'])}</span>"
+            f"<span style='font-size:0.72rem; font-weight:700; color:#F2EFE9; background:rgba(187,113,37,0.22); border:1px solid rgba(187,113,37,0.5); padding:2px 9px; border-radius:999px; white-space:nowrap; flex-shrink:0;'>{html_lib.escape(snap_a['accounting_standard'])} · {html_lib.escape(snap_a['latest_period'])}</span>"
+            "</div>"
+            f"<div style='font-size:0.84rem; color:#CFCAC0; margin-bottom:10px;'>{html_lib.escape(snap_a['company_name'])} · <span style='color:#9B968D;'>{html_lib.escape(snap_a['sector'])}</span></div>"
+            "<div style='display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:0.86rem; color:#F2EFE9; font-weight:700; margin-bottom:5px;'>"
+            f"<span>{_fmt_px(snap_a)}</span>"
+            f"<span style='white-space:nowrap;'>{html_lib.escape(snap_a['market_cap_str'])}</span>"
+            "</div>"
+            "<div style='display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:0.78rem; color:#9B968D;'>"
+            f"<span>{_fmt_mult(snap_a)}</span>"
+            f"<span style='white-space:nowrap;'>5D Skor: <b style='color:#D68C45;'>{comp_summary['score1']}/100</b></span>"
+            "</div>"
+            "</div>"
+            "<div style='background:#161C15; border:1px solid #2D392A; border-radius:12px; padding:14px 10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; min-width:0;'>"
+            "<div style='font-size:0.70rem; color:#9B968D; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:4px;'>10 KRİTER DÜELLO</div>"
+            "<div style='font-size:1.65rem; font-weight:800; color:#F2EFE9; letter-spacing:0.03em; margin-bottom:6px;'>"
+            f"<span style='color:#D68C45;'>{h2h['wins_a']}</span>"
+            "<span style='color:#7D7870; font-size:1.1rem; margin:0 6px;'>–</span>"
+            f"<span style='color:#BCE4E5;'>{h2h['wins_b']}</span>"
+            "</div>"
+            f"<span style='font-size:0.72rem; font-weight:700; color:{win_color}; background:rgba(37,49,34,0.85); border:1px solid {win_color}; padding:3px 10px; border-radius:999px; white-space:nowrap;'>{html_lib.escape(winner_txt)}</span>"
+            "</div>"
+            "<div style='background:linear-gradient(145deg, #182017 0%, #253122 100%); border:1px solid rgba(188,228,229,0.40); border-top:3px solid #BCE4E5; border-radius:12px; padding:16px 18px; min-width:0;'>"
+            "<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;'>"
+            f"<span style='font-size:1.25rem; font-weight:800; color:#BCE4E5;'>{html_lib.escape(snap_b['ticker'])}</span>"
+            f"<span style='font-size:0.72rem; font-weight:700; color:#F2EFE9; background:rgba(188,228,229,0.16); border:1px solid rgba(188,228,229,0.42); padding:2px 9px; border-radius:999px; white-space:nowrap; flex-shrink:0;'>{html_lib.escape(snap_b['accounting_standard'])} · {html_lib.escape(snap_b['latest_period'])}</span>"
+            "</div>"
+            f"<div style='font-size:0.84rem; color:#CFCAC0; margin-bottom:10px;'>{html_lib.escape(snap_b['company_name'])} · <span style='color:#9B968D;'>{html_lib.escape(snap_b['sector'])}</span></div>"
+            "<div style='display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:0.86rem; color:#F2EFE9; font-weight:700; margin-bottom:5px;'>"
+            f"<span>{_fmt_px(snap_b)}</span>"
+            f"<span style='white-space:nowrap;'>{html_lib.escape(snap_b['market_cap_str'])}</span>"
+            "</div>"
+            "<div style='display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:0.78rem; color:#9B968D;'>"
+            f"<span>{_fmt_mult(snap_b)}</span>"
+            f"<span style='white-space:nowrap;'>5D Skor: <b style='color:#BCE4E5;'>{comp_summary['score2']}/100</b></span>"
+            "</div>"
+            "</div>"
+            "</div>"
         )
+        st.markdown(hero_html, unsafe_allow_html=True)
 
         cmp_t1, cmp_t2, cmp_t3 = st.tabs([
             "5D Sağlık Radarı & 6A Göreli Getiri",

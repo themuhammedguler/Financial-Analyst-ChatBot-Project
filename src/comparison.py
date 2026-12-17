@@ -329,25 +329,34 @@ def extract_company_peer_snapshot(
     ttm = (kap.get("ttm") or {}) if kap else {}
     acct_std = str((kap or {}).get("accounting_standard") or qa.get("accounting_standard") or "TMS29").upper()
 
-    # Canlı F/K ve PD/DD (Yahoo -> Canlı Piyasa ÷ KAP TTM/Özkaynak -> Rapor fallback)
-    pe_val = mkt.get("pe_ratio")
-    pb_val = mkt.get("pb_ratio")
+    # Canlı F/K ve PD/DD: Önce doğrudan Canlı Piyasa Değeri ÷ Resmi KAP TTM/Özkaynak
+    # (Yahoo Finance'in THYAO/PGSUS gibi USD fonksiyonel şirketlerde USD defter değerini TL fiyatla bölüp
+    # 19x gibi hatalı PD/DD üretmesini engeller), KAP yoksa Yahoo / Rapor fallback'e düşer.
+    pe_val: Optional[float] = None
+    pb_val: Optional[float] = None
     raw_mcap = mkt.get("market_cap")
     if isinstance(raw_mcap, (int, float)) and math.isfinite(float(raw_mcap)) and float(raw_mcap) > 0 and kap:
         mcap_m = float(raw_mcap) / 1e6
-        if not (isinstance(pe_val, (int, float)) and pe_val > 0):
-            ttm_ni = ttm.get("net_income_million_tl")
-            if isinstance(ttm_ni, (int, float)) and ttm_ni > 0:
-                c_pe = mcap_m / float(ttm_ni)
-                if 0.5 <= c_pe <= 250.0:
-                    pe_val = round(c_pe, 2)
-        if not (isinstance(pb_val, (int, float)) and pb_val > 0):
-            eq_m = lm.get("equity") or lm.get("equity_total")
-            if isinstance(eq_m, (int, float)) and eq_m > 0:
-                c_pb = mcap_m / float(eq_m)
-                if 0.1 <= c_pb <= 50.0:
-                    pb_val = round(c_pb, 2)
+        ttm_ni = ttm.get("net_income_million_tl")
+        if not (isinstance(ttm_ni, (int, float)) and ttm_ni > 0):
+            ann_f = float(latest_p.get("annualize_factor") or 1.0)
+            raw_ni = lm.get("net_income")
+            if isinstance(raw_ni, (int, float)) and raw_ni > 0:
+                ttm_ni = float(raw_ni) * ann_f
+        if isinstance(ttm_ni, (int, float)) and ttm_ni > 0:
+            c_pe = mcap_m / float(ttm_ni)
+            if 0.5 <= c_pe <= 250.0:
+                pe_val = round(c_pe, 2)
+        eq_m = lm.get("equity") or lm.get("equity_total")
+        if isinstance(eq_m, (int, float)) and eq_m > 0:
+            c_pb = mcap_m / float(eq_m)
+            if 0.1 <= c_pb <= 50.0:
+                pb_val = round(c_pb, 2)
 
+    if not (isinstance(pe_val, (int, float)) and pe_val > 0):
+        pe_val = mkt.get("pe_ratio")
+    if not (isinstance(pb_val, (int, float)) and pb_val > 0):
+        pb_val = mkt.get("pb_ratio")
     if not (isinstance(pe_val, (int, float)) and pe_val > 0):
         pe_val = fallback_pe
     if not (isinstance(pb_val, (int, float)) and pb_val > 0):
