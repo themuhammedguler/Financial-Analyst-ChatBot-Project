@@ -28,6 +28,12 @@ logger = logging.getLogger(__name__)
 _BRIDGE_CACHE: Dict[str, tuple[float, Dict[str, Any]]] = {}
 _BRIDGE_TTL_SECONDS = 900.0  # 15 dk
 
+DEFAULT_FORECASTER_AUDIT_URL = (
+    "https://raw.githubusercontent.com/themuhammedguler/BIST-Trend-Forecaster/main/data/prediction_audit.json"
+)
+_AUDIT_LEDGER_CACHE: Dict[str, Any] = {"ts": 0.0, "by_ticker": {}}
+_AUDIT_LEDGER_TTL_SECONDS = 900.0  # 15 dk
+
 
 def _fetch_remote_forecaster(ticker: str, timeout: float = 3.5) -> Optional[Dict[str, Any]]:
     base_url = os.getenv("FORECASTER_API_URL", "").strip().rstrip("/")
@@ -41,6 +47,52 @@ def _fetch_remote_forecaster(ticker: str, timeout: float = 3.5) -> Optional[Dict
                 return data
     except Exception as exc:
         logger.debug("Forecaster uzak API yanıt vermedi (%s): %s", ticker, exc)
+    return None
+
+
+def _fetch_github_audit_prediction(ticker: str, timeout: float = 5.0) -> Optional[Dict[str, Any]]:
+    """
+    `BIST-Trend-Forecaster` reposunun her iş günü 18:30 TRT'de otomatik güncellediği
+    `data/prediction_audit.json` defterinden gerçek XGBoost/LightGBM/CatBoost ensemble
+    tahminini (0 sunucu, 0 gizli anahtar) çeker ve 15 dk bellekte önbellekler.
+    """
+    sym = (ticker or "").upper().replace(".IS", "").strip()
+    now = time.time()
+    if (now - float(_AUDIT_LEDGER_CACHE.get("ts", 0.0))) < _AUDIT_LEDGER_TTL_SECONDS and _AUDIT_LEDGER_CACHE.get("by_ticker"):
+        return _AUDIT_LEDGER_CACHE["by_ticker"].get(sym)
+
+    audit_url = os.getenv("FORECASTER_AUDIT_URL", DEFAULT_FORECASTER_AUDIT_URL).strip()
+    if not audit_url:
+        return None
+    try:
+        resp = requests.get(
+            audit_url,
+            headers={"User-Agent": "FinancialAnalyst-ForecasterBridge/1.0"},
+            timeout=timeout,
+        )
+        if resp.status_code != 200:
+            return None
+        rows = resp.json()
+        if not isinstance(rows, list):
+            return None
+        latest_by_ticker: Dict[str, Dict[str, Any]] = {}
+        for item in rows:
+            if not isinstance(item, dict):
+                continue
+            tk = str(item.get("ticker", "")).upper().replace(".IS", "").strip()
+            if not tk:
+                continue
+            prev = latest_by_ticker.get(tk)
+            curr_key = (str(item.get("date", "")), str(item.get("created_at", "")))
+            prev_key = (str(prev.get("date", "")), str(prev.get("created_at", ""))) if prev else ("", "")
+            if prev is None or curr_key >= prev_key:
+                latest_by_ticker[tk] = item
+        if latest_by_ticker:
+            _AUDIT_LEDGER_CACHE["ts"] = now
+            _AUDIT_LEDGER_CACHE["by_ticker"] = latest_by_ticker
+            return latest_by_ticker.get(sym)
+    except Exception as exc:
+        logger.debug("BIST-Trend-Forecaster GitHub audit defteri okunamadı: %s", exc)
     return None
 
 
@@ -71,15 +123,30 @@ def get_bidirectional_forecaster_signal(
         else:
             fund_sent = 0.0
 
-    # 2. Uzak BIST-Trend-Forecaster API denemesi
+    # 2. Katman 1: Uzak BIST-Trend-Forecaster REST API (FORECASTER_API_URL tanımlıysa)
     remote = _fetch_remote_forecaster(sym) if use_live_network else None
+    audit_pred = None if remote is not None else (_fetch_github_audit_prediction(sym) if use_live_network else None)
+
+    ml_signal_flag: Optional[int] = None
     if remote is not None:
         up_prob = float(remote.get("up_probability", 0.55))
         exp_ret = float(remote.get("expected_30d_return_pct", (up_prob - 0.5) * 20.0))
         source_label = "BIST-Trend-Forecaster API (Canlı)"
         tech_notes = str(remote.get("rationale") or "Uzak ML tahmin servisinden canlı alındı.")
+    elif audit_pred is not None and isinstance(audit_pred.get("prob"), (int, float)):
+        # Katman 2: BIST-Trend-Forecaster Günlük Otonom ML Ensemble Defteri (XGBoost/LightGBM/CatBoost)
+        up_prob = max(0.15, min(0.88, float(audit_pred["prob"])))
+        exp_ret = round((up_prob - 0.50) * 32.0, 1)
+        pred_date = str(audit_pred.get("date") or "-")
+        pred_dir = str(audit_pred.get("direction") or ("YÜKSELİŞ" if up_prob >= 0.5 else "DÜŞÜŞ"))
+        entry_px = audit_pred.get("entry_price")
+        if isinstance(audit_pred.get("signal"), int):
+            ml_signal_flag = int(audit_pred["signal"])
+        px_txt = f" · Ref. Fiyat: {float(entry_px):.2f} TL" if isinstance(entry_px, (int, float)) else ""
+        source_label = f"BIST-Trend-Forecaster ML Ensemble ({pred_date})"
+        tech_notes = f"ML Yön: {pred_dir} (Yükseliş Olasılığı: %{up_prob * 100.0:.1f}{px_txt})"
     else:
-        # 3. Yerleşik Deterministik Teknik Momentum & Trend Motoru
+        # Katman 3: BIST 30 dışı hisseler veya çevrimdışı mod için Yerel Teknik Motor (SMA/RSI)
         m = market_info
         if m is None and use_live_network:
             try:
@@ -129,7 +196,14 @@ def get_bidirectional_forecaster_signal(
         source_label = "Yerel Teknik Motor (SMA/RSI Fallback)"
         tech_notes = " · ".join(reasons) if reasons else "Nötr teknik momentum profili."
 
-    if up_prob >= 0.62:
+    if ml_signal_flag is not None:
+        if ml_signal_flag == 1 and up_prob >= 0.54:
+            trend_label = "Yükseliş Eğilimli (Bullish)"
+        elif ml_signal_flag == 0 and up_prob <= 0.46:
+            trend_label = "Düşüş / Zayıf Momentum (Bearish)"
+        else:
+            trend_label = "Yatay / Dengeli (Neutral)"
+    elif up_prob >= 0.62:
         trend_label = "Yükseliş Eğilimli (Bullish)"
     elif up_prob <= 0.42:
         trend_label = "Düşüş / Zayıf Momentum (Bearish)"
