@@ -14,7 +14,7 @@ modal setup
 Google Drive'daki `/MyDrive/AI/bist_finans_lora_weights` klasörünü bilgisayarına indir ve tek komutla yükle:
 
 ```powershell
-.\venv\Scripts\python.exe scripts/upload_lora_to_modal.py --lora-dir "C:\Downloads\bist_finans_lora_weights"
+.\venv\Scripts\python.exe scripts/training/upload_lora_to_modal.py --lora-dir "C:\Downloads\bist_finans_lora_weights"
 ```
 
 ## 3. API Anahtarını Gizli Kasa (Modal Secret) Olarak Tanımla

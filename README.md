@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="png/chatbot_avatar.png" alt="BIST Finansal Analist Asistanı Logo" width="130" />
+<img src="assets/chatbot_avatar.png" alt="BIST Finansal Analist Asistanı Logo" width="130" />
 
 # BIST Finansal Analist Asistanı
 
@@ -8,8 +8,8 @@
 [![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-38BDF8?logo=python&logoColor=white)](https://python.org)
 [![Models](https://img.shields.io/badge/LLM-MG%20LLM%20(Modal%20L4)%20%7C%20Gemini%203.5-BB7125)](deploy/modal_vllm_server.py)
 [![KAP XBRL](https://img.shields.io/badge/KAP%20XBRL-96%2F97%20High%20Confidence%20(2024--2026--9A)-7FA665)](data/kap_financials_master.json)
-[![Vector Store](https://img.shields.io/badge/FTS5%20%2B%20FAISS%20%2B%20BM25-Hybrid%20RAG-BCE4E5)](src/rag/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20ControlCenter%20Contract-009688?logo=fastapi&logoColor=white)](src/integration/api.py)
+[![Vector Store](https://img.shields.io/badge/FTS5%20%2B%20FAISS%20%2B%20BM25-Hybrid%20RAG-BCE4E5)](src/ai/rag/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20ControlCenter%20Contract-009688?logo=fastapi&logoColor=white)](src/services/api/server.py)
 [![CI](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/Tests-192%20Passing%20(incl.%20AppTest%20UI)-success?logo=pytest&logoColor=white)](tests/)
 [![Design](https://img.shields.io/badge/UI%20Palette-Sanzo%20Wada%20%23268-253122)](src/theme.py)
@@ -37,7 +37,7 @@
 | **Deterministik KAP XBRL Master (96/97 Yüksek Güven · 280 Dönem)** | `data/kap_fulltext_fts.db` üzerinden 2024-12A, 2025-12A, 2026-9A ve `2026-TTM` finansalları; `TMS 29` (Enflasyon Muhasebesi), `BDDK` (Mevduat & Katılım Bankacılığı) ve `SEDDK` (Sigorta) ayrımıyla sıfır halüsinasyonlu bilanço röntgeni. |
 | **Canlı BIST-Trend-Forecaster ML Ensemble Köprüsü** | `BIST-Trend-Forecaster` reposunun her iş günü 18:30 TRT'de güncellediği `data/prediction_audit.json` (XGBoost/LightGBM/CatBoost) tahminlerini sıfır sunucu ayarıyla çeker; disiplinli **Çeyrek-Kelly** tahsisi ve tek gerçek kaynaklı Hibrit Karar Kartı + 4 Sayfalık Yatırım Komitesi PDF/HTML bülteni üretir. |
 | **ControlCenter Gözlemlenebilirlik & Self-Heal Sözleşmesi** | Zero-PII / Zero-GPU-Wakeup `GET /health`, `GET /api/v1/observability/summary`, `[http_, rag_, llm_, kap_]` Prometheus `/metrics`, günlük `reports/health_snapshot.json` (`github_json_artifact`), HMAC-SHA256 imzalı GitHub Actions push webhook'ları ve auth korumalı `/api/v1/control/{reset-breakers,clear-cache}` aksiyonları. |
-| **Sanzo Wada Combination #268 Arayüz & Modüler Mimari** | *A Dictionary of Color Combinations* #268 (`Deep Slate Olive #253122`, `Raw Sienna #BB7125`, `Nile Blue #BCE4E5`, `Light Brown Drab #B59392`), Head-to-Head Rakip Kıyaslama Masası, TEFAS Fon Terminali, TCMB EVDS3 Makro Reel Getiri & Birleşik Portföy Risk Masası, `src/views/` modüler görünüm katmanı ve `AppTest` UI Smoke Testi. |
+| **Sanzo Wada Combination #268 Arayüz & 7 Katmanlı Clean Mimari** | *A Dictionary of Color Combinations* #268 (`Deep Slate Olive #253122`, `Raw Sienna #BB7125`, `Nile Blue #BCE4E5`, `Light Brown Drab #B59392`), Head-to-Head Rakip Kıyaslama Masası, TEFAS Fon Terminali, TCMB EVDS3 Makro Reel Getiri & Birleşik Portföy Risk Masası, 7 katmanlı `src/` mimarisi (`core`, `data_providers`, `domain`, `ai`, `reporting`, `services`, `ui`) ve 11/11 ekran `AppTest` UI Smoke Testi. |
 | **7/24 Telegram KAP & Fiyat Alarm Botu + LLMOps DPO Flywheel** | Pzt–Cum 09:00–19:00 her 30 dk otomatik KAP/fiyat/RSI taraması, P50/P95/TTFT telemetri, Canlı Trace Gezgini ve Unsloth `DPOTrainer` uyumlu PII-maskeli JSONL (opsiyonel Upstash bulut yedekli) dışa aktarım. |
 
 ---
@@ -81,42 +81,42 @@ flowchart TD
 
 ## 📂 Proje Dizin Yapısı
 
-```
+```text
 Financial-Analyst-ChatBot-Project/
-├── data/                                 # KAP Resmi PDF Raporları (2020-2024 Yıl Bazlı)
-├── vectorstore/
-│   └── db_faiss/                         # 1.100+ Chunk Vektör Veritabanı (FAISS & BM25)
-├── reports/                              # BIST 100 Hisseleri İçin Üretilmiş *_latest.json Raporları
-│   ├── THYAO_latest.json
-│   ├── AKBNK_latest.json
-│   ├── TUPRS_latest.json
-│   ├── ... (100 BIST 100 Şirketi)
-│   └── rag_benchmark_report.json         # Ragas / TruLens Kalite Karnesi
+├── app.py                                # Kök giriş noktası (HF Spaces / yerel çalıştırma)
+├── assets/                               # Tüm statik medya (hero.svg, chatbot_avatar.png)
+├── data/                                 # KAP XBRL Master, PDF arşiv & SFT/DPO veri setleri
+├── reports/                              # 97+ BIST 100 *_latest.json raporu & health_snapshot.json
+├── vectorstore/                          # FAISS & FTS5 hibrit indeksleri
+├── deploy/                               # Modal Serverless L4 vLLM sunucu & GPU Dockerfile
 ├── src/
-│   ├── config.py                         # Model adları, 100 hisse alias sözlüğü, ortam ayarları
-│   ├── app.py                            # Streamlit Terminal Arayüzü, Radar Grafiği & Canlı Sohbet
-│   ├── integration/                      # BIST-Trend-Forecaster Entegrasyon Modülü
-│   │   ├── models.py                     # Pydantic Şemaları (FundamentalReport, HybridSignal)
-│   │   ├── report_generator.py           # RAG Tabanlı Yapılandırılmış JSON Üretici
-│   │   └── api.py                        # FastAPI REST Uç Noktaları (Karar, Duygu & Temel Veri)
-│   ├── rag/                              # Gelişmiş RAG Çekirdek Motoru
-│   │   ├── engine.py                     # Hibrit Retriever, Model Fallback & Streaming Motoru
-│   │   ├── rewriter.py                   # Multi-turn Takip Sorusu Çözücü
-│   │   ├── guard.py                      # Halüsinasyon Savunma Katmanı (Hallucination Guard)
-│   │   ├── embeddings.py                 # Gemini Embeddings Sarmalayıcısı
-│   │   ├── parser.py                     # pypdfium2 Yüksek Hassasiyetli PDF Ayrıştırıcı
-│   │   └── ingestion.py                  # Chunking ve FAISS Boru Hattı
-│   └── data_collection/
-│       └── kap_downloader.py             # BIST 100 Otomatik KAP İndirme Modülü
+│   ├── app.py                            # Streamlit Cloud ana giriş noktası (orchestrator)
+│   ├── core/                             # Çekirdek altyapı (config, network, llm_provider, guardrails, auth, storage, utils)
+│   ├── data_providers/                   # Dış veri kaynakları (market_data, kap_feed, kap_downloader, fund_data, macro_data)
+│   ├── domain/                           # Saf finansal iş mantığı
+│   │   ├── financials/                   #   kap_xbrl_extractor, multi_period_xray
+│   │   ├── equity/                       #   dupont, earnings_surprise, dividend, comparison
+│   │   ├── market/                       #   heatmap, screener
+│   │   ├── macro/                        #   sensitivity, simulator
+│   │   └── portfolio/                    #   optimizer, risk_desk
+│   ├── ai/                               # Yapay zekâ motorları (rag/, agents/, tools/, evaluation/)
+│   ├── reporting/                        # PDF / HTML / Sohbet dışa aktarım (executive_report, committee_pdf, chat_export)
+│   ├── services/                         # Servisler (api/, alerts/, observability/)
+│   └── ui/                               # Sunum katmanı (theme.py, charts.py, views/)
 ├── scripts/
-│   ├── batch_generate_bist100_reports.py # 100 Şirket İçin Toplu Rapor Üretme Betiği
-│   └── index_recent.py                   # Raporları Otomatik İndeksleme Betiği
+│   ├── data/                             # KAP PDF hasat, XBRL çıkarım, rapor senkron & indeks
+│   ├── training/                         # SFT/DPO/TEFAS veri seti üretimi & Modal LoRA yükleme
+│   ├── ops/                              # 7/24 Alarm botu, ControlCenter probe & webhook, gateway
+│   └── eval/                             # Golden Regression Eval Gate & RAG kapsam doğrulama
 ├── tests/
-│   └── test_integration.py               # 25 Adet Kapsamlı Pytest Entegrasyon Testi
-├── requirements.txt                      # Optimize Edilmiş Python Bağımlılıkları
-├── Dockerfile                            # Çok Aşamalı Üretim İmajı
-├── docker-compose.yml                    # Streamlit + FastAPI Tek Tıkla Dağıtım
-└── README.md                             # Kurumsal Proje Dokümantasyonu
+│   ├── unit/                             # Saf birim testleri
+│   ├── integration/                      # FastAPI, ControlCenter, MLOps & veri hattı testleri
+│   └── ui/                               # 11/11 ekran Streamlit AppTest & grafik testleri
+├── requirements.txt                      # Üretim Python bağımlılıkları
+├── requirements-dev.txt                  # Geliştirme & test bağımlılıkları
+├── Dockerfile                            # Çok aşamalı Non-Root üretim imajı
+├── docker-compose.yml                    # Streamlit + FastAPI tek komutla dağıtım
+└── dvc.yaml                              # Tekrarlanabilir MLOps veri & eval hattı
 ```
 
 ---
@@ -158,7 +158,7 @@ GOOGLE_API_KEY="AIzaSy..."
 python -m streamlit run src/app.py
 
 # Ayrı bir terminalde FastAPI Entegrasyon Servisini Başlatma
-python -m uvicorn src.integration.api:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn src.services.api.server:app --host 0.0.0.0 --port 8000 --reload
 ```
 * **Streamlit Terminali:** `http://localhost:8501`
 * **FastAPI Swagger Docs:** `http://localhost:8000/docs`
@@ -176,7 +176,7 @@ BIST-Trend-Forecaster ve harici algoritmik ticaret servisleri için yüksek perf
 
 ```bash
 # API Servisini Başlatma
-python -m uvicorn src.integration.api:app --host 0.0.0.0 --port 8000
+python -m uvicorn src.services.api.server:app --host 0.0.0.0 --port 8000
 ```
 
 | Metot | Uç Nokta | Açıklama |
@@ -215,7 +215,7 @@ Sadece harici bir API sağlayıcısına (Google Gemini vb.) bağımlı kalmak ye
 ```mermaid
 flowchart LR
     subgraph DatasetPrep ["1. Finansal Veri Seti"]
-        D1["📊 BIST 100 KAP & Bilanço"] --> D2["⚙️ scripts/generate_bist_finetune_dataset.py"]
+        D1["📊 BIST 100 KAP & Bilanço"] --> D2["⚙️ scripts/training/generate_bist_finetune_dataset.py"]
         D2 --> D3["📄 data/finetune_bist_dataset.jsonl (500 Çift)"]
         D2 --> D4["📄 data/finetune_bist_sharegpt.jsonl"]
     end

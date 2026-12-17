@@ -17,7 +17,7 @@ if str(project_root) not in sys.path:
 
 import streamlit as st
 import pandas as pd
-from src.config import (
+from src.core.config import (
     ADVANCED_LLM_MODEL,
     FORECASTER_BASE_URL,
     REPORTS_DIR,
@@ -30,47 +30,47 @@ import importlib
 # - Normal menü tıklamalarında yalnızca `src/app.py` mtime'ına bakar (<0.02 ms, sıfır disk taraması).
 # - `git pull` / deploy algılandığında (veya önceki deploy'dan sys.modules'da kalmış modül varsa)
 #   import satırlarından ÖNCE `_reload_module_if_changed` ile değişen `src.*` modüllerini tazeler.
-# - `src.network` gibi süreç-geneli singleton (Circuit Breaker) tutan modüller ve pytest oturumu
+# - `src.core.network` gibi süreç-geneli singleton (Circuit Breaker) tutan modüller ve pytest oturumu
 #   asla reload edilmez (nesne kimliği bölünmesini önler).
 _HOT_RELOAD_MODULE_NAMES = (
-    "src.theme",
-    "src.market_data",
-    "src.kap_feed",
-    "src.llm_provider",
-    "src.rag.guard",
-    "src.rag.fts_store",
-    "src.rag.reranker",
-    "src.rag.table_aligner",
-    "src.rag.bulletin_builder",
-    "src.rag.engine",
-    "src.financials.kap_xbrl_extractor",
-    "src.financials.multi_period_xray",
-    "src.macro_data",
-    "src.portfolio_risk_desk",
-    "src.observability.ops_analytics",
-    "src.observability.health_contract",
-    "src.rag.stream_utils",
-    "src.rag.qualitative_cache",
-    "src.alerts.alert_engine",
-    "src.alerts.telegram_notifier",
-    "src.auth",
-    "src.committee_pdf",
-    "src.integration.forecaster_bridge",
-    "src.visualizations",
-    "src.comparison",
-    "src.portfolio",
-    "src.dupont_analysis",
-    "src.market_heatmap",
-    "src.screener",
-    "src.integration.report_generator",
-    "src.export_report",
-    "src.chat_export",
-    "src.views.health_view",
-    "src.views.llmops_view",
-    "src.views.comparison_view",
-    "src.views.screener_view",
-    "src.views.macro_view",
-    "src.views.kap_feed_view",
+    "src.ui.theme",
+    "src.data_providers.market_data",
+    "src.data_providers.kap_feed",
+    "src.core.llm_provider",
+    "src.ai.rag.guard",
+    "src.ai.rag.fts_store",
+    "src.ai.rag.reranker",
+    "src.ai.rag.table_aligner",
+    "src.ai.rag.bulletin_builder",
+    "src.ai.rag.engine",
+    "src.domain.financials.kap_xbrl_extractor",
+    "src.domain.financials.multi_period_xray",
+    "src.data_providers.macro_data",
+    "src.domain.portfolio.risk_desk",
+    "src.services.observability.ops_analytics",
+    "src.services.observability.health_contract",
+    "src.ai.rag.stream_utils",
+    "src.ai.rag.qualitative_cache",
+    "src.services.alerts.alert_engine",
+    "src.services.alerts.telegram_notifier",
+    "src.core.auth",
+    "src.reporting.committee_pdf",
+    "src.services.api.forecaster_bridge",
+    "src.ui.charts",
+    "src.domain.equity.comparison",
+    "src.domain.portfolio.optimizer",
+    "src.domain.equity.dupont",
+    "src.domain.market.heatmap",
+    "src.domain.market.screener",
+    "src.services.api.report_generator",
+    "src.reporting.executive_report",
+    "src.reporting.chat_export",
+    "src.ui.views.health_view",
+    "src.ui.views.llmops_view",
+    "src.ui.views.comparison_view",
+    "src.ui.views.screener_view",
+    "src.ui.views.macro_view",
+    "src.ui.views.kap_feed_view",
 )
 
 
@@ -124,54 +124,54 @@ def _sync_hot_reloaded_modules() -> None:
 _sync_hot_reloaded_modules()
 
 # Hafif çekirdek importlar (LangChain/FAISS/RAG motoru yalnızca sohbet veya rapor anında lazy-load edilir -> ~11 sn hızlı açılış!)
-from src.data_collection.kap_downloader import BIST_100_COMPANIES
-from src.integration.models import FundamentalReport
-from src.market_data import fetch_ticker_market_data, create_candlestick_chart
-from src.committee_pdf import generate_committee_pdf_bytes, generate_committee_html_bulletin
-from src.integration.forecaster_bridge import get_bidirectional_forecaster_signal
-from src.auth import (
+from src.data_providers.kap_downloader import BIST_100_COMPANIES
+from src.services.api.schemas import FundamentalReport
+from src.data_providers.market_data import fetch_ticker_market_data, create_candlestick_chart
+from src.reporting.committee_pdf import generate_committee_pdf_bytes, generate_committee_html_bulletin
+from src.services.api.forecaster_bridge import get_bidirectional_forecaster_signal
+from src.core.auth import (
     authenticate_user,
     create_guest_session,
     migrate_guest_data_to_user,
     register_user,
 )
-from src.kap_feed import get_recent_kap_disclosures
-from src.portfolio import analyze_portfolio, create_sector_donut_chart, create_portfolio_radar_chart
-from src.macro_data import (
+from src.data_providers.kap_feed import get_recent_kap_disclosures
+from src.domain.portfolio.optimizer import analyze_portfolio, create_sector_donut_chart, create_portfolio_radar_chart
+from src.data_providers.macro_data import (
     get_live_macro_snapshot,
     compute_real_return_metrics,
     convert_ohlcv_to_usd,
 )
-from src.portfolio_risk_desk import (
+from src.domain.portfolio.risk_desk import (
     analyze_unified_portfolio,
     create_efficient_frontier_chart,
     create_effective_exposure_chart,
     create_stress_test_bar_chart,
 )
-from src.user_storage import load_user_portfolio, save_user_portfolio
-from src.alerts.alert_engine import (
+from src.core.storage import load_user_portfolio, save_user_portfolio
+from src.services.alerts.alert_engine import (
     AlertRule,
     load_alert_rules,
     save_alert_rules,
     load_alert_state,
 )
-from src.alerts.telegram_notifier import (
+from src.services.alerts.telegram_notifier import (
     get_telegram_credentials,
     send_telegram_message,
     format_alert_telegram_html,
 )
-from src.dupont_analysis import calculate_dupont_model, calculate_altman_z_score, create_dupont_breakdown_chart
-from src.financials.multi_period_xray import (
+from src.domain.equity.dupont import calculate_dupont_model, calculate_altman_z_score, create_dupont_breakdown_chart
+from src.domain.financials.multi_period_xray import (
     build_multi_period_xray,
     create_multi_period_profitability_chart,
     create_balance_sheet_leverage_chart,
 )
-from src.market_heatmap import get_heatmap_dataset
-from src.screener import build_screener_universe
-from src.earnings_surprise import analyze_earnings_surprise, create_growth_comparison_chart
-from src.dividend_analysis import calculate_dividend_metrics, create_dividend_chart
-from src.macro_sensitivity import analyze_macro_sensitivity, create_sensitivity_tornado_chart
-from src.user_storage import (
+from src.domain.market.heatmap import get_heatmap_dataset
+from src.domain.market.screener import build_screener_universe
+from src.domain.equity.earnings_surprise import analyze_earnings_surprise, create_growth_comparison_chart
+from src.domain.equity.dividend import calculate_dividend_metrics, create_dividend_chart
+from src.domain.macro.sensitivity import analyze_macro_sensitivity, create_sensitivity_tornado_chart
+from src.core.storage import (
     load_watchlist,
     add_to_watchlist,
     remove_from_watchlist,
@@ -181,30 +181,30 @@ from src.user_storage import (
     load_model_settings,
     save_model_settings,
 )
-from src.chat_export import (
+from src.reporting.chat_export import (
     export_chat_history_markdown,
     export_chat_history_html,
     export_chat_history_pdf,
     resolve_export_ticker_scope,
 )
-from src.visualizations import (
+from src.ui.charts import (
     create_dupont_sankey_chart,
     create_fund_spider_chart,
     create_fund_comparison_charts,
     detect_visualizable_fund_codes_from_text,
 )
-from src.fund_data import TEFAS_FUND_CATALOG, get_fund_categories, list_catalog_funds
-from src.agents.fund_agent import FundQuantAgent
-from src.guardrails import validate_financial_output, validate_user_input
-from src.observability.telemetry import (
+from src.data_providers.fund_data import TEFAS_FUND_CATALOG, get_fund_categories, list_catalog_funds
+from src.ai.agents.fund_agent import FundQuantAgent
+from src.core.guardrails import validate_financial_output, validate_user_input
+from src.services.observability.telemetry import (
     generate_trace_id,
     record_inference_event,
     record_user_feedback,
 )
 
 # --- CHATBOT LOGO VE AVATAR YAPILANDIRMASI ---
-AVATAR_ORIGINAL_PATH = project_root / "png" / "Chatbot_avatar_logo_design_ae724d6f.jpg"
-AVATAR_SQUARE_PATH = project_root / "png" / "chatbot_avatar.png"
+AVATAR_ORIGINAL_PATH = project_root / "assets" / "chatbot_avatar_source.jpg"
+AVATAR_SQUARE_PATH = project_root / "assets" / "chatbot_avatar.png"
 
 def get_circular_image(img: Image.Image) -> Image.Image:
     """Görseli dairesel formatta kırparak köşelerini tamamen şeffaf (RGBA) yapar."""
@@ -271,7 +271,7 @@ st.set_page_config(
 # --- DEEP-LINKING (URL QUERY PARAMS DESTEĞİ - 1. ADIM) ---
 query_params = st.query_params
 if str(query_params.get("mode", "")).strip().lower() == "health":
-    from src.views.health_view import render_health_diagnostic_view
+    from src.ui.views.health_view import render_health_diagnostic_view
 
     render_health_diagnostic_view()
     st.stop()
@@ -836,8 +836,8 @@ def get_vectorstore_version() -> str:
     idx_p = Path("vectorstore/db_faiss/index.faiss")
     fts_p = project_root / "data" / "kap_fulltext_fts.db"
     fts_gz = project_root / "data" / "kap_fulltext_fts.db.gz"
-    eng_p = project_root / "src" / "rag" / "engine.py"
-    grd_p = project_root / "src" / "rag" / "guard.py"
+    eng_p = project_root / "src" / "ai" / "rag" / "engine.py"
+    grd_p = project_root / "src" / "ai" / "rag" / "guard.py"
     llm_p = project_root / "src" / "llm_provider.py"
     idx_m = idx_p.stat().st_mtime if idx_p.exists() else 0.0
     fts_m = fts_p.stat().st_mtime if fts_p.exists() else (fts_gz.stat().st_mtime if fts_gz.exists() else 0.0)
@@ -854,7 +854,7 @@ def load_rag_engine(
     api_key: Optional[str] = None,
     vs_version: str = ""
 ):
-    from src.rag.engine import FinancialRAGEngine
+    from src.ai.rag.engine import FinancialRAGEngine
     return FinancialRAGEngine(
         model_name=model_choice,
         provider=provider,
@@ -864,7 +864,7 @@ def load_rag_engine(
 
 @st.cache_resource(show_spinner=False)
 def load_report_generator():
-    from src.integration.report_generator import FundamentalReportGenerator
+    from src.services.api.report_generator import FundamentalReportGenerator
     return FundamentalReportGenerator()
 
 
@@ -875,7 +875,7 @@ def _resolve_multiples_lazy(ticker: str, report: Optional[FundamentalReport] = N
     pb = getattr(report.key_metrics, "pb_ratio", None) if report and report.key_metrics else None
     if pe is not None and pb is not None:
         return round(float(pe), 2), round(float(pb), 2)
-    from src.integration.report_generator import resolve_valuation_multiples
+    from src.services.api.report_generator import resolve_valuation_multiples
     return resolve_valuation_multiples(sym, report)
 
 
@@ -973,7 +973,7 @@ def _render_auth_dialog() -> None:
 @st.cache_data(ttl=60, show_spinner=False)
 def get_cached_mg_llm_status(base_url: Optional[str], breaker_epoch: int = 0) -> Dict[str, Any]:
     """MG LLM /health durumunu 60 sn önbellekli ve 1.5 sn kısa timeout ile sorgular (404 devre kesicisi anında geçersiz kılar)."""
-    from src.llm_provider import LLMProviderHub
+    from src.core.llm_provider import LLMProviderHub
 
     return LLMProviderHub.get_mg_llm_schedule_status(
         base_url=base_url,
@@ -1350,7 +1350,7 @@ with st.sidebar:
     active_module = st.session_state.active_module
 
     # 2. MODEL VE ÇIKARIM YÖNETİMİ (Anlık Menü Geçişi: Yalnızca AI Analist Terminali + MG LLM'de 60 sn önbellekli /health)
-    from src.llm_provider import LLMProviderHub, MG_LLM_MODEL_ID
+    from src.core.llm_provider import LLMProviderHub, MG_LLM_MODEL_ID
     saved_model_cfg = load_model_settings()
     MODEL_DISPLAY_OPTIONS = ["MG LLM", "Gemini 3.5 Flash"]
 
@@ -2334,7 +2334,7 @@ elif active_module == "Fiyat & Mum Grafiği":
 
 # --- 3. SEKME: ÇİFT ŞİRKET KIYASLAMA (HEAD-TO-HEAD RAKİP ANALİZ MASASI — SANZO WADA #268) ---
 elif active_module == "Çift Şirket Kıyaslama":
-    from src.views.comparison_view import render_peer_comparison_view
+    from src.ui.views.comparison_view import render_peer_comparison_view
 
     render_peer_comparison_view(
         active_ticker=active_ticker,
@@ -2521,7 +2521,7 @@ elif active_module == "TEFAS Fon Terminali":
 
 # --- 3.5 SEKME: MAKRO 'WHAT-IF' ŞOK & BİLANÇO STRES TESTİ SİMÜLATÖRÜ ---
 elif active_module == "Makro What-If Simülatörü":
-    from src.views.macro_view import render_macro_whatif_view
+    from src.ui.views.macro_view import render_macro_whatif_view
 
     render_macro_whatif_view(
         active_ticker=active_ticker,
@@ -2760,7 +2760,7 @@ elif active_module == "Portföy Risk Simülatörü":
 
 # --- 5. SEKME: PİYASA ISI HARİTASI & BIST SCREENER ---
 elif active_module == "Piyasa Haritası & Screener":
-    from src.views.screener_view import render_market_heatmap_and_screener_view
+    from src.ui.views.screener_view import render_market_heatmap_and_screener_view
 
     render_market_heatmap_and_screener_view(
         get_cached_heatmap_fn=get_cached_heatmap_dataset,
@@ -2771,7 +2771,7 @@ elif active_module == "Piyasa Haritası & Screener":
 
 # --- 6. SEKME: CANLI KAP BİLDİRİMLERİ ---
 elif active_module == "Canlı KAP Akışı & Radar":
-    from src.views.kap_feed_view import render_kap_feed_view
+    from src.ui.views.kap_feed_view import render_kap_feed_view
 
     render_kap_feed_view(get_cached_kap_fn=get_cached_kap_disclosures)
 
@@ -2870,8 +2870,8 @@ elif active_module == "İzleme Listesi & Not Defteri":
 
     with wl_tab_alerts:
         tg_tok, tg_cid = get_telegram_credentials()
-        from src.alerts.alert_engine import is_alert_cloud_sync_enabled
-        from src.user_storage import (
+        from src.services.alerts.alert_engine import is_alert_cloud_sync_enabled
+        from src.core.storage import (
             export_user_workspace_backup,
             import_user_workspace_backup,
             is_persistent_cloud_db_active,
@@ -3123,7 +3123,7 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
     st.markdown(f"#### {active_ticker} 2020–2026 Çoklu Yıl Finansal Trend Evrimi & Projeksiyon Tablosu")
     st.caption("2020–2024 KAP gerçekleşen mali verileri ve 2025T–2026T ileriye dönük analist projeksiyon serisi.")
     try:
-        from src.tools.financial_tools import tool_get_multiyear_trend
+        from src.ai.tools.financial_tools import tool_get_multiyear_trend
         trend_res = tool_get_multiyear_trend(active_ticker, start_year=2020, end_year=2026)
         t_c1, t_c2, t_c3 = st.columns(3)
         t_c1.metric("Analiz Ufku", "2020 – 2026 (7 Yıl)")
@@ -3178,6 +3178,6 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
 
 # --- 9. SEKME: CANLI LLMOPS KONTROL MERKEZİ & DPO FLYWHEEL (PLAN 06 — MODÜLER VIEW) ---
 elif active_module == "LLMOps & DPO Merkezi":
-    from src.views.llmops_view import render_llmops_dpo_view
+    from src.ui.views.llmops_view import render_llmops_dpo_view
 
     render_llmops_dpo_view(render_clean_plotly_chart)

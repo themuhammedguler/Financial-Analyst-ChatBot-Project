@@ -30,7 +30,7 @@ jobs:
         env:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY || 'dummy_test_key_for_ci' }}
         run: |
-          python scripts/eval_regression_gate.py --min-score 0.85 --report-out reports/weekly_eval_gate.json
+          python scripts/eval/eval_regression_gate.py --min-score 0.85 --report-out reports/weekly_eval_gate.json
 
       - name: Upload Weekly MLOps Eval Report Artifact
         uses: actions/upload-artifact@v4
@@ -41,7 +41,7 @@ jobs:
       - name: Refresh ControlCenter Health Snapshot
         if: always()
         run: |
-          python scripts/controlcenter_health_probe.py --output reports/health_snapshot.json
+          python scripts/ops/controlcenter_health_probe.py --output reports/health_snapshot.json
 
       - name: Notify ControlCenter (HMAC-SHA256 Push & Heartbeat Reset)
         if: always()
@@ -50,7 +50,7 @@ jobs:
           CONTROLCENTER_WEBHOOK_SECRET: ${{ secrets.CONTROLCENTER_WEBHOOK_SECRET }}
           JOB_STATUS: ${{ job.status }}
         run: |
-          python scripts/notify_controlcenter.py \
+          python scripts/ops/notify_controlcenter.py \
             --project-id financial-analyst-chatbot \
             --workflow scheduled_data_refresh.yml \
             --conclusion "$JOB_STATUS" \

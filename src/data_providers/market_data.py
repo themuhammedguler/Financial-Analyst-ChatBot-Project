@@ -1,0 +1,364 @@
+"""Borsa İstanbul Canlı Piyasa ve Fiyat Grafiği Modülü.
+
+Bu modül, Yahoo Finance (BIST .IS sembolleri) üzerinden hisse senetlerinin
+anlık fiyatlarını, piyasa değerini, değerleme rasyolarını (F/K, PD/DD),
+teknik hareketli ortalamalarını (SMA 20/50/200) ve RSI göstergesini çeker;
+Plotly tabanlı kurumsal karanlık temalı interaktif Mum Grafiği (Candlestick) üretir.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Dict, Any, Optional, Tuple
+import pandas as pd
+import numpy as np
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+from src.core.network import ensure_ascii_ca_bundle
+
+logger = logging.getLogger(__name__)
+
+# BIST Resmi Ödenmiş Sermaye (Hisse Adedi) Yedek Tablosu
+# Yahoo Finance .info ucu bulut sunucularında hız sınırına takıldığında
+# Canlı Fiyat × Ödenmiş Sermaye ile anlık Piyasa Değeri hesaplar ("Veri Yok" düşüşünü önler).
+BIST_PAID_IN_SHARES: Dict[str, int] = {
+    "THYAO": 1_380_000_000,
+    "ASELS": 4_560_000_000,
+    "AKBNK": 5_200_000_000,
+    "GARAN": 4_200_000_000,
+    "ISCTR": 25_000_000_000,
+    "YKBNK": 8_447_051_284,
+    "HALKB": 7_184_778_050,
+    "VAKBN": 9_915_921_523,
+    "TSKB": 2_800_000_000,
+    "ALBRK": 2_500_000_000,
+    "TUPRS": 1_926_795_598,
+    "EREGL": 7_000_000_000,
+    "PGSUS": 500_000_000,
+    "TAVHL": 363_281_250,
+    "BIMAS": 607_200_000,
+    "MGROS": 181_054_233,
+    "SOKM": 593_290_008,
+    "KCHOL": 2_535_898_050,
+    "SAHOL": 2_100_375_969,
+    "DOHOL": 2_616_938_288,
+    "AGHOL": 243_534_518,
+    "TKFEN": 370_000_000,
+    "FROTO": 350_910_000,
+    "TOASO": 500_000_000,
+    "DOAS": 220_000_000,
+    "TTRAK": 100_067_000,
+    "OTKAR": 120_000_000,
+    "ARCLK": 675_728_205,
+    "VESTL": 335_456_275,
+    "SISE": 3_063_214_056,
+    "TCELL": 2_200_000_000,
+    "TTKOM": 3_500_000_000,
+    "ENKAI": 6_000_000_000,
+    "SASA": 43_815_615_360,
+    "HEKTS": 8_430_000_000,
+    "PETKM": 2_534_400_000,
+    "ASTOR": 998_000_000,
+    "ALARK": 435_000_000,
+    "EKGYO": 3_800_000_000,
+    "KRDMD": 1_140_226_145,
+    "GUBRF": 334_000_000,
+    "OYAKC": 4_861_655_783,
+    "CIMSA": 945_591_494,
+    "ULKER": 369_275_855,
+    "AEFES": 592_105_263,
+    "CCOLA": 2_798_079_010,
+    "BRSAN": 141_750_000,
+    "KONTR": 650_000_000,
+    "ENJSA": 1_181_068_967,
+    "AKSEN": 1_226_340_000,
+}
+
+
+def _format_market_cap_tl(raw_mcap: float) -> str:
+    """TL bazlı piyasa değerini Milyar / Milyon TL formatında okunaklı metne çevirir."""
+    if raw_mcap >= 1e9:
+        return f"{raw_mcap / 1e9:.2f} Milyar TL"
+    return f"{raw_mcap / 1e6:.1f} Milyon TL"
+
+
+def calculate_rsi(series: pd.Series, period: int = 14) -> pd.Series:
+    """Göreceli Güç Endeksi (RSI) hesaplar."""
+    delta = series.diff()
+    gain = (delta.where(delta > 0, 0)).rolling(window=period).mean()
+    loss = (-delta.where(delta < 0, 0)).rolling(window=period).mean()
+    rs = gain / (loss + 1e-9)
+    return 100 - (100 / (1 + rs))
+
+
+def fetch_ticker_market_data(
+    ticker: str,
+    period: str = "1y"
+) -> Tuple[Optional[pd.DataFrame], Dict[str, Any]]:
+    """
+    Belirtilen BIST hissesi için Yahoo Finance'den geçmiş fiyat serisini ve piyasa metriklerini çeker.
+    """
+    ensure_ascii_ca_bundle()
+    import yfinance as yf
+
+    clean_sym = ticker.upper().replace(".IS", "").strip()
+    norm_sym = f"{clean_sym}.IS"
+
+    metrics: Dict[str, Any] = {
+        "ticker": clean_sym,
+        "symbol": norm_sym,
+        "current_price": None,
+        "previous_close": None,
+        "change_val": None,
+        "change_pct": None,
+        "day_low": None,
+        "day_high": None,
+        "fifty_two_week_low": None,
+        "fifty_two_week_high": None,
+        "volume": None,
+        "market_cap_str": "Veri Yok",
+        "pe_ratio": None,
+        "pb_ratio": None,
+        "rsi_14": None,
+        "sma_50": None,
+        "sma_200": None,
+        "status": "ok"
+    }
+
+    try:
+        t = yf.Ticker(norm_sym)
+        df = t.history(period=period)
+        if df is None or df.empty:
+            metrics["status"] = "no_data"
+            return None, metrics
+
+        # İndeksi datetime formatına garanti et ve boş/NaN kapanış satırlarını (seans öncesi/gece yarısı) temizle
+        df.index = pd.to_datetime(df.index)
+        if "Close" in df.columns:
+            df = df.dropna(subset=["Close"])
+        if df.empty:
+            metrics["status"] = "no_data"
+            return None, metrics
+
+        # Teknik göstergeler
+        df["SMA20"] = df["Close"].rolling(window=20).mean()
+        df["SMA50"] = df["Close"].rolling(window=50).mean()
+        df["SMA200"] = df["Close"].rolling(window=200).mean()
+        df["RSI"] = calculate_rsi(df["Close"], 14)
+
+        # Son gün değerleri
+        last_row = df.iloc[-1]
+        prev_close = df["Close"].iloc[-2] if len(df) > 1 else last_row["Close"]
+        curr_price = float(last_row["Close"])
+        change_val = curr_price - float(prev_close)
+        change_pct = (change_val / float(prev_close)) * 100 if prev_close else 0.0
+
+        metrics["current_price"] = curr_price
+        metrics["previous_close"] = float(prev_close)
+        metrics["change_val"] = change_val
+        metrics["change_pct"] = change_pct
+        metrics["day_low"] = float(last_row["Low"])
+        metrics["day_high"] = float(last_row["High"])
+        metrics["volume"] = int(last_row["Volume"])
+
+        # 52 Haftalık aralık
+        metrics["fifty_two_week_low"] = float(df["Low"].min())
+        metrics["fifty_two_week_high"] = float(df["High"].max())
+
+        # Son RSI ve SMA değerleri
+        metrics["rsi_14"] = float(df["RSI"].dropna().iloc[-1]) if not df["RSI"].dropna().empty else None
+        metrics["sma_50"] = float(df["SMA50"].dropna().iloc[-1]) if not df["SMA50"].dropna().empty else None
+        metrics["sma_200"] = float(df["SMA200"].dropna().iloc[-1]) if not df["SMA200"].dropna().empty else None
+
+        # Ticker info + fast_info + resmi ödenmiş sermaye (4 katmanlı Piyasa Değeri şelalesi)
+        info: Dict[str, Any] = {}
+        try:
+            info = getattr(t, "info", {}) or {}
+        except Exception as info_exc:
+            logger.debug(f"Yahoo .info erişilemedi ({clean_sym}), fast_info/sermaye yedeği kullanılıyor: {info_exc}")
+
+        fast_info: Dict[str, Any] = {}
+        try:
+            fi_obj = getattr(t, "fast_info", None)
+            if fi_obj is not None:
+                fast_info = {
+                    "market_cap": fi_obj.get("market_cap") if hasattr(fi_obj, "get") else getattr(fi_obj, "market_cap", None),
+                    "shares": fi_obj.get("shares") if hasattr(fi_obj, "get") else getattr(fi_obj, "shares", None),
+                }
+        except Exception:
+            pass
+
+        raw_mcap = info.get("marketCap") or fast_info.get("market_cap")
+        if not (isinstance(raw_mcap, (int, float)) and raw_mcap > 0):
+            shares = info.get("sharesOutstanding") or fast_info.get("shares") or BIST_PAID_IN_SHARES.get(clean_sym)
+            if isinstance(shares, (int, float)) and shares > 0 and curr_price > 0:
+                raw_mcap = float(curr_price) * float(shares)
+
+        if isinstance(raw_mcap, (int, float)) and raw_mcap > 0:
+            metrics["market_cap"] = float(raw_mcap)
+            metrics["market_cap_str"] = _format_market_cap_tl(float(raw_mcap))
+
+        pe = info.get("trailingPE") or info.get("forwardPE")
+        if isinstance(pe, (int, float)) and pe > 0:
+            metrics["pe_ratio"] = round(float(pe), 2)
+
+        pb = info.get("priceToBook")
+        if isinstance(pb, (int, float)) and pb > 0:
+            metrics["pb_ratio"] = round(float(pb), 2)
+
+        return df, metrics
+
+    except Exception as e:
+        logger.error(f"Piyasa verisi çekilirken hata ({ticker}): {e}")
+        metrics["status"] = "error"
+        metrics["error"] = str(e)
+        return None, metrics
+
+
+def create_candlestick_chart(
+    df: pd.DataFrame,
+    ticker: str,
+    company_name: str
+) -> go.Figure:
+    """
+    Fiyat mumları, hareketli ortalamalar ve işlem hacmini içeren interaktif Plotly grafiği üretir.
+    """
+    fig = make_subplots(
+        rows=2,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.04,
+        row_heights=[0.75, 0.25],
+        specs=[[{"secondary_y": False}], [{"secondary_y": False}]]
+    )
+
+    # 1. Mum Grafiği (Candlestick)
+    fig.add_trace(
+        go.Candlestick(
+            x=df.index,
+            open=df["Open"],
+            high=df["High"],
+            low=df["Low"],
+            close=df["Close"],
+            name="Fiyat",
+            increasing_line_color="#7FA665",  # Zümrüt Yeşili
+            increasing_fillcolor="#7FA665",
+            decreasing_line_color="#C85A4A",  # Kırmızı
+            decreasing_fillcolor="#C85A4A",
+        ),
+        row=1, col=1
+    )
+
+    # 2. Hareketli Ortalamalar (SMA)
+    if "SMA20" in df.columns:
+        fig.add_trace(
+            go.Scatter(
+                x=df.index, y=df["SMA20"],
+                mode="lines", name="SMA 20",
+                line=dict(color="#D68C45", width=1.4)  # Camgöbeği
+            ),
+            row=1, col=1
+        )
+    if "SMA50" in df.columns:
+        fig.add_trace(
+            go.Scatter(
+                x=df.index, y=df["SMA50"],
+                mode="lines", name="SMA 50",
+                line=dict(color="#D49B4B", width=1.6)  # Kehribar
+            ),
+            row=1, col=1
+        )
+    if "SMA200" in df.columns:
+        fig.add_trace(
+            go.Scatter(
+                x=df.index, y=df["SMA200"],
+                mode="lines", name="SMA 200 (Ana Trend)",
+                line=dict(color="#B59392", width=1.8, dash="dot")  # Mor
+            ),
+            row=1, col=1
+        )
+
+    # 3. İşlem Hacmi (Volume)
+    colors = [
+        "#7FA665" if c >= o else "#C85A4A"
+        for c, o in zip(df["Close"], df["Open"])
+    ]
+    fig.add_trace(
+        go.Bar(
+            x=df.index,
+            y=df["Volume"],
+            name="Hacim",
+            marker=dict(color=colors, opacity=0.75),
+        ),
+        row=2, col=1
+    )
+
+    # Düzen ve Kurumsal Dark Tema (Başlık, Range Butonları, Alt Lejant ve Araç Çubuğu Sıfır Çakışma)
+    fig.update_layout(
+        title=dict(
+            text=f"<b>{company_name} ({ticker})</b> Fiyat & Hacim Grafiği",
+            font=dict(size=15, color="#F2EFE9", family="Inter, sans-serif"),
+            x=0.01,
+            xanchor="left",
+            y=0.98,
+            yanchor="top",
+        ),
+        paper_bgcolor="#111611",
+        plot_bgcolor="#161C15",
+        font=dict(color="#9B968D"),
+        dragmode="pan",
+        showlegend=True,
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.14,
+            xanchor="center",
+            x=0.5,
+            bgcolor="rgba(13, 20, 34, 0.85)",
+            bordercolor="#2D392A",
+            borderwidth=1,
+            font=dict(size=11, color="#CFCAC0"),
+        ),
+        margin=dict(l=45, r=55, t=105, b=72),
+        height=560,
+        xaxis=dict(
+            gridcolor="rgba(37, 49, 34, 0.6)",
+            showgrid=True,
+            rangeslider=dict(visible=False),
+            rangeselector=dict(
+                x=0.0,
+                xanchor="left",
+                y=1.03,
+                yanchor="bottom",
+                buttons=[
+                    dict(count=1, label="1 Ay", step="month", stepmode="backward"),
+                    dict(count=3, label="3 Ay", step="month", stepmode="backward"),
+                    dict(count=6, label="6 Ay", step="month", stepmode="backward"),
+                    dict(count=1, label="1 Yıl", step="year", stepmode="backward"),
+                    dict(step="all", label="Tümü")
+                ],
+                bgcolor="#2D392A",
+                activecolor="#BB7125",
+                font=dict(color="#F2EFE9", size=10.5)
+            )
+        ),
+        xaxis2=dict(
+            gridcolor="rgba(37, 49, 34, 0.6)",
+            showgrid=True
+        ),
+        yaxis=dict(
+            title="Fiyat (TL)",
+            gridcolor="rgba(37, 49, 34, 0.6)",
+            showgrid=True,
+            side="right"
+        ),
+        yaxis2=dict(
+            title="Hacim",
+            gridcolor="rgba(37, 49, 34, 0.3)",
+            showgrid=True,
+            side="right"
+        ),
+    )
+
+    return fig

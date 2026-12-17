@@ -31,7 +31,7 @@ jobs:
           pip install ruff bandit
 
       - name: Ruff Syntax & Critical Bug Check
-        run: ruff check src/ tests/ scripts/eval_regression_gate.py --select E9,F63,F7,F82
+        run: ruff check src/ tests/ scripts/eval/eval_regression_gate.py --select E9,F63,F7,F82
 
       - name: Bandit SAST Security Scan (High Severity Gate)
         run: bandit -r src/ -lll -q
@@ -71,7 +71,7 @@ jobs:
         env:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY || 'dummy_test_key_for_ci' }}
         run: |
-          python scripts/eval_regression_gate.py --min-score 0.85
+          python scripts/eval/eval_regression_gate.py --min-score 0.85
 
   docker-build-and-publish:
     name: Multi-Stage Non-Root Docker Build & GHCR Publish

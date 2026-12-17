@@ -8,23 +8,23 @@
 
 stages:
   generate_dataset:
-    cmd: python scripts/generate_bist_finetune_dataset.py
+    cmd: python scripts/training/generate_bist_finetune_dataset.py
     deps:
-      - scripts/generate_bist_finetune_dataset.py
-      - src/agents/quant_agent.py
-      - src/dupont_analysis.py
-      - src/macro_simulator.py
+      - scripts/training/generate_bist_finetune_dataset.py
+      - src/ai/agents/quant_agent.py
+      - src/domain/equity/dupont.py
+      - src/domain/macro/simulator.py
     outs:
       - data/finetune_bist_dataset.jsonl
       - data/finetune_bist_sharegpt.jsonl
       - data/finetune_bist_dpo.jsonl
 
   eval_regression_gate:
-    cmd: python scripts/eval_regression_gate.py --min-score 0.85 --report-out reports/eval_gate_latest.json
+    cmd: python scripts/eval/eval_regression_gate.py --min-score 0.85 --report-out reports/eval_gate_latest.json
     deps:
-      - scripts/eval_regression_gate.py
-      - src/agents/quant_agent.py
-      - src/guardrails.py
+      - scripts/eval/eval_regression_gate.py
+      - src/ai/agents/quant_agent.py
+      - src/core/guardrails.py
       - data/finetune_bist_dataset.jsonl
       - data/finetune_bist_dpo.jsonl
     metrics:

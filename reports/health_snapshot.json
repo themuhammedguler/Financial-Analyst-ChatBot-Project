@@ -1,36 +1,33 @@
 {
   "status": "ok",
   "service": "financial-analyst-chatbot",
-  "version": "2.3.0+929a041",
-  "created_at": "2026-12-17T11:28:43.697446Z",
-  "checked_at": "2026-12-17T11:28:43.697446Z",
+  "version": "2.3.0+dffec0b",
+  "created_at": "2026-12-17T23:04:47.217854Z",
+  "checked_at": "2026-12-17T23:04:47.217854Z",
   "data_cutoff_date": "2026-12-17",
   "summary": {
-    "healthy": 15,
+    "healthy": 14,
     "degraded": 0,
-    "offline": 2,
+    "offline": 0,
     "error": 0,
-    "total": 17,
-    "health_score_pct": 88.2
+    "total": 14,
+    "health_score_pct": 100.0
   },
   "dependencies": {
     "kap_xbrl_master": "ok",
     "fundamental_reports": "ok",
     "hot_faiss": "ok",
-    "kap_fts5": "standby",
-    "mg_llm": "offline",
-    "gemini_api": "offline",
+    "kap_fts5": "ok",
+    "mg_llm": "standby",
+    "gemini_api": "ok",
     "telegram_bot": "ok",
     "tcmb_evds3": "ok",
     "qualitative_cache": "ok",
-    "telemetry_db": "standby",
+    "telemetry_db": "ok",
     "yahoo_breaker": "ok",
     "tefas_breaker": "ok",
     "kap_breaker": "ok",
-    "tcmb_breaker": "ok",
-    "live_yahoo_finance": "ok",
-    "live_kap_portal": "ok",
-    "live_streamlit_cloud": "ok"
+    "tcmb_breaker": "ok"
   },
   "components": [
     {
@@ -38,7 +35,7 @@
       "name": "KAP XBRL Master Finansallar",
       "status": "ok",
       "critical": true,
-      "detail": "95/97 yüksek güven (280 dönem)"
+      "detail": "96/97 yüksek güven (280 dönem)"
     },
     {
       "id": "fundamental_reports",
@@ -57,23 +54,23 @@
     {
       "id": "kap_fts5",
       "name": "KAP FTS5 Tam-Metin Arşivi",
-      "status": "standby",
+      "status": "ok",
       "critical": false,
-      "detail": "CDN lazy-load modunda (ilk sorguda iner)"
+      "detail": "182.0 MB tam-metin indeksi aktif"
     },
     {
       "id": "mg_llm",
       "name": "MG LLM Çıkarım Motoru",
-      "status": "offline",
+      "status": "standby",
       "critical": false,
-      "detail": "MG_LLM_MODAL_URL / GATEWAY_URL tanımlı değil (Gemini yedeği aktif)"
+      "detail": "Modal Serverless L4 (İstek anında uyanır · Boşta $0)"
     },
     {
       "id": "gemini_api",
       "name": "Gemini LLM Sağlayıcısı",
-      "status": "offline",
+      "status": "ok",
       "critical": false,
-      "detail": "GOOGLE_API_KEY ortam değişkeni yok"
+      "detail": "GOOGLE_API_KEY yapılandırıldı"
     },
     {
       "id": "telegram_bot",
@@ -99,9 +96,9 @@
     {
       "id": "telemetry_db",
       "name": "Telemetri & DPO SQLite (WAL)",
-      "status": "standby",
+      "status": "ok",
       "critical": false,
-      "detail": "İlk sorguda otomatik oluşturulacak"
+      "detail": "32.0 KB aktif"
     },
     {
       "id": "yahoo_breaker",
@@ -130,42 +127,18 @@
       "status": "ok",
       "critical": false,
       "detail": "Normal (CLOSED · tcmb_macro_api)"
-    },
-    {
-      "id": "live_yahoo_finance",
-      "name": "Yahoo Finance Canlı Erişim",
-      "status": "ok",
-      "critical": false,
-      "detail": "HTTP 200 (171.4 ms)",
-      "latency_ms": 171.4
-    },
-    {
-      "id": "live_kap_portal",
-      "name": "KAP Resmi Portal Erişim",
-      "status": "ok",
-      "critical": false,
-      "detail": "HTTP 200 (1398.9 ms)",
-      "latency_ms": 1398.9
-    },
-    {
-      "id": "live_streamlit_cloud",
-      "name": "Streamlit Cloud Container",
-      "status": "ok",
-      "critical": false,
-      "detail": "HTTP 200 (1211.5 ms)",
-      "latency_ms": 1211.5
     }
   ],
   "metrics": {
-    "health_score_pct": 88.2,
-    "healthy_components": 15.0,
-    "total_components": 17.0,
+    "health_score_pct": 100.0,
+    "healthy_components": 14.0,
+    "total_components": 14.0,
     "kap_xbrl_companies": 97.0,
-    "kap_high_confidence_companies": 95.0,
+    "kap_high_confidence_companies": 96.0,
     "kap_company_periods": 280.0,
     "fundamental_reports_count": 100.0,
     "faiss_index_mb": 3.88,
-    "fts5_archive_mb": 0.0,
+    "fts5_archive_mb": 182.0,
     "qualitative_cache_entries": 0.0,
     "open_circuit_breakers": 0.0
   }

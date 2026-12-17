@@ -52,9 +52,9 @@ jobs:
         run: |
           if [ "${{ github.event.inputs.dry_run }}" = "true" ] || [ -z "$TELEGRAM_BOT_TOKEN" ]; then
             echo "Dry-run modu aktif (TELEGRAM_BOT_TOKEN tanımlı değil veya dry_run seçildi)."
-            python scripts/run_alert_monitor.py --dry-run
+            python scripts/ops/run_alert_monitor.py --dry-run
           else
-            python scripts/run_alert_monitor.py
+            python scripts/ops/run_alert_monitor.py
           fi
 
       - name: Notify ControlCenter (HMAC-SHA256 Push)
@@ -64,7 +64,7 @@ jobs:
           CONTROLCENTER_WEBHOOK_SECRET: ${{ secrets.CONTROLCENTER_WEBHOOK_SECRET }}
           JOB_STATUS: ${{ job.status }}
         run: |
-          python scripts/notify_controlcenter.py \
+          python scripts/ops/notify_controlcenter.py \
             --project-id financial-analyst-chatbot \
             --workflow kap_price_alert_bot.yml \
             --conclusion "$JOB_STATUS"

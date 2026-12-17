@@ -50,7 +50,7 @@ jobs:
       - name: Optional Self-Heal — Sync Fundamental Reports
         if: ${{ github.event.inputs.sync_reports == 'true' }}
         run: |
-          python scripts/sync_fundamental_reports.py
+          python scripts/data/sync_fundamental_reports.py
 
       - name: Run ControlCenter Deep Health Probe
         env:
@@ -64,7 +64,7 @@ jobs:
           if [ "${{ github.event.inputs.live_checks }}" != "false" ]; then
             LIVE_FLAG="--live-checks"
           fi
-          python scripts/controlcenter_health_probe.py $LIVE_FLAG --output reports/health_snapshot.json
+          python scripts/ops/controlcenter_health_probe.py $LIVE_FLAG --output reports/health_snapshot.json
 
       - name: Upload Health Snapshot Artifact
         if: always()
@@ -96,7 +96,7 @@ jobs:
           CONTROLCENTER_WEBHOOK_SECRET: ${{ secrets.CONTROLCENTER_WEBHOOK_SECRET }}
           JOB_STATUS: ${{ job.status }}
         run: |
-          python scripts/notify_controlcenter.py \
+          python scripts/ops/notify_controlcenter.py \
             --project-id financial-analyst-chatbot \
             --workflow controlcenter_diagnostics.yml \
             --conclusion "$JOB_STATUS" \
