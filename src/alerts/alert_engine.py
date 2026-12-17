@@ -91,10 +91,66 @@ class AlertRule:
         )
 
 
-from src.utils.common import atomic_write_json as _atomic_write_json
+from src.utils.common import atomic_write_json as _atomic_write_json, get_secret_or_env as _get_secret_or_env
+
+_UPSTASH_ALERT_RULES_KEY = "bist_alert_rules_v1"
+
+
+def is_alert_cloud_sync_enabled() -> bool:
+    """Streamlit Cloud ve GitHub Actions arasında Upstash Redis ortak alarm senkronu aktif mi?"""
+    return bool(_get_secret_or_env("UPSTASH_REDIS_REST_URL") and _get_secret_or_env("UPSTASH_REDIS_REST_TOKEN"))
+
+
+def _upstash_load_rules() -> Optional[List[AlertRule]]:
+    url = _get_secret_or_env("UPSTASH_REDIS_REST_URL").rstrip("/")
+    tok = _get_secret_or_env("UPSTASH_REDIS_REST_TOKEN")
+    if not (url and tok):
+        return None
+    try:
+        import requests
+
+        resp = requests.get(
+            f"{url}/get/{_UPSTASH_ALERT_RULES_KEY}",
+            headers={"Authorization": f"Bearer {tok}"},
+            timeout=2.0,
+        )
+        if resp.status_code == 200:
+            raw = resp.json().get("result")
+            if raw:
+                data = json.loads(raw) if isinstance(raw, str) else raw
+                if isinstance(data, list) and data:
+                    return [AlertRule.from_dict(x) for x in data if isinstance(x, dict) and x.get("ticker")]
+    except Exception as exc:
+        logger.debug("Upstash alarm kuralları okunamadı: %s", exc)
+    return None
+
+
+def _upstash_save_rules(rules: List[AlertRule]) -> bool:
+    url = _get_secret_or_env("UPSTASH_REDIS_REST_URL").rstrip("/")
+    tok = _get_secret_or_env("UPSTASH_REDIS_REST_TOKEN")
+    if not (url and tok):
+        return False
+    try:
+        import requests
+
+        payload = json.dumps([r.to_dict() for r in rules], ensure_ascii=False).encode("utf-8")
+        resp = requests.post(
+            f"{url}/set/{_UPSTASH_ALERT_RULES_KEY}",
+            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+            data=payload,
+            timeout=2.0,
+        )
+        return resp.status_code == 200
+    except Exception as exc:
+        logger.debug("Upstash alarm kuralları yazılamadı: %s", exc)
+        return False
 
 
 def load_alert_rules(path: Path = ALERT_RULES_PATH) -> List[AlertRule]:
+    if path == ALERT_RULES_PATH:
+        cloud_rules = _upstash_load_rules()
+        if cloud_rules:
+            return cloud_rules
     if path.exists():
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -113,6 +169,8 @@ def load_alert_rules(path: Path = ALERT_RULES_PATH) -> List[AlertRule]:
 
 def save_alert_rules(rules: List[AlertRule], path: Path = ALERT_RULES_PATH) -> None:
     _atomic_write_json(path, [r.to_dict() for r in rules])
+    if path == ALERT_RULES_PATH:
+        _upstash_save_rules(rules)
 
 
 def load_alert_state(path: Path = ALERT_STATE_PATH) -> Dict[str, Any]:

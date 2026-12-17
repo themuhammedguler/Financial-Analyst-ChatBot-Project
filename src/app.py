@@ -3422,18 +3422,60 @@ elif active_module == "İzleme Listesi & Not Defteri":
 
     with wl_tab_alerts:
         tg_tok, tg_cid = get_telegram_credentials()
-        tg_ready = bool(tg_tok and tg_cid)
-        st.markdown(
-            f"""
-            <div style="background:#0B1220; border:1px solid #2D392A; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
-                <b>Telegram Bot Durumu:</b> {'Bağlı (`TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` tanımlı)' if tg_ready else 'Yapılandırma Bekliyor — GitHub Secrets / `.env` içine `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` ekleyin'}
-                <div style="font-size:0.78rem; color:#9B968D; margin-top:4px;">
-                    GitHub Actions (<code>.github/workflows/kap_price_alert_bot.yml</code>) BIST seans saatlerinde (Pzt–Cum 09:00–19:00 TR) her 30 dakikada bir ücretsiz ve 7/24 tarama yapar.
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        from src.alerts.alert_engine import is_alert_cloud_sync_enabled
+        from src.user_storage import (
+            export_user_workspace_backup,
+            import_user_workspace_backup,
+            is_persistent_cloud_db_active,
         )
+
+        tg_ready = bool(tg_tok and tg_cid)
+        cloud_sync_on = is_alert_cloud_sync_enabled()
+        tg_status_html = (
+            "Bağlı (<code>TELEGRAM_BOT_TOKEN</code> &amp; <code>TELEGRAM_CHAT_ID</code> tanımlı)"
+            if tg_ready
+            else "Yapılandırma Bekliyor — GitHub Secrets / <code>.env</code> içine <code>TELEGRAM_BOT_TOKEN</code> ve <code>TELEGRAM_CHAT_ID</code> ekleyin"
+        )
+        sync_note_html = (
+            "Ortak Bulut Senkronu: <b style='color:#A3C586;'>Upstash Redis Aktif</b> — buradan eklediğiniz kurallar 7/24 GitHub Actions botuna anında yansır."
+            if cloud_sync_on
+            else "Bulut Senkronu Kapalı (yerel disk): 7/24 GitHub Actions botuyla canlı senkron için <code>UPSTASH_REDIS_REST_URL</code> &amp; <code>UPSTASH_REDIS_REST_TOKEN</code> tanımlayın veya aşağıdan yedeği indirip saklayın."
+        )
+        tg_card_html = (
+            "<div style='background:#182017; border:1px solid #2D392A; border-left:3px solid #D68C45; border-radius:10px; padding:12px 16px; margin-bottom:12px;'>"
+            f"<div style='font-size:0.86rem; color:#F2EFE9;'><b>Telegram Bot Durumu:</b> {tg_status_html}</div>"
+            "<div style='font-size:0.78rem; color:#9B968D; margin-top:4px;'>GitHub Actions (<code>.github/workflows/kap_price_alert_bot.yml</code>) BIST seans saatlerinde (Pzt–Cum 09:00–19:00 TR) her 30 dakikada bir ücretsiz ve 7/24 tarama yapar.</div>"
+            f"<div style='font-size:0.76rem; color:#CFCAC0; margin-top:5px;'>{sync_note_html}</div>"
+            "</div>"
+        )
+        st.markdown(tg_card_html, unsafe_allow_html=True)
+
+        with st.expander("Çalışma Alanı Yedeği (Portföy · İzleme Listesi · Notlar · Alarmlar)", expanded=False):
+            if not is_persistent_cloud_db_active():
+                st.caption("Yerel SQLite modu aktif (bulut konteyneri yeniden başladığında yerel kayıtlar sıfırlanabilir; aşağıdaki JSON yedeği ile verilerinizi güvenle saklayabilirsiniz).")
+            bk_c1, bk_c2 = st.columns([1.0, 1.3])
+            _bk_uid = (_curr_user or {}).get("user_id")
+            with bk_c1:
+                st.download_button(
+                    "Tüm Çalışma Alanını Yedekle (.json)",
+                    data=export_user_workspace_backup(user_id=_bk_uid).encode("utf-8"),
+                    file_name=f"bist_calisma_alani_yedek_{datetime.now().strftime('%Y%m%d')}.json",
+                    mime="application/json",
+                    use_container_width=True,
+                    key="btn_dl_workspace_backup",
+                )
+            with bk_c2:
+                up_bk = st.file_uploader("JSON Yedekten Geri Yükle", type=["json"], key="up_workspace_backup", label_visibility="collapsed")
+                if up_bk is not None and st.button("Yedeği Geri Yükle", key="btn_restore_workspace_backup", use_container_width=True):
+                    try:
+                        res_imp = import_user_workspace_backup(up_bk.getvalue().decode("utf-8"), user_id=_bk_uid)
+                        st.success(
+                            f"Geri yüklendi: {res_imp['watchlist']} izleme · {res_imp['notes']} not · "
+                            f"{res_imp['portfolio']} portföy · {res_imp['alert_rules']} alarm."
+                        )
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Yedek okunamadı: {exc}")
 
         al_c1, al_c2 = st.columns([1.2, 1.8])
         alert_rules = load_alert_rules()

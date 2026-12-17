@@ -30,13 +30,13 @@ def build_screener_universe() -> pd.DataFrame:
         comp_name = info.get("name", ticker)
         sector = info.get("sector", "Genel")
 
-        # 1. Rapor dosyasından temel verileri al
+        # 1. Rapor dosyasından temel verileri al (uydurma 7.5 / 2.1 varsayılanı atama!)
         rep_file = REPORTS_DIR / f"{ticker}_latest.json"
         sentiment_score = 0.0
         sentiment_label = "Nötr"
-        composite_score = 65.0
-        pe_ratio = 7.5
-        pb_ratio = 2.1
+        composite_score = 50.0
+        pe_ratio: Optional[float] = None
+        pb_ratio: Optional[float] = None
         decision = "TUT"
 
         if rep_file.exists():
@@ -45,9 +45,9 @@ def build_screener_universe() -> pd.DataFrame:
                 sentiment_score = rep.sentiment_score
                 sentiment_label = rep.sentiment_label
                 if rep.key_metrics:
-                    if rep.key_metrics.pe_ratio:
+                    if rep.key_metrics.pe_ratio and float(rep.key_metrics.pe_ratio) > 0:
                         pe_ratio = float(rep.key_metrics.pe_ratio)
-                    if rep.key_metrics.pb_ratio:
+                    if rep.key_metrics.pb_ratio and float(rep.key_metrics.pb_ratio) > 0:
                         pb_ratio = float(rep.key_metrics.pb_ratio)
             except Exception:
                 pass
@@ -77,8 +77,8 @@ def build_screener_universe() -> pd.DataFrame:
         else:
             decision = "TUT"
 
-        div_prof = DEFAULT_DIVIDEND_PROFILES.get(ticker, {"yield_pct": 0.0})
-        div_yield = div_prof.get("yield_pct", 0.0)
+        div_prof = DEFAULT_DIVIDEND_PROFILES.get(ticker)
+        div_yield = round(float(div_prof["yield_pct"]), 1) if (div_prof and div_prof.get("yield_pct") is not None) else None
 
         rows.append({
             "ticker": ticker,
@@ -91,11 +91,11 @@ def build_screener_universe() -> pd.DataFrame:
             "ebitda_margin_pct": round(float(dupont["ebitda_margin_pct"]), 1) if dupont.get("ebitda_margin_pct") is not None else None,
             "net_debt_to_ebitda": round(float(dupont["net_debt_to_ebitda"]), 2) if dupont.get("net_debt_to_ebitda") is not None else None,
             "yoy_revenue_growth_pct": round(float(dupont["yoy_revenue_growth_pct"]), 1) if dupont.get("yoy_revenue_growth_pct") is not None else None,
-            "dividend_yield_pct": round(div_yield, 1),
+            "dividend_yield_pct": div_yield,
             "z_score": round(z_score, 2),
             "zone": zone,
-            "pe_ratio": round(pe_ratio, 2),
-            "pb_ratio": round(pb_ratio, 2),
+            "pe_ratio": round(pe_ratio, 2) if pe_ratio is not None else None,
+            "pb_ratio": round(pb_ratio, 2) if pb_ratio is not None else None,
             "sentiment_score": round(sentiment_score, 2),
             "sentiment_label": sentiment_label,
             "composite_score": composite_score,
@@ -126,10 +126,10 @@ def filter_and_rank_screener(
     filtered = filtered[
         (filtered["roe_pct"] >= min_roe) &
         (filtered["z_score"] >= min_z_score) &
-        (filtered["pe_ratio"] <= max_pe)
+        (filtered["pe_ratio"].isna() | (filtered["pe_ratio"] <= max_pe))
     ]
 
     if sort_by in filtered.columns:
-        filtered = filtered.sort_values(by=sort_by, ascending=ascending)
+        filtered = filtered.sort_values(by=sort_by, ascending=ascending, na_position="last")
 
     return filtered.head(top_n).reset_index(drop=True)

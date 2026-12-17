@@ -703,3 +703,68 @@ def save_user_portfolio(holdings: List[Dict[str, Any]], user_id: Optional[str] =
         except Exception as exc:
             logger.debug("Kullanıcı portföyü kaydedilemedi: %s", exc)
             return False
+
+
+def is_persistent_cloud_db_active() -> bool:
+    """Harici kalıcı veritabanı (DATABASE_URL PostgreSQL) yapılandırılmış mı?"""
+    db_url = os.environ.get("DATABASE_URL", "").strip()
+    return bool(db_url and db_url.startswith(("postgres://", "postgresql://")))
+
+
+def export_user_workspace_backup(user_id: Optional[str] = None) -> str:
+    """İzleme listesi, analist notları, portföy ve alarm kurallarını tek JSON yedek olarak döner."""
+    from src.alerts.alert_engine import load_alert_rules
+
+    payload = {
+        "schema_version": 1,
+        "exported_at": datetime.now().isoformat(),
+        "watchlist": load_watchlist(user_id=user_id),
+        "notes": load_saved_notes(user_id=user_id),
+        "portfolio": load_user_portfolio(user_id=user_id),
+        "alert_rules": [r.to_dict() for r in load_alert_rules()],
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+def import_user_workspace_backup(raw_json: str, user_id: Optional[str] = None) -> Dict[str, int]:
+    """Dışa aktarılmış JSON yedeğinden izleme listesi, notlar, portföy ve alarm kurallarını geri yükler."""
+    from src.alerts.alert_engine import AlertRule, save_alert_rules
+
+    data = json.loads(raw_json)
+    if not isinstance(data, dict):
+        raise ValueError("Geçersiz yedek JSON formatı.")
+
+    restored = {"watchlist": 0, "notes": 0, "portfolio": 0, "alert_rules": 0}
+
+    wl = data.get("watchlist")
+    if isinstance(wl, list):
+        for tk in wl:
+            if isinstance(tk, str) and tk.strip():
+                add_to_watchlist(tk.strip().upper(), user_id=user_id)
+                restored["watchlist"] += 1
+
+    notes = data.get("notes")
+    if isinstance(notes, list):
+        for n in notes:
+            if isinstance(n, dict) and n.get("title") and n.get("content"):
+                add_saved_note(
+                    ticker=str(n.get("ticker", "BIST")),
+                    title=str(n["title"]),
+                    content=str(n["content"]),
+                    user_id=user_id,
+                )
+                restored["notes"] += 1
+
+    pf = data.get("portfolio")
+    if isinstance(pf, list) and pf:
+        save_user_portfolio(pf, user_id=user_id)
+        restored["portfolio"] = len(pf)
+
+    ar = data.get("alert_rules")
+    if isinstance(ar, list) and ar:
+        rules = [AlertRule.from_dict(x) for x in ar if isinstance(x, dict) and x.get("ticker")]
+        if rules:
+            save_alert_rules(rules)
+            restored["alert_rules"] = len(rules)
+
+    return restored
