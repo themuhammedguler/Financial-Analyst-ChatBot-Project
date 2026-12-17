@@ -322,7 +322,10 @@ def get_fundamental_analysis(
     duygu skorunu (sentiment_score) ve temel göstergeleri döner.
     """
     if force_refresh:
-        _enforce_optional_api_key(request, required_for_write=True)
+        if os.environ.get("REQUIRE_API_KEY_FOR_ASK", "false").strip().lower() == "true":
+            _enforce_control_plane_auth(request)
+        else:
+            _enforce_optional_api_key(request, required_for_write=True)
     ticker_clean = ticker.upper().strip()
     try:
         report = report_generator.generate_report(ticker=ticker_clean, force_refresh=force_refresh)
@@ -699,7 +702,10 @@ def ask_financial_analyst(req: AskRequest, request: Request) -> Dict[str, Any]:
     Hibrit RAG (FAISS + BM25 + Aynı Sayfa Tablo Birleştirme), Guardrails ve Deterministik Finansal Motoru
     kullanarak doğal dildeki soruları kaynak kanıtlarıyla yanıtlar.
     """
-    _enforce_optional_api_key(request, required_for_write=True)
+    if os.environ.get("REQUIRE_API_KEY_FOR_ASK", "false").strip().lower() == "true":
+        _enforce_control_plane_auth(request)
+    else:
+        _enforce_optional_api_key(request, required_for_write=True)
     trace_id = request.headers.get("X-Trace-Id") or generate_trace_id()
     t0 = time.perf_counter()
 

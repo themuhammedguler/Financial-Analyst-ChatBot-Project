@@ -1299,36 +1299,66 @@ with st.sidebar:
         st.session_state.auth_user = create_guest_session()
     _curr_user = st.session_state.auth_user
 
-    # 1. ANA NAVİGASYON MENÜSÜ (Başlık ve Check/Daire Yok: Olduğumuz Menü Aydınlık, Diğerleri Karanlık)
-    MENU_OPTIONS = [
-        "AI Analist Terminali",
-        "TEFAS Fon Terminali",
-        "Fiyat & Mum Grafiği",
-        "Çift Şirket Kıyaslama",
-        "Makro What-If Simülatörü",
-        "Portföy Risk Simülatörü",
-        "Piyasa Haritası & Screener",
-        "Canlı KAP Akışı & Radar",
-        "İzleme Listesi & Not Defteri",
-        "Temel Analiz & Rapor Merkezi",
-        "LLMOps & DPO Merkezi",
+    # 1. GRUPLANMIŞ KURUMSAL NAVİGASYON MENÜSÜ (4 Net Kategori · Bilişsel Yük Azaltılmış)
+    MENU_GROUPS = [
+        (
+            "ARAŞTIRMA & ANALİZ",
+            [
+                "AI Analist Terminali",
+                "Fiyat & Mum Grafiği",
+                "Temel Analiz & Rapor Merkezi",
+                "Çift Şirket Kıyaslama",
+            ],
+        ),
+        (
+            "PİYASA & TARAMA",
+            [
+                "Piyasa Haritası & Screener",
+                "Canlı KAP Akışı & Radar",
+                "Makro What-If Simülatörü",
+            ],
+        ),
+        (
+            "PORTFÖY & FONLAR",
+            [
+                "TEFAS Fon Terminali",
+                "Portföy Risk Simülatörü",
+            ],
+        ),
+        (
+            "TAKİP & SİSTEM",
+            [
+                "İzleme Listesi & Not Defteri",
+                "LLMOps & DPO Merkezi",
+            ],
+        ),
     ]
+    MENU_OPTIONS = [item for _, grp_items in MENU_GROUPS for item in grp_items]
     if "active_module" not in st.session_state or st.session_state.active_module not in MENU_OPTIONS:
         st.session_state.active_module = MENU_OPTIONS[0]
 
     def _select_nav_module(target_mod: str) -> None:
         st.session_state.active_module = target_mod
 
-    for nav_idx, nav_item in enumerate(MENU_OPTIONS):
-        is_current = (st.session_state.active_module == nav_item)
-        st.button(
-            nav_item,
-            key=f"sidebar_nav_{nav_idx}",
-            use_container_width=True,
-            type="primary" if is_current else "secondary",
-            on_click=_select_nav_module,
-            args=(nav_item,),
+    nav_idx = 0
+    for grp_idx, (grp_title, grp_items) in enumerate(MENU_GROUPS):
+        top_pad = "2px" if grp_idx == 0 else "10px"
+        st.markdown(
+            f"<div style='font-size:0.65rem; font-weight:700; color:#8A857C; letter-spacing:0.10em; "
+            f"text-transform:uppercase; padding:{top_pad} 2px 3px 2px;'>{grp_title}</div>",
+            unsafe_allow_html=True,
         )
+        for nav_item in grp_items:
+            is_current = (st.session_state.active_module == nav_item)
+            st.button(
+                nav_item,
+                key=f"sidebar_nav_{nav_idx}",
+                use_container_width=True,
+                type="primary" if is_current else "secondary",
+                on_click=_select_nav_module,
+                args=(nav_item,),
+            )
+            nav_idx += 1
 
     active_module = st.session_state.active_module
 
@@ -1372,8 +1402,13 @@ with st.sidebar:
     else:
         mg_schedule_info = LLMProviderHub.get_mg_llm_schedule_status(base_url=custom_base_url, check_live=False)
 
-    # Aktif Şirket / Varsayılan Ticker Belirleme
-    active_ticker = url_ticker if url_ticker else "THYAO"
+    # Aktif Şirket / Global Hisse Senkronizasyonu (bir ekranda seçilen hisse diğer ekranlarda korunur)
+    if "global_selected_ticker" not in st.session_state:
+        st.session_state.global_selected_ticker = url_ticker if url_ticker else "THYAO"
+    elif url_ticker and st.session_state.get("_applied_url_ticker") != url_ticker:
+        st.session_state.global_selected_ticker = url_ticker
+        st.session_state._applied_url_ticker = url_ticker
+    active_ticker = st.session_state.global_selected_ticker
     selected_company = "Tümü"
     selected_year = "Tümü"
 
@@ -1947,8 +1982,9 @@ elif active_module == "Fiyat & Mum Grafiği":
             options=all_tickers,
             index=def_idx,
             format_func=lambda x: f"{x} - {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
-            key="chart_ticker_select"
+            key="chart_ticker_select",
         )
+        st.session_state.global_selected_ticker = chart_ticker
     with col_period:
         chart_period = st.selectbox(
             "Zaman Aralığı",
@@ -3570,8 +3606,9 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
             options=all_bist_tickers,
             index=def_rep_idx,
             format_func=lambda x: f"{x} - {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
-            key="rep_center_active_ticker"
+            key="rep_center_active_ticker",
         )
+        st.session_state.global_selected_ticker = active_ticker
     
     rep_file = REPORTS_DIR / f"{active_ticker}_latest.json"
     active_report_obj = None
