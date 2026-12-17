@@ -1407,11 +1407,6 @@ with st.sidebar:
 
     st.divider()
 
-    # HIZLI EYLEMLER
-    if st.button("Yeni Sohbet Başlat", use_container_width=True, help="Sohbet ekranını temizler ve yeni bir analiz başlatır"):
-        st.session_state.messages = []
-        st.rerun()
-
     # BIST-Trend-Forecaster Köprü Linki
     st.markdown(f'''<div style="text-align: center; margin-top: 8px; margin-bottom: 12px;">
 <a href="{FORECASTER_BASE_URL}/?ticker={active_ticker if active_ticker != "BIST" else ""}" target="_blank" style="display: block; background: #253122; color: #BCE4E5; padding: 7px 10px; border-radius: 6px; text-decoration: none; font-size: 0.78rem; font-weight: 600; border: 1px solid rgba(187, 113, 37, 0.25);">
@@ -1581,7 +1576,7 @@ if active_module == "AI Analist Terminali":
         user_input = st.chat_input(
             f"{active_chat_model_label} ile BIST şirketlerini, bilançoları veya DuPont rasyolarını analiz edin..."
         )
-        comp_bar_c1, comp_bar_c2 = st.columns([2.4, 2.6])
+        comp_bar_c1, comp_bar_c2, comp_bar_c3 = st.columns([2.1, 2.0, 1.15], vertical_alignment="center")
         with comp_bar_c1:
             chosen_model = st.radio(
                 "Model Seçimi",
@@ -1604,16 +1599,25 @@ if active_module == "AI Analist Terminali":
         with comp_bar_c2:
             if provider_choice == "mg_llm":
                 st.markdown(
-                    f"<div style='text-align:right; font-size:0.75rem; color:#D4B5B4; padding-top:6px;'>"
+                    f"<div style='text-align:right; font-size:0.75rem; color:#D4B5B4;'>"
                     f"{mg_schedule_info['status_badge']}</div>",
                     unsafe_allow_html=True,
                 )
             else:
                 st.markdown(
-                    "<div style='text-align:right; font-size:0.75rem; color:#D68C45; padding-top:6px;'>"
+                    "<div style='text-align:right; font-size:0.75rem; color:#D68C45;'>"
                     "Gemini 3.5 Flash • KAP RAG Aktif</div>",
                     unsafe_allow_html=True,
                 )
+        with comp_bar_c3:
+            if st.button(
+                "Yeni Sohbet Başlat",
+                key="chat_composer_new_chat_btn",
+                use_container_width=True,
+                help="Sohbet geçmişini temizler ve yeni bir analiz başlatır",
+            ):
+                st.session_state.messages = []
+                st.rerun()
 
     prompt_to_process = selected_quick_prompt if selected_quick_prompt else user_input
 
