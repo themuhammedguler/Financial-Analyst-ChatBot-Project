@@ -339,35 +339,7 @@ def get_telemetry_summary(db_path: Optional[Path] = None) -> Dict[str, Any]:
 
 
 def render_prometheus_metrics(db_path: Optional[Path] = None) -> str:
-    """Prometheus scrape uyumlu text/plain metrik çıktısı üretir (`/metrics` ucu için)."""
-    s = get_telemetry_summary(db_path=db_path)
-    lines: List[str] = [
-        "# HELP bist_llm_requests_total Toplam işlenen LLM/API istek sayısı",
-        "# TYPE bist_llm_requests_total counter",
-        f"bist_llm_requests_total {s['total_requests']}",
-        "# HELP bist_llm_errors_total Hata ile sonuçlanan istek sayısı",
-        "# TYPE bist_llm_errors_total counter",
-        f"bist_llm_errors_total {s['error_requests']}",
-        "# HELP bist_llm_cache_hits_total Önbellekten yanıtlanan istek sayısı",
-        "# TYPE bist_llm_cache_hits_total counter",
-        f"bist_llm_cache_hits_total {s['cache_hits']}",
-        "# HELP bist_llm_latency_ms_avg Ortalama yanıt gecikmesi (ms)",
-        "# TYPE bist_llm_latency_ms_avg gauge",
-        f"bist_llm_latency_ms_avg {s['avg_latency_ms']}",
-        "# HELP bist_llm_latency_ms_p95 P95 yanıt gecikmesi (ms)",
-        "# TYPE bist_llm_latency_ms_p95 gauge",
-        f"bist_llm_latency_ms_p95 {s['p95_latency_ms']}",
-        "# HELP bist_llm_ttft_ms_avg Ortalama ilk token süresi (ms)",
-        "# TYPE bist_llm_ttft_ms_avg gauge",
-        f"bist_llm_ttft_ms_avg {s['avg_ttft_ms']}",
-        "# HELP bist_llm_feedback_positive_total Pozitif kullanıcı geri bildirimi sayısı",
-        "# TYPE bist_llm_feedback_positive_total counter",
-        f"bist_llm_feedback_positive_total {s['feedback_positive']}",
-        "# HELP bist_llm_feedback_negative_total Negatif kullanıcı geri bildirimi sayısı",
-        "# TYPE bist_llm_feedback_negative_total counter",
-        f"bist_llm_feedback_negative_total {s['feedback_negative']}",
-    ]
-    for prov, cnt in sorted(s["by_provider"].items()):
-        safe_prov = str(prov).replace('"', "")
-        lines.append(f'bist_llm_requests_by_provider_total{{provider="{safe_prov}"}} {cnt}')
-    return "\n".join(lines) + "\n"
+    """Prometheus scrape uyumlu text/plain metrik çıktısı (tek kaynak: `health_contract`)."""
+    from src.observability.health_contract import render_controlcenter_prometheus_metrics
+
+    return render_controlcenter_prometheus_metrics(db_path=db_path)

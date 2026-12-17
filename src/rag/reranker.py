@@ -58,8 +58,7 @@ _NEURAL_INIT_DONE = False
 _NEURAL_BACKEND = "lexical_financial"
 
 
-def _norm_tr(text: str) -> str:
-    return re.sub(r"\s+", " ", (text or "").translate(_TR_MAP).lower()).strip()
+from src.utils.common import normalize_tr as _norm_tr
 
 
 def _tokenize_tr(text: str) -> List[str]:

@@ -1107,12 +1107,6 @@ def get_cached_dividend_metrics(ticker: str) -> Dict[str, Any]:
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def get_cached_hybrid_signal(ticker: str):
-    from src.integration.api import get_hybrid_signal
-    return get_hybrid_signal(ticker=ticker)
-
-
-@st.cache_data(ttl=300, show_spinner=False)
 def get_cached_forecaster_signal(ticker: str, m_quick_json: str, sentiment_score: float) -> Dict[str, Any]:
     m_quick = json.loads(m_quick_json) if m_quick_json else {}
     return get_bidirectional_forecaster_signal(

@@ -147,17 +147,9 @@ class LLMProviderHub:
 
     @staticmethod
     def _get_secret_or_env(key: str, default: str = "") -> str:
-        val = os.getenv(key, "").strip()
-        if val:
-            return val
-        try:
-            import streamlit as st
-            val = str(st.secrets.get(key, "")).strip()
-            if val:
-                return val
-        except Exception:
-            pass
-        return default
+        from src.utils.common import get_secret_or_env
+
+        return get_secret_or_env(key, default=default)
 
     @staticmethod
     def resolve_mg_llm_endpoint(base_url: Optional[str] = None) -> str:

@@ -36,15 +36,7 @@ DEFAULT_QUAL_CACHE_TTL_SECONDS = int(os.getenv("MG_LLM_QUAL_CACHE_TTL", "86400")
 DEFAULT_QUAL_DB_PATH = USER_DATA_DIR / "bist_platform.db"
 
 
-def _get_secret_or_env(key: str) -> str:
-    val = os.getenv(key, "").strip()
-    if val:
-        return val
-    try:
-        import streamlit as st
-        return str(st.secrets.get(key, "")).strip()
-    except Exception:
-        return ""
+from src.utils.common import get_secret_or_env as _get_secret_or_env
 
 
 def _get_upstash_creds() -> tuple[str, str]:

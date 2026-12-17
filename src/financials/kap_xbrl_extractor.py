@@ -52,22 +52,11 @@ INSURANCE_TICKERS = {
     "TURSG", "ANSGR", "AGESA", "ANHYT", "AKGRT",
 }
 
-# Türkçe büyük/küçük harf normalizasyonu
-_TR_LOWER_MAP = str.maketrans({
-    "İ": "i", "I": "ı", "Ş": "ş", "Ğ": "ğ", "Ü": "ü", "Ö": "ö", "Ç": "ç",
-    "Â": "a", "â": "a", "Î": "i", "î": "i", "Û": "u", "û": "u",
-})
+from src.utils.common import normalize_tr as _norm_tr
 
 _MASTER_CACHE_LOCK = threading.RLock()
 _MASTER_CACHE: Optional[Dict[str, Any]] = None
 _MASTER_CACHE_MTIME: float = -1.0
-
-
-def _norm_tr(text: str) -> str:
-    """Türkçe karakterleri tutarlı küçük harfe çevirip fazla boşlukları temizler."""
-    s = (text or "").translate(_TR_LOWER_MAP).lower()
-    s = s.replace("\u00a0", " ")
-    return re.sub(r"\s+", " ", s).strip()
 
 
 def parse_turkish_number(token: str) -> Optional[float]:

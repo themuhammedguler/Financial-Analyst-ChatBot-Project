@@ -47,15 +47,7 @@ _DEGRADED_STATUSES = {"degraded", "offline"}
 _ERROR_STATUSES = {"error", "down"}
 
 
-def _has_env_or_secret(key: str) -> bool:
-    if os.getenv(key, "").strip():
-        return True
-    try:
-        import streamlit as st
-
-        return bool(str(st.secrets.get(key, "")).strip())
-    except Exception:
-        return False
+from src.utils.common import has_secret_or_env as _has_env_or_secret
 
 
 def get_app_version() -> str:
@@ -637,6 +629,12 @@ def render_controlcenter_prometheus_metrics(db_path: Optional[Path] = None) -> s
         "# HELP bist_llm_latency_p95_ms P95 yanıt süresi (ms)",
         "# TYPE bist_llm_latency_p95_ms gauge",
         f"bist_llm_latency_p95_ms {summary['p95_latency_ms']}",
+        "# HELP bist_llm_feedback_positive_total Pozitif kullanıcı geri bildirimi sayısı",
+        "# TYPE bist_llm_feedback_positive_total counter",
+        f"bist_llm_feedback_positive_total {summary['feedback_positive']}",
+        "# HELP bist_llm_feedback_negative_total Negatif kullanıcı geri bildirimi sayısı",
+        "# TYPE bist_llm_feedback_negative_total counter",
+        f"bist_llm_feedback_negative_total {summary['feedback_negative']}",
     ]
 
     if "eval_gate_score" in m:

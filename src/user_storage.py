@@ -64,18 +64,11 @@ def _get_sqlite_path() -> Path:
 
 
 def _atomic_write_json(path: Path, payload: Any) -> None:
-    """JSON dosyasını geçici dosya + os.replace ile atomik olarak yazar (yarım yazma koruması)."""
+    """JSON dosyasını merkezi `atomic_write_json` ile güvenli yazar."""
+    from src.utils.common import atomic_write_json
+
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=str(path.parent))
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(payload, f, ensure_ascii=False, indent=2)
-            os.replace(tmp_name, str(path))
-        except Exception:
-            if os.path.exists(tmp_name):
-                os.unlink(tmp_name)
-            raise
+        atomic_write_json(path, payload)
     except Exception as e:
         logger.debug("Legacy JSON yansıması yazılamadı (%s): %s", path, e)
 

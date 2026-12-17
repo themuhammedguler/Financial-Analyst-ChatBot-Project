@@ -91,17 +91,7 @@ class AlertRule:
         )
 
 
-def _atomic_write_json(path: Path, payload: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".tmp_alert_", suffix=".json", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, str(path))
-    except Exception:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+from src.utils.common import atomic_write_json as _atomic_write_json
 
 
 def load_alert_rules(path: Path = ALERT_RULES_PATH) -> List[AlertRule]:

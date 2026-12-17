@@ -470,105 +470,41 @@ def get_latency_sla_buckets(window_days: int = 30, db_path: Optional[Path] = Non
     return buckets
 
 
-def _has_secret_or_env(key: str) -> bool:
-    if os.getenv(key, "").strip():
-        return True
-    try:
-        import streamlit as st
-        return bool(str(st.secrets.get(key, "")).strip())
-    except Exception:
-        return False
-
-
 def get_system_health_matrix() -> List[Dict[str, str]]:
-    """MG LLM, FTS5, KAP Master, FAISS, Telegram, EVDS3, Telemetri DB ve Circuit Breaker sağlık matrisini döner."""
+    """Tek gerçek kaynak (`health_contract.build_health_payload`) üzerinden Türkçe UI sağlık matrisi döner."""
+    from src.observability.health_contract import build_health_payload
+
+    payload = build_health_payload(include_live_checks=False)
+    status_tr = {
+        "ok": "Aktif",
+        "standby": "Hazır (Beklemede)",
+        "degraded": "Yedek / Kısmi",
+        "offline": "Devre Dışı",
+        "error": "Hata / Sigorta Attı",
+    }
     rows: List[Dict[str, str]] = []
-
-    # 0. MG LLM Bulut / Gateway (Zero-wakeup + Modal 404 Devre Kesici uyumlu)
-    try:
-        from src.llm_provider import LLMProviderHub
-        mg_st = LLMProviderHub.get_mg_llm_schedule_status(check_live=False)
-        rows.append({
-            "Bileşen": "MG LLM Çıkarım Motoru",
-            "Durum": mg_st.get("status_badge", "MG LLM Aktif Değil"),
-            "Detay": mg_st.get("ping_message") or mg_st.get("active_window_str") or "-",
-        })
-    except Exception:
-        rows.append({"Bileşen": "MG LLM Çıkarım Motoru", "Durum": "Kontrol Edilemedi", "Detay": "Sağlayıcı durumu okunamadı"})
-
-    # 1. KAP FTS5 Arşivi
-    fts_path = DATA_DIR / "kap_fulltext_fts.db"
-    if fts_path.exists():
-        mb = fts_path.stat().st_size / (1024 * 1024)
-        rows.append({"Bileşen": "KAP FTS5 Tam-Metin Arşivi", "Durum": "Aktif", "Detay": f"{mb:.1f} MB (97 BIST 100 Şirketi)"})
-    else:
-        rows.append({"Bileşen": "KAP FTS5 Tam-Metin Arşivi", "Durum": "CDN Bekleniyor", "Detay": "İlk sorguda GitHub Releases'tan iner"})
-
-    # 2. KAP XBRL Master Finansallar
-    if MASTER_FINANCIALS_PATH.exists():
-        m = load_master_financials()
-        s = m.get("summary", {})
-        rows.append({
-            "Bileşen": "KAP XBRL Master Finansallar",
-            "Durum": "Aktif",
-            "Detay": f"{s.get('high_confidence_companies', 0)}/{s.get('total_companies', 0)} yüksek güven ({s.get('total_company_periods', 0)} dönem)",
-        })
-    else:
-        rows.append({"Bileşen": "KAP XBRL Master Finansallar", "Durum": "Eksik", "Detay": "scripts/extract_kap_financials.py çalıştırılmalı"})
-
-    # 3. Hot FAISS
-    faiss_idx = VECTORSTORE_DIR / "index.faiss"
-    if faiss_idx.exists():
-        mb_f = faiss_idx.stat().st_size / (1024 * 1024)
-        rows.append({"Bileşen": "Hot FAISS Vektör İndeksi", "Durum": "Aktif", "Detay": f"{mb_f:.2f} MB (Hızlı Semantik Katman)"})
-    else:
-        rows.append({"Bileşen": "Hot FAISS Vektör İndeksi", "Durum": "Devre Dışı", "Detay": "FTS5 + Canlı Piyasa aktif"})
-
-    # 4. Canlı Entegrasyonlar (Telegram & TCMB EVDS3 & Telemetri DB)
-    tg_ok = _has_secret_or_env("TELEGRAM_BOT_TOKEN") and _has_secret_or_env("TELEGRAM_CHAT_ID")
-    rows.append({
-        "Bileşen": "Telegram 7/24 Alarm Botu",
-        "Durum": "Yapılandırıldı" if tg_ok else "Anahtar Eksik",
-        "Detay": "Pzt–Cum 09:00–19:00 her 30 dk KAP/Fiyat taraması" if tg_ok else "TELEGRAM_BOT_TOKEN / CHAT_ID tanımlı değil",
-    })
-    evds_ok = _has_secret_or_env("TCMB_EVDS_API_KEY")
-    rows.append({
-        "Bileşen": "TCMB EVDS3 Makro API",
-        "Durum": "Canlı Anahtar" if evds_ok else "Yedek Profil",
-        "Detay": "Canlı USD/EUR, TÜFE ve TLREF/PPF aktif" if evds_ok else "TCMB_EVDS_API_KEY tanımlı değil (fallback)",
-    })
-    if TELEMETRY_DB_PATH.exists():
-        kb_t = TELEMETRY_DB_PATH.stat().st_size / 1024.0
-        rows.append({"Bileşen": "Telemetri & DPO SQLite (WAL)", "Durum": "Aktif", "Detay": f"{kb_t:.1f} KB (user_data/bist_telemetry.db)"})
-    else:
-        rows.append({"Bileşen": "Telemetri & DPO SQLite (WAL)", "Durum": "Yeni Oluşacak", "Detay": "İlk sorguda otomatik başlatılır"})
-
-    try:
-        from src.rag.qualitative_cache import get_qualitative_cache_stats
-        qc = get_qualitative_cache_stats()
-        rows.append({
-            "Bileşen": "24s Hisse Niteliksel Önbelleği",
-            "Durum": "Aktif",
-            "Detay": f"{qc['active_entries']} hisse sıcak · {qc['backend']} (0 GPU maliyeti)",
-        })
-    except Exception:
-        pass
-
-    # 5. Circuit Breakers
-    for label, brk in (
-        ("Yahoo Finance Devre Kesici", MARKET_DATA_BREAKER),
-        ("TEFAS API Devre Kesici", TEFAS_API_BREAKER),
-        ("KAP Resmi API Devre Kesici", KAP_API_BREAKER),
-        ("TCMB Makro Devre Kesici", TCMB_API_BREAKER),
-    ):
-        st_name = brk.state
-        badge = (
-            "Sağlıklı (Normal)"
-            if st_name == "CLOSED"
-            else ("Test Ediliyor" if st_name == "HALF_OPEN" else "Sigorta Attı (Yedek)")
+    for comp in payload.get("components", []):
+        cid = str(comp.get("id", ""))
+        st_code = str(comp.get("status", "offline")).lower()
+        if cid.endswith("_breaker"):
+            badge = (
+                "Sağlıklı (Normal)"
+                if st_code == "ok"
+                else ("Test Ediliyor" if st_code == "degraded" else "Sigorta Attı (Yedek)")
+            )
+        elif cid == "mg_llm" and st_code == "standby":
+            badge = "MG LLM Bulut (7/24 Hazır)"
+        elif cid == "mg_llm" and st_code == "offline":
+            badge = "MG LLM Aktif Değil"
+        else:
+            badge = status_tr.get(st_code, st_code.upper())
+        rows.append(
+            {
+                "Bileşen": str(comp.get("name", cid)),
+                "Durum": badge,
+                "Detay": str(comp.get("detail", "-")),
+            }
         )
-        rows.append({"Bileşen": label, "Durum": badge, "Detay": f"Servis: {brk.service_name} · Devre: {st_name}"})
-
     return rows
 
 
