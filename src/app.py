@@ -3658,6 +3658,12 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
                     help="Doğrudan indirilebilir antetli, logolu, 5 eksenli Radar ve DuPont tablolu PDF bülteni"
                 )
                 from src.integration.models import HybridSignalResponse
+                _dec_map = {
+                    "GÜÇLÜ AL": "GÜÇLÜ AL",
+                    "AL / BİRİKTİR": "AL",
+                    "TUT / İZLE": "TUT / NÖTR",
+                    "DİKKAT / AZALT": "SAT",
+                }
                 synced_hybrid_sig = HybridSignalResponse(
                     ticker=active_ticker,
                     company_name=active_report_obj.company_name,
@@ -3666,7 +3672,7 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
                     technical_score=round(float(fc_sig["up_probability"]) * 100.0, 1),
                     technical_trend=trend_short,
                     composite_score=float(blended_sc),
-                    decision=dec,
+                    decision=_dec_map.get(dec, "TUT / NÖTR"),
                     kelly_allocation_percent=float(kelly_v),
                     rationale=rationale_txt,
                     report_date=datetime.now().strftime("%Y-%m-%d"),
