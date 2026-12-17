@@ -1,10 +1,11 @@
-"""Streamlit UI Smoke Test Paketi (`streamlit.testing.v1.AppTest`).
+"""Streamlit UI Smoke Test Paketi (`streamlit.testing.v1.AppTest` — 11/11 Ekran).
 
 Amaç:
-- Push / CI öncesi temel ekranların sıfır `Exception`, sıfır Pydantic `ValidationError`
-  ve sıfır bozuk Markdown HTML kod bloğu (`<div style=...`) ile render olduğunu doğrular.
-- Dış ağ ve Modal GPU istekleri mock'lanarak testlerin çevrimdışı ve hızlı (<10 sn)
-  çalışması garanti edilir.
+- Push / CI öncesi TÜM 11 ekranın (+ `?mode=health`) sıfır `Exception`, sıfır Pydantic
+  `ValidationError`, sıfır `%nan` format hatası ve sıfır bozuk Markdown HTML kod bloğu
+  ile render olduğunu doğrular.
+- Dış ağ ve Modal GPU istekleri mock'lanarak testlerin çevrimdışı ve hızlı çalışması
+  garanti edilir.
 """
 
 from __future__ import annotations
@@ -65,6 +66,97 @@ def _fake_forecaster_signal(ticker: str, **_kwargs):
     }
 
 
+def _fake_macro_snapshot(*_args, **_kwargs):
+    return {
+        "usd_try": 38.5,
+        "eur_try": 41.2,
+        "usd_try_1y_change_pct": 22.5,
+        "cpi_annual_pct": 28.0,
+        "policy_rate_pct": 42.5,
+        "ppf_annual_yield_pct": 46.1,
+        "bist100_1y_return_pct": 24.0,
+        "source": "Mock Makro",
+        "as_of_utc": "2026-12-17T12:00:00Z",
+    }
+
+
+def _fake_heatmap_df():
+    return pd.DataFrame([
+        {
+            "ticker": "THYAO",
+            "company_name": "Türk Hava Yolları",
+            "sector": "Ulaştırma / Havacılık",
+            "market_cap_billion": 454.2,
+            "change_pct": 1.4,
+            "price": 331.0,
+            "display_label": "<b>THYAO</b><br>+1.40%<br>454 Mr TL",
+        },
+        {
+            "ticker": "ASELS",
+            "company_name": "Aselsan",
+            "sector": "Savunma",
+            "market_cap_billion": 350.0,
+            "change_pct": -0.3,
+            "price": 75.0,
+            "display_label": "<b>ASELS</b><br>-0.30%<br>350 Mr TL",
+        },
+    ])
+
+
+def _fake_screener_df():
+    return pd.DataFrame([
+        {
+            "ticker": "THYAO",
+            "company_name": "Türk Hava Yolları",
+            "sector": "Ulaştırma / Havacılık",
+            "kap_period": "2026-9A",
+            "accounting_standard": "TMS29",
+            "roe_pct": 14.5,
+            "net_margin_pct": 8.2,
+            "dividend_yield_pct": None,
+            "z_score": 1.85,
+            "zone": "Gri Bölge (Grey Zone)",
+            "pe_ratio": 4.5,
+            "pb_ratio": 0.42,
+            "composite_score": 68.4,
+            "decision": "AL",
+        },
+        {
+            "ticker": "ASELS",
+            "company_name": "Aselsan",
+            "sector": "Savunma",
+            "kap_period": "2026-9A",
+            "accounting_standard": "TMS29",
+            "roe_pct": 12.3,
+            "net_margin_pct": 19.2,
+            "dividend_yield_pct": None,
+            "z_score": 1.88,
+            "zone": "Gri Bölge (Grey Zone)",
+            "pe_ratio": None,
+            "pb_ratio": None,
+            "composite_score": 61.0,
+            "decision": "TUT",
+        },
+    ])
+
+
+def _fake_kap_disclosures(**_kwargs):
+    return [
+        {
+            "id": "1234567",
+            "ticker": "THYAO",
+            "company_name": "Türk Hava Yolları A.O.",
+            "category": "Yeni İş İlişkisi",
+            "title": "Yeni Uçak Filosu Sipariş Bildirimi",
+            "summary": "Ortaklığımız uzun menzilli filo genişleme anlaşmasını duyurmuştur.",
+            "time_str": "17.12.2026 17:45",
+            "kap_url": "https://www.kap.org.tr/tr/Bildirim/1234567",
+            "badge_html": "<span style='color:#7FA665;'>Pozitif</span>",
+            "source": "kap_live",
+        }
+    ]
+
+
 def test_ui_smoke_health_mode_renders_cleanly():
     """?mode=health hızlı tanılama görünümü ağır RAG yüklemeden ve hatasız açılmalıdır."""
     at = AppTest.from_file(APP_PATH, default_timeout=25)
@@ -92,7 +184,6 @@ def test_ui_smoke_peer_comparison_has_no_raw_html_code_block():
         at.session_state["active_module"] = "Çift Şirket Kıyaslama"
         at.run()
     assert not at.exception, f"Peer comparison exception: {at.exception}"
-    # Markdown içinde boş satır + girinti kaynaklı <div kod bloğu bozulması olmamalı
     for md in at.markdown:
         val = str(md.value or "")
         if "10 KRİTER DÜELLO" in val:
@@ -116,3 +207,68 @@ def test_ui_smoke_fundamental_report_and_llmops_tabs():
         at.session_state["active_module"] = "LLMOps & DPO Merkezi"
         at.run()
         assert not at.exception, f"LLMOps screen exception: {at.exception}"
+
+
+def test_ui_smoke_market_chart_and_macro_simulator():
+    """Fiyat & Mum Grafiği ile Makro What-If Simülatörü sıfır hatayla render olmalıdır."""
+    with (
+        patch("src.market_data.fetch_ticker_market_data", side_effect=_fake_market_df_and_info),
+        patch("src.macro_data.get_live_macro_snapshot", side_effect=_fake_macro_snapshot),
+    ):
+        at = AppTest.from_file(APP_PATH, default_timeout=30)
+        at.session_state["active_module"] = "Fiyat & Mum Grafiği"
+        at.run()
+        assert not at.exception, f"Fiyat & Mum Grafiği exception: {at.exception}"
+
+        at.session_state["active_module"] = "Makro What-If Simülatörü"
+        at.run()
+        assert not at.exception, f"Makro What-If Simülatörü exception: {at.exception}"
+
+
+def test_ui_smoke_screener_kap_feed_and_watchlist():
+    """Screener (%nan olmadan), Canlı KAP Akışı (#182236 olmadan) ve İzleme Listesi hatasız açılmalıdır."""
+    with (
+        patch("src.market_heatmap.get_heatmap_dataset", side_effect=_fake_heatmap_df),
+        patch("src.screener.build_screener_universe", side_effect=_fake_screener_df),
+        patch("src.kap_feed.get_recent_kap_disclosures", side_effect=_fake_kap_disclosures),
+    ):
+        at = AppTest.from_file(APP_PATH, default_timeout=30)
+        at.session_state["active_module"] = "Piyasa Haritası & Screener"
+        at.run()
+        assert not at.exception, f"Screener exception: {at.exception}"
+        assert len(at.dataframe) >= 1
+        df_rendered = at.dataframe[0].value
+        rendered_text = df_rendered.to_string()
+        assert "%nan" not in rendered_text.lower()
+        assert " nan" not in rendered_text.lower()
+        assert "—" in rendered_text
+
+        at.session_state["active_module"] = "Canlı KAP Akışı & Radar"
+        at.run()
+        assert not at.exception, f"KAP Feed exception: {at.exception}"
+        kap_html = "\n".join(str(m.value or "") for m in at.markdown)
+        assert "#182236" not in kap_html
+
+        at.session_state["active_module"] = "İzleme Listesi & Not Defteri"
+        at.run()
+        assert not at.exception, f"Watchlist exception: {at.exception}"
+        wl_html = "\n".join(str(m.value or "") for m in at.markdown)
+        assert "#0B1220" not in wl_html
+        assert "`TELEGRAM_BOT_TOKEN`" not in wl_html
+
+
+def test_ui_smoke_tefas_and_portfolio_risk_desk():
+    """TEFAS Fon Terminali ve Portföy Risk Simülatörü sıfır hatayla render olmalıdır."""
+    with (
+        patch("src.market_data.fetch_ticker_market_data", side_effect=_fake_market_df_and_info),
+        patch("src.macro_data.get_live_macro_snapshot", side_effect=_fake_macro_snapshot),
+        patch("src.fund_data._fetch_live_tefas_payload", return_value={}),
+    ):
+        at = AppTest.from_file(APP_PATH, default_timeout=35)
+        at.session_state["active_module"] = "TEFAS Fon Terminali"
+        at.run()
+        assert not at.exception, f"TEFAS screen exception: {at.exception}"
+
+        at.session_state["active_module"] = "Portföy Risk Simülatörü"
+        at.run()
+        assert not at.exception, f"Portfolio Risk screen exception: {at.exception}"
