@@ -2,9 +2,9 @@
   "ticker": "BIZIM",
   "company_name": "Bizim Toptan Satış Mağazaları A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Bizim Toptan Satış Mağazaları A.Ş. (BIZIM), resmi 2026-9A (TMS29) KAP finansal tablolarında 31.1 Milyar TL hasılat (yıllık %+205.7) açıkladı. Şirket kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
-  "sentiment_score": 0.14,
-  "sentiment_label": "Nötr",
+  "fundamental_summary": "Bizim Toptan Satış Mağazaları A.Ş. (BIZIM), resmi 2026-9A (TMS29) KAP finansal tablolarında 31.1 Milyar TL hasılat (yıllık %+205.7) ve -0.7 Milyar TL net kâr (yıllık %-313.2) açıkladı. Şirket kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
+  "sentiment_score": -0.34,
+  "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,
     "pb_ratio": 1.8,

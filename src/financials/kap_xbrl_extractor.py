@@ -563,8 +563,13 @@ def _classify_statement_page(page_text: str, page_no: int, current_stmt: str, is
             return "cover"
 
     # Dipnot başlangıcı: ana tablolar bittiğinde dipnot metinlerindeki sayıları yanlış çekmemek için kes
-    if page_no > (16 if is_bank else 10):
-        if re.search(r"(finansal\s+tablolara\s+ilişkin\s+dipnotlar|açıklama\s+ve\s+dipnotlar|1\.\s*(?:grup|şirket|banka))", head):
+    if page_no > (20 if is_bank else 16):
+        if (
+            "hasılat" not in low
+            and "nakit akış tablosu" not in head
+            and "finansal durum tablosu" not in head
+            and re.search(r"(finansal\s+tablolara\s+ilişkin\s+dipnotlar|açıklama\s+ve\s+dipnotlar|1\.\s*(?:grup|şirket|banka))", head)
+        ):
             return "notes"
 
     # Özkaynak değişim tablosu (sadece gerçek tablo başlığı ise — denetim raporu veya içindekiler değil!)
@@ -685,7 +690,9 @@ def extract_statement_from_pages(
     std = "BDDK" if is_bank else ("SEDDK" if is_insurance else (accounting_standard or "TMS29"))
 
     sorted_pages = sorted(pages, key=lambda x: int(x.get("page", 0)))
-    max_scan_page = 18 if is_bank else 12
+    # Yıllık (12A) bağımsız denetim raporları 7-10 sayfa sürebildiği için gelir/nakit akış tabloları
+    # 13-18. sayfalarda yer alabilir; dipnot koruyucusu (`stmt == "notes"`) erken çıkışı yönetir.
+    max_scan_page = 22 if is_bank else 18
     scan_pages = [p for p in sorted_pages if int(p.get("page", 0)) <= max_scan_page]
     if not scan_pages:
         scan_pages = sorted_pages[:max_scan_page]
@@ -728,11 +735,17 @@ def extract_statement_from_pages(
         for line in lines:
             norm_line = _norm_tr(line)
 
-            # Gelir tablosunda 'Diğer Kapsamlı Gelir' bölümüne geçildiyse, ikinci kez gelen
-            # 'Ana Ortaklık Payları' satırı Toplam Kapsamlı Gelir'e aittir -> atla!
-            if stmt == "is" and ("diğer kapsamlı gelir" in norm_line or "toplam kapsamlı gelir" in norm_line):
-                seen_comprehensive_section = True
-                continue
+            # Gelir tablosu üst başlığı ("Kar veya Zarar ve Diğer Kapsamlı Gelir Tablosu")
+            # içindeki ifadeyi alt bölüm sanma; yalnızca gerçek alt bölüm başlığında tetikle.
+            if stmt == "is":
+                if "kar veya zarar kısmı" in norm_line or "kâr veya zarar kısmı" in norm_line:
+                    seen_comprehensive_section = False
+                elif (
+                    "tablosu" not in norm_line
+                    and ("diğer kapsamlı gelir" in norm_line or "toplam kapsamlı gelir" in norm_line)
+                ):
+                    seen_comprehensive_section = True
+                    continue
 
             for field, allowed_stmts, patterns, excludes in rules:
                 if stmt not in allowed_stmts:

@@ -2,8 +2,8 @@
   "ticker": "CANTE",
   "company_name": "Çan2 Termik A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Çan2 Termik A.Ş. (CANTE), resmi 2026-9A (TMS29) KAP finansal tablolarında 6.1 Milyar TL hasılat (yıllık %+3.7) ve -4.4 Milyar TL net kâr (yıllık %-12.8) açıkladı. Şirket %-5.4 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
-  "sentiment_score": -0.63,
+  "fundamental_summary": "Çan2 Termik A.Ş. (CANTE), resmi 2026-9A (TMS29) KAP finansal tablolarında 6.1 Milyar TL hasılat (yıllık %+3.7) ve -3.8 Milyar TL net kâr (yıllık %+2.4) açıkladı. Şirket %-5.8 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço borçluluk profili 'Orta' düzeyinde değerlendirilmektedir.",
+  "sentiment_score": -0.49,
   "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 7.5,

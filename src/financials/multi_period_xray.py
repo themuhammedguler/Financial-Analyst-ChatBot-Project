@@ -245,13 +245,14 @@ def build_multi_period_xray(
 def create_multi_period_profitability_chart(xray_data: Dict[str, Any]) -> go.Figure:
     """
     Çok dönemli Hasılat + Net Kâr (Milyar TL çubuk) ve Net Kâr Marjı (% çizgi) grafiği.
-    Kazara zoom kilitli (`fixedrange=True`) ve temiz koyu hover etiketlidir.
+    Kazara zoom kilitli (`fixedrange=True`), yüksek kontrastlı (Nile Blue marj çizgisi)
+    ve temiz yuvarlatılmış çift eksenlidir.
     """
     periods = xray_data.get("periods", [])
     labels = [p["label"] for p in periods]
     revs = [round(p["revenue_m"] / 1000.0, 2) if p.get("revenue_m") is not None else None for p in periods]
     nis = [round(p["net_income_m"] / 1000.0, 2) if p.get("net_income_m") is not None else None for p in periods]
-    margins = [p.get("net_margin_pct") for p in periods]
+    margins = [round(float(p["net_margin_pct"]), 1) if p.get("net_margin_pct") is not None else None for p in periods]
 
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     rev_label = "Faiz Geliri (Mlr TL)" if xray_data.get("accounting_standard") == "BDDK" else "Hasılat (Mlr TL)"
@@ -261,8 +262,12 @@ def create_multi_period_profitability_chart(xray_data: Dict[str, Any]) -> go.Fig
             name=rev_label,
             x=labels,
             y=revs,
-            marker_color="#D68C45",
+            marker=dict(color="#BB7125", line=dict(color="#D68C45", width=1)),
             opacity=0.88,
+            text=[f"{v:,.1f}" if v is not None else "" for v in revs],
+            textposition="outside",
+            textfont=dict(color="#E5E0D7", size=10.5),
+            cliponaxis=False,
             hovertemplate=f"<b>%{{x}}</b><br>{rev_label}: %{{y:,.2f}} Mlr TL<extra></extra>",
         ),
         secondary_y=False,
@@ -272,8 +277,12 @@ def create_multi_period_profitability_chart(xray_data: Dict[str, Any]) -> go.Fig
             name="Net Kâr (Mlr TL)",
             x=labels,
             y=nis,
-            marker_color="#7FA665",
+            marker=dict(color="#7FA665", line=dict(color="#A3C586", width=1)),
             opacity=0.92,
+            text=[f"{v:,.1f}" if v is not None else "" for v in nis],
+            textposition="outside",
+            textfont=dict(color="#D9E6CE", size=10.5),
+            cliponaxis=False,
             hovertemplate="<b>%{x}</b><br>Net Kâr: %{y:,.2f} Mlr TL<extra></extra>",
         ),
         secondary_y=False,
@@ -284,15 +293,36 @@ def create_multi_period_profitability_chart(xray_data: Dict[str, Any]) -> go.Fig
             x=labels,
             y=margins,
             mode="lines+markers+text",
+            connectgaps=False,
             text=[f"%{v:.1f}" if v is not None else "" for v in margins],
             textposition="top center",
-            textfont=dict(color="#D49B4B", size=11),
-            line=dict(color="#D49B4B", width=2.8),
-            marker=dict(size=8, color="#D49B4B"),
-            hovertemplate="<b>%{x}</b><br>Net Marj: %%{y:.1f}<extra></extra>",
+            textfont=dict(color="#BCE4E5", size=11.5),
+            line=dict(color="#BCE4E5", width=2.8),
+            marker=dict(size=9, color="#BCE4E5", line=dict(color="#111611", width=1.8)),
+            cliponaxis=False,
+            hovertemplate="<b>%{x}</b><br>Net Kâr Marjı: %%{y:.1f}<extra></extra>",
         ),
         secondary_y=True,
     )
+
+    # Sol eksen (Milyar TL): çubuk üstü etiketler kesilmesin diye %22 üst pay bırak
+    bar_vals = [v for v in (revs + nis) if v is not None]
+    y1_range = None
+    if bar_vals:
+        y1_min = min(0.0, min(bar_vals) * 1.18)
+        y1_max = max(1.0, max(bar_vals) * 1.24)
+        y1_range = [y1_min, y1_max]
+
+    # Sağ eksen (Marj %): tek nokta veya dar bantta 3 ondalıklı garip eksen değerlerini önle
+    valid_margins = [v for v in margins if v is not None]
+    y2_range = None
+    if valid_margins:
+        m_min = min(valid_margins)
+        m_max = max(valid_margins)
+        span = max(8.0, (m_max - m_min) * 1.6)
+        lo = min(0.0, m_min - span * 0.35) if m_min >= 0 else (m_min - span * 0.35)
+        hi = max(m_max + span * 0.45, lo + 10.0)
+        y2_range = [round(lo, 1), round(hi, 1)]
 
     fig.update_layout(
         title=dict(
@@ -302,19 +332,37 @@ def create_multi_period_profitability_chart(xray_data: Dict[str, Any]) -> go.Fig
             y=0.97,
         ),
         barmode="group",
+        bargap=0.28,
+        bargroupgap=0.1,
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(26, 34, 25,0.35)",
-        height=370,
-        margin=dict(l=45, r=45, t=68, b=40),
+        height=390,
+        margin=dict(l=52, r=56, t=74, b=42),
         legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0.0, font=dict(size=11)),
         dragmode=False,
         hovermode="x unified",
         hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
     fig.update_xaxes(fixedrange=True, showgrid=False)
-    fig.update_yaxes(title_text="Milyar TL", fixedrange=True, gridcolor="rgba(188, 228, 229,0.14)", secondary_y=False)
-    fig.update_yaxes(title_text="Marj (%)", fixedrange=True, showgrid=False, secondary_y=True)
+    fig.update_yaxes(
+        title_text="Milyar TL",
+        fixedrange=True,
+        range=y1_range,
+        gridcolor="rgba(188, 228, 229,0.14)",
+        secondary_y=False,
+    )
+    fig.update_yaxes(
+        title_text="Net Marj (%)",
+        fixedrange=True,
+        range=y2_range,
+        ticksuffix="%",
+        tickformat=".1f",
+        showgrid=False,
+        title_font=dict(color="#BCE4E5"),
+        tickfont=dict(color="#BCE4E5"),
+        secondary_y=True,
+    )
     return fig
 
 

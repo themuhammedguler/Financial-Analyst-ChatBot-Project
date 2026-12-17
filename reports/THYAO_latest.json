@@ -2,13 +2,13 @@
   "ticker": "THYAO",
   "company_name": "Türk Hava Yolları",
   "report_date": "2025-02-15",
-  "fundamental_summary": "Türk Hava Yolları (THYAO), resmi 2026-9A (TMS29) KAP finansal tablolarında 981.0 Milyar TL hasılat (yıllık %+42.0) ve 80.2 Milyar TL net kâr (yıllık %-0.9) açıkladı. Şirket %9.4 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %4.0 FAVÖK marjı, kâr marjı trendinde yatay eğilimi sergilemektedir. Bilanço tarafında 17.80x Net Borç/FAVÖK ve 0.97x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
-  "sentiment_score": 0.21,
-  "sentiment_label": "Pozitif",
+  "fundamental_summary": "Türk Hava Yolları (THYAO), resmi 2026-9A (TMS29) KAP finansal tablolarında 981.0 Milyar TL hasılat (yıllık %+42.0) ve 80.3 Milyar TL net kâr (yıllık %-0.9) açıkladı. Şirket %10.3 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %4.0 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 17.80x Net Borç/FAVÖK ve 0.97x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Yüksek' düzeyindedir.",
+  "sentiment_score": 0.11,
+  "sentiment_label": "Nötr",
   "key_metrics": {
     "pe_ratio": 4.2,
     "pb_ratio": 0.78,
-    "net_profit_margin_trend": "Yatay",
+    "net_profit_margin_trend": "Azalış",
     "debt_to_equity": "Yüksek",
     "extra_metrics": {}
   },

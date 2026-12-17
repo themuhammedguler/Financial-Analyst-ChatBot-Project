@@ -2,13 +2,13 @@
   "ticker": "TKFEN",
   "company_name": "Tekfen Holding A.Ş.",
   "report_date": "2026-11-09",
-  "fundamental_summary": "Tekfen Holding A.Ş. (TKFEN), resmi 2026-9A (TMS29) KAP finansal tablolarında 41.2 Milyar TL hasılat (yıllık %-18.3) ve -0.4 Milyar TL net kâr (yıllık %+89.8) açıkladı. Şirket %-57175750100.0 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %-2.3 FAVÖK marjı, kâr marjı trendinde azalış eğilimi sergilemektedir. Bilanço tarafında 0.75x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
-  "sentiment_score": -0.54,
+  "fundamental_summary": "Tekfen Holding A.Ş. (TKFEN), resmi 2026-9A (TMS29) KAP finansal tablolarında 41.2 Milyar TL hasılat (yıllık %-18.3) ve -0.4 Milyar TL net kâr (yıllık %+89.8) açıkladı. Şirket %-18324700.0 TMS 29 enflasyon düzeltmeli reel özkaynak kârlılığı (ROE), %-2.3 FAVÖK marjı, kâr marjı trendinde artış eğilimi sergilemektedir. Bilanço tarafında 0.75x Cari Oran göstergeleriyle finansal borçluluk yapısı 'Orta' düzeyindedir.",
+  "sentiment_score": -0.34,
   "sentiment_label": "Negatif",
   "key_metrics": {
     "pe_ratio": 4.8,
     "pb_ratio": 1.1,
-    "net_profit_margin_trend": "Azalış",
+    "net_profit_margin_trend": "Artış",
     "debt_to_equity": "Orta",
     "extra_metrics": {
       "sector": "Holding & Taahhüt",
