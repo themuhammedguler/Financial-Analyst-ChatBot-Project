@@ -6,15 +6,13 @@
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://financial-analyst-chatbot-project.streamlit.app/)
 [![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-38BDF8?logo=python&logoColor=white)](https://python.org)
-[![Gemini Models](https://img.shields.io/badge/Google%20Gemini-3.1%20Flash%20Lite%20%7C%203.5-4285F4?logo=google&logoColor=white)](https://aistudio.google.com/)
-[![Vector Store](https://img.shields.io/badge/FAISS%20%2B%20BM25-Hybrid%20Search-10B981?logo=meta&logoColor=white)](https://github.com/facebookresearch/faiss)
-[![BIST 100](https://img.shields.io/badge/BIST%20100-100%2F100%20Coverage-F59E0B?logo=cachet&logoColor=white)](https://www.kap.org.tr/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-REST%20Endpoints-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![LLM Providers](https://img.shields.io/badge/LLM%20Providers-Gemini%20%7C%20Ollama%20%7C%20Colab%20vLLM-8B5CF6?logo=openai&logoColor=white)](#-kendi-modelimiz--yerel-ve-colab-pro-llm-mimarisi)
-[![Fine-Tuning](https://img.shields.io/badge/Fine--Tuning-QLoRA%20%7C%20Unsloth%20BIST%20100-FF6F00?logo=googlecolab&logoColor=white)](notebooks/)
+[![Models](https://img.shields.io/badge/LLM-MG%20LLM%20(Modal%20L4)%20%7C%20Gemini%203.5-BB7125)](deploy/modal_vllm_server.py)
+[![KAP XBRL](https://img.shields.io/badge/KAP%20XBRL-96%2F97%20High%20Confidence%20(2024--2026--9A)-7FA665)](data/kap_financials_master.json)
+[![Vector Store](https://img.shields.io/badge/FTS5%20%2B%20FAISS%20%2B%20BM25-Hybrid%20RAG-BCE4E5)](src/rag/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20ControlCenter%20Contract-009688?logo=fastapi&logoColor=white)](src/integration/api.py)
 [![CI](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml)
-[![Docker](https://img.shields.io/badge/Docker-Multi--Container-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
-[![Tests](https://img.shields.io/badge/Tests-75%2F75%20Passing-success?logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-192%20Passing%20(incl.%20AppTest%20UI)-success?logo=pytest&logoColor=white)](tests/)
+[![Design](https://img.shields.io/badge/UI%20Palette-Sanzo%20Wada%20%23268-253122)](src/theme.py)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 <br/>
@@ -23,49 +21,24 @@
 
 <br/>
 
-**Kamuyu Aydınlatma Platformu'nda (KAP) yayımlanan resmi faaliyet raporlarını, bilançoları ve finansal dipnotları analiz eden; Hibrit Vektör Arama, DuPont ROE Modeli, Altman Z-Skoru, Portföy Risk Simülatörü ve Çift Yönlü Karar Destek Entegrasyonuna sahip yeni nesil Finansal RAG Terminali.**
+**BIST 100 resmi KAP finansal tablolarını (2024–2026-9A / TTM, TMS 29 / BDDK / Katılım / SEDDK ayrımlı) analiz eden; Modal Serverless L4 (MG LLM) + Gemini 3.5 Hibrit RAG, 24s Zero-Wakeup FinOps Önbelleği, Canlı BIST-Trend-Forecaster ML Ensemble Köprüsü, TEFAS Fon Terminali, 7/24 Telegram Alarm Botu ve ControlCenter Gözlemlenebilirlik Sözleşmesine sahip Kurumsal Finansal Zeka Platformu (v2.6).**
 
-[🌐 Canlı Web Terminali](https://financial-analyst-chatbot-project.streamlit.app/) • [🤖 BIST-Trend-Forecaster](https://bist-trend-forecaster.streamlit.app/) • [📚 API Dokümantasyonu](#-fastapi-rest-entegrasyon-servisi) • [🚀 Hızlı Başlangıç](#-hızlı-başlangıç--kurulum)
+[Canlı Web Terminali](https://financial-analyst-chatbot-project.streamlit.app/) • [Hızlı Sağlık Görünümü (?mode=health)](https://financial-analyst-chatbot-project.streamlit.app/?mode=health) • [BIST-Trend-Forecaster](https://bist-trend-forecaster.streamlit.app/) • [ControlCenter](https://github.com/themuhammedguler/ControlCenter) • [API Dokümantasyonu](#-fastapi-rest-entegrasyon-servisi)
 
 </div>
 
 ---
 
-## 🌟 Projeye Genel Bakış
+## v2.6 Kurumsal Yetenekler ve Mimari Yenilikler
 
-**BIST Finansal Analist Asistanı**, Borsa İstanbul yatırımcıları, analistler ve kantitatif modelleyiciler için geliştirilmiş kurumsal düzeyde bir finansal zeka platformudur. Yüzlerce sayfalık PDF faaliyet raporları ve karmaşık konsolide bilanço dipnotları arasından operasyonel ve mali verileri saniyeler içinde çıkarır; doğrudan resmi kaynak göstererek kanıtlanabilir, güvenilir ve tarafsız analizler sunar.
-
-Platform, teknik analiz ve kantitatif tahmin motoru olan **[BIST-Trend-Forecaster](https://bist-trend-forecaster.streamlit.app/)** ile iki yönlü tam entegre çalışarak **%60 Temel Analiz + %40 Teknik Analiz** ağırlıklı **Hibrit Yatırım Karar Sinyali** ve **Kelly Kriteri Sermaye Tahsis Oranı** üretir.
-
----
-
-## ⚡ Öne Çıkan Yetenekler ve Mimari Yenilikler
-
-| Özellik | Açıklama |
+| Katman | Detay |
 | :--- | :--- |
-| **🤖 Özel BIST LLM & Çoklu Model Sağlayıcı (Gemini / Ollama / Colab Pro)** | Dış API bağımlılığını sonlandıran bağımsız mimari: 500 BIST finansal talimatıyla ince ayar (Fine-Tuning), Google Colab Pro QLoRA Unsloth notebook'u, yerel Ollama ve canlı vLLM/ngrok köprüsü. |
-| **🧠 Bağlamsal Vektör Hafızası (Contextual RAG)** | Tablo ve dipnot bütünlüğünü koruyan **Table-Aware Parser** ve her parçaya şirket/yıl/bölüm üstbilgisi enjekte eden **Contextual Chunking** mimarisi. |
-| **🔍 Hibrit Belge Arama (Dense + Sparse)** | Anlamsal benzerlik için **FAISS** vektör aramasını, rasyo, sayı ve dipnot numaraları tam eşleşmesi için **BM25** aramasını **Reciprocal Rank Fusion (RRF)** ile harmanlar. |
-| **📈 Canlı Piyasa & Mum Grafiği** | Yahoo Finance canlı BIST (.IS) entegrasyonu: Plotly interaktif Candlestick (mum) grafiği, işlem hacmi, SMA 20/50/200 trend çizgileri ve 14 günlük RSI. |
-| **🎯 Bilanço & Kâr Sürprizi Analizörü** | Son dönem bilanço net kâr ve hasılatının önceki yılla karşılaştırılması (YoY Growth %), FAVÖK marj trendi ve **Kâr Sürprizi Tespiti**. |
-| **💰 Temettü & FCF Güvenliği** | Temettü verimi, kâr dağıtım oranı (payout ratio), FCF marjı, **Temettü Güvenlik Skoru (0-100)** ve interaktif Plotly karne grafiği. |
-| **📌 Kalıcı İzleme Listesi & Not Defteri** | Sayfa yenilense veya kapatılsa dahi silinmeyen yerel JSON (`user_data/`) tabanlı **İzleme Listesi (Watchlist)** ve **Analist Not Defteri**. |
-| **🌍 Makroekonomik Senaryo & Tornado** | USD/TRY kuru, TCMB Politika Faizi ve Brent Petrol şoklarının şirket kârlılığına etkisini simüle eden **Duyarlılık Kasırga (Tornado) Grafiği**. |
-| **📥 Sohbet Seansını Rapor Olarak İndirme** | Analist soru-cevap seansını ve KAP referanslarını tek tıkla **Markdown (.md)** ve yazdırılabilir profesyonel **HTML (.html)** olarak dışa aktarma. |
-| **🗺️ Sektörel Piyasa Isı Haritası (Treemap)** | BIST 100 sektörleri ve şirketlerinin piyasa değeri kutu büyüklüğü ve anlık değişim yüzdesi (% Yeşil / Kırmızı) ile **Finviz/TradingView tarzı interaktif haritası**. |
-| **📊 BIST Screener / Liderlik Sıralaması** | Sektör filtreleme, asgari DuPont ROE, asgari Altman Z-Skoru ve çarpanlara göre hisseleri sıralayan dinamik **Lider Tablosu (Leaderboard)**. |
-| **🔬 DuPont & Altman Z-Skoru** | **3 Aşamalı DuPont Modeli** (Net Kâr Marjı × Aktif Devir Hızı × Finansal Kaldıraç) ve **Altman Z-Skoru** ile iflas/stres dayanıklılık analizi. |
-| **💼 Portföy Risk Simülatörü** | Çoklu hisse portföyü, ağırlıklı sağlık & duygu puanı, sektörel çeşitlendirme (Donut) ve **Kelly Kriteri dinamik yeniden dengeleme (rebalancing)**. |
-| **⚖️ Çift Şirket Kıyaslama & Çift Radar** | İki şirketin 5 boyutlu finansal profilini aynı radar üzerinde çakıştıran (Dual Radar) ve rasyoları yan yana mukayese eden **Peer-to-Peer Karşılaştırma Matrisi**. |
-| **📄 Tek Tıkla Kurumsal Rapor İhracı** | Yönetici özeti, 5D karne çubukları, çarpanlar, katalizörler ve Kelly kararını içeren antetli **yazdırılabilir (Print to PDF / HTML) Araştırma Notu**. |
-| **📢 Canlı KAP Akışı & Fırsat Radarı** | BIST şirketlerinin Kamuyu Aydınlatma Platformu'ndaki son dakika bildirimleri (yeni iş ilişkisi, temettü, ihraç) ve yapay zeka duygu etiketlemesi (Pozitif/Nötr/Riskli). |
-| **📊 BIST 100 Tam Kapsam (100/100)** | BIST 100 endeksindeki tüm hisseler için üretilmiş `reports/{ticker}_latest.json` temel analiz ve duygu skoru önbelleği. |
-| **🤖 Hibrit Yatırım Karar Motoru** | RAG Temel Analiz Skoru ile XGBoost Teknik Trendini birleştirerek **GÜÇLÜ AL, AL, TUT, SAT** tavsiyesi ve Kelly sermaye ağırlığı üretir. |
-| **📈 İnteraktif Finansal Sağlık Radarı** | Plotly tabanlı 5 boyutlu kurumsal finansal karne: *Kârlılık, Finansal Sağlık (Borç), Büyüme Katalizörleri, Piyasa Duygusu ve Risk Dayanıklılığı*. |
-| **🛡️ Hallucination Guard & Doğrulama** | LLM tarafından üretilen sayısal verileri (kâr rakamları, yüzdeler, filo sayıları) kaynak dipnotlarla satır satır doğrulayan matematiksel savunma katmanı. |
-| **⚡ Ultra Hızlı Flash Modelleri** | Google Gemini `gemini-3.1-flash-lite` ve `gemini-3.5-flash-lite` ile **1.5 - 2.7 saniye** aralığında ultra hızlı canlı streaming yanıt akışı. |
-| **🧠 Dinamik Düşünme Paneli (`st.status`)** | Soru çözümlenirken arka planda çalışan filtre tespitini, KAP aramasını ve sentez adımlarını canlı animasyonla kullanıcıya gösterir. |
-| **📥 Otomatik KAP İndirici (CLI + UI)** | Herhangi bir BIST hissesinin faaliyet raporu veya finansal tablolarını KAP bağlantısı üzerinden tek tıkla indirip anında indeksleme. |
+| **MG LLM (Modal Serverless L4) + Gemini 3.5 & 24s FinOps Cache** | Sıfır boşta GPU maliyeti (`$0/ay` idle), Modal 404 otomatik devre kesici, 24 saatlik hisse-bazlı niteliksel önbellek (`SQLite WAL` + opsiyonel `Upstash Redis REST`) ve lazy-load ile **~1.8 sn** başlangıç süresi. |
+| **Deterministik KAP XBRL Master (96/97 Yüksek Güven · 280 Dönem)** | `data/kap_fulltext_fts.db` üzerinden 2024-12A, 2025-12A, 2026-9A ve `2026-TTM` finansalları; `TMS 29` (Enflasyon Muhasebesi), `BDDK` (Mevduat & Katılım Bankacılığı) ve `SEDDK` (Sigorta) ayrımıyla sıfır halüsinasyonlu bilanço röntgeni. |
+| **Canlı BIST-Trend-Forecaster ML Ensemble Köprüsü** | `BIST-Trend-Forecaster` reposunun her iş günü 18:30 TRT'de güncellediği `data/prediction_audit.json` (XGBoost/LightGBM/CatBoost) tahminlerini sıfır sunucu ayarıyla çeker; disiplinli **Çeyrek-Kelly** tahsisi ve tek gerçek kaynaklı Hibrit Karar Kartı + 4 Sayfalık Yatırım Komitesi PDF/HTML bülteni üretir. |
+| **ControlCenter Gözlemlenebilirlik & Self-Heal Sözleşmesi** | Zero-PII / Zero-GPU-Wakeup `GET /health`, `GET /api/v1/observability/summary`, `[http_, rag_, llm_, kap_]` Prometheus `/metrics`, günlük `reports/health_snapshot.json` (`github_json_artifact`), HMAC-SHA256 imzalı GitHub Actions push webhook'ları ve auth korumalı `/api/v1/control/{reset-breakers,clear-cache}` aksiyonları. |
+| **Sanzo Wada Combination #268 Arayüz & Modüler Mimari** | *A Dictionary of Color Combinations* #268 (`Deep Slate Olive #253122`, `Raw Sienna #BB7125`, `Nile Blue #BCE4E5`, `Light Brown Drab #B59392`), Head-to-Head Rakip Kıyaslama Masası, TEFAS Fon Terminali, TCMB EVDS3 Makro Reel Getiri & Birleşik Portföy Risk Masası, `src/views/` modüler görünüm katmanı ve `AppTest` UI Smoke Testi. |
+| **7/24 Telegram KAP & Fiyat Alarm Botu + LLMOps DPO Flywheel** | Pzt–Cum 09:00–19:00 her 30 dk otomatik KAP/fiyat/RSI taraması, P50/P95/TTFT telemetri, Canlı Trace Gezgini ve Unsloth `DPOTrainer` uyumlu PII-maskeli JSONL (opsiyonel Upstash bulut yedekli) dışa aktarım. |
 
 ---
 

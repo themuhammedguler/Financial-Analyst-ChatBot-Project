@@ -223,6 +223,62 @@ def get_low_rated_or_flagged_traces(limit: int = 30, db_path: Optional[Path] = N
     ]
 
 
+def _upstash_dpo_creds() -> Tuple[str, str]:
+    from src.utils.common import get_secret_or_env
+
+    return (
+        get_secret_or_env("UPSTASH_REDIS_REST_URL").rstrip("/"),
+        get_secret_or_env("UPSTASH_REDIS_REST_TOKEN"),
+    )
+
+
+def _upstash_push_dpo_pair(item: Dict[str, Any]) -> None:
+    """Opsiyonel Upstash Redis REST tanımlıysa DPO çiftini bulut listesine (kalıcı) yedekler."""
+    url, tok = _upstash_dpo_creds()
+    if not (url and tok):
+        return
+    try:
+        import requests
+
+        requests.post(
+            f"{url}/rpush/bist_dpo_curated_pairs",
+            headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+            data=json.dumps([json.dumps(item, ensure_ascii=False)], ensure_ascii=False).encode("utf-8"),
+            timeout=1.5,
+        )
+    except Exception:
+        pass
+
+
+def _upstash_fetch_dpo_pairs() -> List[Dict[str, Any]]:
+    """Opsiyonel Upstash Redis REST yedek listesindeki DPO çiftlerini okur."""
+    url, tok = _upstash_dpo_creds()
+    if not (url and tok):
+        return []
+    try:
+        import requests
+
+        resp = requests.get(
+            f"{url}/lrange/bist_dpo_curated_pairs/0/-1",
+            headers={"Authorization": f"Bearer {tok}"},
+            timeout=1.5,
+        )
+        if resp.status_code == 200:
+            raw_list = resp.json().get("result") or []
+            out: List[Dict[str, Any]] = []
+            for entry in raw_list:
+                try:
+                    parsed = json.loads(entry) if isinstance(entry, str) else entry
+                    if isinstance(parsed, dict) and parsed.get("prompt") and parsed.get("chosen"):
+                        out.append(parsed)
+                except Exception:
+                    continue
+            return out
+    except Exception:
+        pass
+    return []
+
+
 def save_curated_dpo_pair(
     trace_id: str,
     prompt: str,
@@ -231,10 +287,13 @@ def save_curated_dpo_pair(
     category: str = "live_flywheel",
     db_path: Optional[Path] = None,
 ) -> bool:
-    """Kürasyonu tamamlanan (prompt, chosen, rejected) DPO çiftini atomik olarak kaydeder."""
+    """Kürasyonu tamamlanan (prompt, chosen, rejected) DPO çiftini atomik olarak kaydeder (+ opsiyonel Upstash yedeği)."""
     if not (prompt.strip() and chosen.strip() and rejected.strip()):
         return False
     ts = datetime.now(timezone.utc).isoformat()
+    masked_p = mask_sensitive_text(prompt.strip())
+    masked_c = mask_sensitive_text(chosen.strip())
+    masked_r = mask_sensitive_text(rejected.strip())
     with _DB_LOCK:
         conn = _get_conn(db_path)
         try:
@@ -244,25 +303,29 @@ def save_curated_dpo_pair(
                 INSERT INTO dpo_curated_pairs (trace_id, timestamp_utc, category, prompt, chosen, rejected)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (
-                    trace_id,
-                    ts,
-                    category,
-                    mask_sensitive_text(prompt.strip()),
-                    mask_sensitive_text(chosen.strip()),
-                    mask_sensitive_text(rejected.strip()),
-                ),
+                (trace_id, ts, category, masked_p, masked_c, masked_r),
             )
             conn.commit()
-            return True
         finally:
             conn.close()
+    if db_path is None:
+        _upstash_push_dpo_pair(
+            {
+                "prompt": masked_p,
+                "chosen": masked_c,
+                "rejected": masked_r,
+                "category": category or "live_flywheel",
+                "trace_id": trace_id,
+                "timestamp_utc": ts,
+            }
+        )
+    return True
 
 
 def export_curated_dpo_jsonl(db_path: Optional[Path] = None) -> Tuple[str, int]:
     """
     Kürasyonu tamamlanmış tüm DPO çiftlerini (Unsloth `DPOTrainer` doğrudan uyumlu)
-    PII-maskeli JSONL metni ve kayıt sayısı olarak döner.
+    PII-maskeli JSONL metni ve kayıt sayısı olarak döner (yerel SQLite + varsa Upstash birleşik).
     """
     with _DB_LOCK:
         conn = _get_conn(db_path)
@@ -274,7 +337,8 @@ def export_curated_dpo_jsonl(db_path: Optional[Path] = None) -> Tuple[str, int]:
         finally:
             conn.close()
 
-    lines = []
+    items: List[Dict[str, Any]] = []
+    seen_keys: set[Tuple[str, str]] = set()
     for r in rows:
         item = {
             "prompt": mask_sensitive_text(r["prompt"]),
@@ -284,7 +348,28 @@ def export_curated_dpo_jsonl(db_path: Optional[Path] = None) -> Tuple[str, int]:
             "trace_id": r["trace_id"],
             "timestamp_utc": r["timestamp_utc"],
         }
-        lines.append(json.dumps(item, ensure_ascii=False))
+        k = (item["trace_id"], item["prompt"][:80])
+        if k not in seen_keys:
+            seen_keys.add(k)
+            items.append(item)
+
+    if db_path is None:
+        for remote_item in _upstash_fetch_dpo_pairs():
+            rk = (str(remote_item.get("trace_id", "")), str(remote_item.get("prompt", ""))[:80])
+            if rk not in seen_keys:
+                seen_keys.add(rk)
+                items.append(
+                    {
+                        "prompt": mask_sensitive_text(str(remote_item.get("prompt", ""))),
+                        "chosen": mask_sensitive_text(str(remote_item.get("chosen", ""))),
+                        "rejected": mask_sensitive_text(str(remote_item.get("rejected", ""))),
+                        "category": str(remote_item.get("category") or "live_flywheel"),
+                        "trace_id": str(remote_item.get("trace_id", "")),
+                        "timestamp_utc": str(remote_item.get("timestamp_utc", "")),
+                    }
+                )
+
+    lines = [json.dumps(it, ensure_ascii=False) for it in items]
     return ("\n".join(lines) + ("\n" if lines else "")), len(lines)
 
 
