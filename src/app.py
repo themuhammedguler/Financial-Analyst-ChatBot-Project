@@ -1414,59 +1414,61 @@ BIST-Trend-Forecaster ↗
 </a>
 </div>''', unsafe_allow_html=True)
 
-    # SOL ALT HESAP & GİRİŞ KARTI (Claude / ChatGPT tarzı alt hesap alanı + ortalanmış modal)
-    if _curr_user.get("is_guest"):
-        st.markdown(
-            """
-            <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
-                        background:rgba(26, 34, 25, 0.72); border:1px solid rgba(188, 228, 229, 0.18);
-                        border-radius:10px;">
-                <div style="width:32px; height:32px; border-radius:50%; background:rgba(187, 113, 37, 0.14);
-                            border:1px solid rgba(187, 113, 37, 0.35); color:#D68C45; font-weight:700;
-                            font-size:0.85rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                    M
+    # SOL ALT HESAP & GİRİŞ KARTI (Geçici olarak gizli — tekrar açmak için SHOW_SIDEBAR_AUTH_UI=true yapın)
+    _show_sidebar_auth_ui = os.getenv("SHOW_SIDEBAR_AUTH_UI", "false").strip().lower() == "true"
+    if _show_sidebar_auth_ui:
+        if _curr_user.get("is_guest"):
+            st.markdown(
+                """
+                <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
+                            background:rgba(26, 34, 25, 0.72); border:1px solid rgba(188, 228, 229, 0.18);
+                            border-radius:10px;">
+                    <div style="width:32px; height:32px; border-radius:50%; background:rgba(187, 113, 37, 0.14);
+                                border:1px solid rgba(187, 113, 37, 0.35); color:#D68C45; font-weight:700;
+                                font-size:0.85rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                        M
+                    </div>
+                    <div style="min-width:0; line-height:1.25;">
+                        <div style="font-size:0.80rem; font-weight:600; color:#E5E0D7;">Misafir Modu</div>
+                        <div style="font-size:0.69rem; color:#9B968D;">Yerel oturum aktif</div>
+                    </div>
                 </div>
-                <div style="min-width:0; line-height:1.25;">
-                    <div style="font-size:0.80rem; font-weight:600; color:#E5E0D7;">Misafir Modu</div>
-                    <div style="font-size:0.69rem; color:#9B968D;">Yerel oturum aktif</div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button("Giriş Yap / Kayıt Ol", use_container_width=True, key="sb_open_auth_dialog", type="primary"):
+                _render_auth_dialog()
+        else:
+            _safe_uname = html_lib.escape(str(_curr_user.get("username", "Kullanıcı")))
+            _initial = html_lib.escape((str(_curr_user.get("username", "U")).strip()[:1] or "U").upper())
+            _is_adm = str(_curr_user.get("role", "user")).lower() == "admin"
+            _role_badge = (
+                "<span style='background:rgba(127, 166, 101,0.16); color:#A3C586; border:1px solid rgba(127, 166, 101,0.35); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ADMIN</span>"
+                if _is_adm
+                else "<span style='background:rgba(187, 113, 37,0.14); color:#D68C45; border:1px solid rgba(187, 113, 37,0.30); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ÜYE</span>"
+            )
+            st.markdown(
+                f"""
+                <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
+                            background:rgba(26, 34, 25, 0.85); border:1px solid rgba(127, 166, 101, 0.28);
+                            border-radius:10px;">
+                    <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#BB7125,#7FA665);
+                                color:#FFFFFF; font-weight:700; font-size:0.86rem;
+                                display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                        {_initial}
+                    </div>
+                    <div style="min-width:0; line-height:1.3;">
+                        <div style="font-size:0.82rem; font-weight:700; color:#F2EFE9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{_safe_uname}</div>
+                        <div>{_role_badge}</div>
+                    </div>
                 </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        if st.button("Giriş Yap / Kayıt Ol", use_container_width=True, key="sb_open_auth_dialog", type="primary"):
-            _render_auth_dialog()
-    else:
-        _safe_uname = html_lib.escape(str(_curr_user.get("username", "Kullanıcı")))
-        _initial = html_lib.escape((str(_curr_user.get("username", "U")).strip()[:1] or "U").upper())
-        _is_adm = str(_curr_user.get("role", "user")).lower() == "admin"
-        _role_badge = (
-            "<span style='background:rgba(127, 166, 101,0.16); color:#A3C586; border:1px solid rgba(127, 166, 101,0.35); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ADMIN</span>"
-            if _is_adm
-            else "<span style='background:rgba(187, 113, 37,0.14); color:#D68C45; border:1px solid rgba(187, 113, 37,0.30); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ÜYE</span>"
-        )
-        st.markdown(
-            f"""
-            <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
-                        background:rgba(26, 34, 25, 0.85); border:1px solid rgba(127, 166, 101, 0.28);
-                        border-radius:10px;">
-                <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#BB7125,#7FA665);
-                            color:#FFFFFF; font-weight:700; font-size:0.86rem;
-                            display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                    {_initial}
-                </div>
-                <div style="min-width:0; line-height:1.3;">
-                    <div style="font-size:0.82rem; font-weight:700; color:#F2EFE9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{_safe_uname}</div>
-                    <div>{_role_badge}</div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        if st.button("Çıkış Yap", use_container_width=True, key="sb_logout_btn"):
-            st.session_state.auth_user = create_guest_session()
-            st.toast("Misafir moduna dönüldü.")
-            st.rerun()
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button("Çıkış Yap", use_container_width=True, key="sb_logout_btn"):
+                st.session_state.auth_user = create_guest_session()
+                st.toast("Misafir moduna dönüldü.")
+                st.rerun()
 
 # RAG motoru diğer sekmeleri yavaşlatmamak için yalnızca AI Analist Terminali'nde soru sorulduğunda lazy-load edilir.
 
