@@ -301,6 +301,8 @@ def create_dupont_breakdown_chart(dupont: Dict[str, Any], ticker: str) -> go.Fig
 
     colors = ["#D68C45", "#7FA665", "#D49B4B", "#B59392"]
 
+    max_x_dup = max([abs(float(v)) for v in values] + [10.0])
+    min_x_dup = min([float(v) for v in values] + [0.0])
     fig = go.Figure(
         go.Bar(
             y=categories,
@@ -308,6 +310,7 @@ def create_dupont_breakdown_chart(dupont: Dict[str, Any], ticker: str) -> go.Fig
             orientation="h",
             text=labels_display,
             textposition="outside",
+            cliponaxis=False,
             marker=dict(color=colors, line=dict(color="#161C15", width=1.5)),
             textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif")
         )
@@ -320,10 +323,17 @@ def create_dupont_breakdown_chart(dupont: Dict[str, Any], ticker: str) -> go.Fig
         ),
         paper_bgcolor="#111611",
         plot_bgcolor="#161C15",
-        margin=dict(l=40, r=40, t=40, b=20),
-        height=260,
-        xaxis=dict(showgrid=True, gridcolor="rgba(37, 49, 34, 0.4)", showticklabels=False),
-        yaxis=dict(autorange="reversed", tickfont=dict(color="#CFCAC0", size=11))
+        margin=dict(l=40, r=56, t=44, b=20),
+        height=270,
+        dragmode=False,
+        xaxis=dict(
+            fixedrange=True,
+            range=[min_x_dup * 1.28 if min_x_dup < 0 else 0, max_x_dup * 1.32],
+            showgrid=True,
+            gridcolor="rgba(37, 49, 34, 0.4)",
+            showticklabels=False,
+        ),
+        yaxis=dict(fixedrange=True, autorange="reversed", tickfont=dict(color="#CFCAC0", size=11))
     )
     return fig
 

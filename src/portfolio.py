@@ -171,8 +171,8 @@ def create_sector_donut_chart(sector_data: Dict[str, float]) -> go.Figure:
     values = list(sector_data.values())
 
     palette = [
-        "#D68C45", "#7FA665", "#D49B4B", "#B59392", "#EC4899",
-        "#06B6D4", "#F97316", "#84CC16", "#B59392", "#14B8A6"
+        "#D68C45", "#7FA665", "#BCE4E5", "#B59392", "#D49B4B",
+        "#C85A4A", "#9B968D", "#A3C586", "#8FA98A", "#9A5A1C",
     ]
 
     fig = go.Figure(

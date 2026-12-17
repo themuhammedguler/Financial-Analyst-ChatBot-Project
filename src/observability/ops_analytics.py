@@ -743,6 +743,7 @@ def create_top_tickers_bar_chart(top_tickers: List[Tuple[str, int]]) -> go.Figur
                 marker=dict(color="#D68C45", line=dict(color="#9A5A1C", width=1)),
                 text=[str(v) for v in x_vals],
                 textposition="outside",
+                cliponaxis=False,
                 textfont=dict(color="#E5E0D7", size=11),
                 hovertemplate="<b>%{y}</b><br>Sorgu: %{x:d} adet<extra></extra>",
             )
@@ -783,6 +784,7 @@ def create_sla_buckets_chart(buckets: Dict[str, int]) -> go.Figure:
                 marker_color=colors[: len(labels)],
                 text=[str(v) for v in vals],
                 textposition="outside",
+                cliponaxis=False,
                 textfont=dict(color="#E5E0D7", size=11),
                 hovertemplate="<b>%{x}</b><br>Sorgu: %{y:d} adet<extra></extra>",
             )

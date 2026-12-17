@@ -259,6 +259,10 @@ def create_dupont_comparison_bar_chart(
         vals_a.append(round(float(va), 1) if isinstance(va, (int, float)) else 0.0)
         vals_b.append(round(float(vb), 1) if isinstance(vb, (int, float)) else 0.0)
 
+    all_cmp = vals_a + vals_b
+    y_min_c = min(0.0, min(all_cmp) * 1.25) if all_cmp else 0.0
+    y_max_c = max(5.0, max(all_cmp) * 1.26) if all_cmp else 20.0
+
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
@@ -268,6 +272,7 @@ def create_dupont_comparison_bar_chart(
             marker_color=COLOR_A,
             text=[f"%{v:+.1f}" if "YoY" in l else f"%{v:.1f}" for l, v in zip(labels, vals_a)],
             textposition="outside",
+            cliponaxis=False,
             textfont=dict(color="#F2EFE9", size=10.5),
             hovertemplate=f"<b>{ticker_a}</b> · %{{x}}: <b>%{{y:.1f}}%</b><extra></extra>",
         )
@@ -280,6 +285,7 @@ def create_dupont_comparison_bar_chart(
             marker_color=COLOR_B,
             text=[f"%{v:+.1f}" if "YoY" in l else f"%{v:.1f}" for l, v in zip(labels, vals_b)],
             textposition="outside",
+            cliponaxis=False,
             textfont=dict(color="#F2EFE9", size=10.5),
             hovertemplate=f"<b>{ticker_b}</b> · %{{x}}: <b>%{{y:.1f}}%</b><extra></extra>",
         )
@@ -291,10 +297,10 @@ def create_dupont_comparison_bar_chart(
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(26, 34, 25, 0.48)",
-        height=340,
-        margin=dict(l=44, r=20, t=64, b=36),
+        height=350,
+        margin=dict(l=44, r=20, t=68, b=36),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11.5, color="#F2EFE9")),
-        yaxis=dict(fixedrange=True, ticksuffix="%", gridcolor="rgba(188, 228, 229, 0.10)"),
+        yaxis=dict(fixedrange=True, range=[y_min_c, y_max_c], ticksuffix="%", gridcolor="rgba(188, 228, 229, 0.10)"),
         xaxis=dict(fixedrange=True),
         dragmode=False,
         hoverlabel=dict(bgcolor="#161C15", bordercolor="#BB7125", font=dict(color="#F2EFE9", size=12)),

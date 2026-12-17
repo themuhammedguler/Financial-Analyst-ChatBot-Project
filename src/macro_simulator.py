@@ -264,6 +264,7 @@ def create_whatif_waterfall_chart(sim_res: Dict[str, Any]) -> go.Figure:
                 "Simüle Yeni Net Kâr",
             ],
             textposition="outside",
+            cliponaxis=False,
             text=[
                 f"{base_np:.2f} Mr TL",
                 f"{d['fx_np_delta_billion_tl']:+.2f} Mr TL",
@@ -293,12 +294,16 @@ def create_whatif_waterfall_chart(sim_res: Dict[str, Any]) -> go.Figure:
         paper_bgcolor="#111611",
         plot_bgcolor="#161C15",
         font=dict(color="#F2EFE9", size=11, family="Inter, sans-serif"),
-        margin=dict(l=30, r=30, t=48, b=30),
-        height=360,
+        margin=dict(l=30, r=30, t=54, b=30),
+        height=370,
+        dragmode=False,
+        xaxis=dict(fixedrange=True),
         yaxis=dict(
             title="Milyar TL",
+            fixedrange=True,
             gridcolor="rgba(37, 49, 34, 0.5)",
             zerolinecolor="rgba(188, 228, 229, 0.3)",
+            automargin=True,
         ),
         showlegend=False,
     )
@@ -318,6 +323,10 @@ def create_whatif_before_after_chart(sim_res: Dict[str, Any]) -> go.Figure:
     base_vals = [b["net_profit_billion_tl"], b["ebitda_billion_tl"], b["roe_pct"], b["net_margin_pct"]]
     sim_vals = [s["net_profit_billion_tl"], s["ebitda_billion_tl"], s["roe_pct"], s["net_margin_pct"]]
 
+    all_ba = base_vals + sim_vals
+    y_min_ba = min(0.0, min(all_ba) * 1.24) if all_ba else 0.0
+    y_max_ba = max(5.0, max(all_ba) * 1.26) if all_ba else 20.0
+
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
@@ -326,6 +335,7 @@ def create_whatif_before_after_chart(sim_res: Dict[str, Any]) -> go.Figure:
             y=base_vals,
             text=[f"{v:.1f}" for v in base_vals],
             textposition="outside",
+            cliponaxis=False,
             marker=dict(color="#475569"),
         )
     )
@@ -336,6 +346,7 @@ def create_whatif_before_after_chart(sim_res: Dict[str, Any]) -> go.Figure:
             y=sim_vals,
             text=[f"{v:.1f}" for v in sim_vals],
             textposition="outside",
+            cliponaxis=False,
             marker=dict(color="#D68C45"),
         )
     )
@@ -349,9 +360,11 @@ def create_whatif_before_after_chart(sim_res: Dict[str, Any]) -> go.Figure:
         paper_bgcolor="#111611",
         plot_bgcolor="#161C15",
         font=dict(color="#F2EFE9", size=11, family="Inter, sans-serif"),
-        margin=dict(l=30, r=30, t=48, b=35),
-        height=360,
-        yaxis=dict(gridcolor="rgba(37, 49, 34, 0.5)"),
+        margin=dict(l=30, r=30, t=54, b=35),
+        height=370,
+        dragmode=False,
+        xaxis=dict(fixedrange=True),
+        yaxis=dict(fixedrange=True, range=[y_min_ba, y_max_ba], gridcolor="rgba(37, 49, 34, 0.5)"),
         legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5),
     )
     return fig

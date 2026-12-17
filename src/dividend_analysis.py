@@ -196,12 +196,14 @@ def create_dividend_chart(metrics: Dict[str, Any], ticker: str) -> go.Figure:
 
     colors = ["#7FA665", "#D68C45", "#D49B4B", "#B59392"]
 
+    max_v = max(values) if values else 100.0
     fig = go.Figure(
         go.Bar(
             x=categories,
             y=values,
             text=texts,
             textposition="outside",
+            cliponaxis=False,
             marker=dict(color=colors, line=dict(color="#161C15", width=1.5)),
             textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif")
         )
@@ -214,9 +216,10 @@ def create_dividend_chart(metrics: Dict[str, Any], ticker: str) -> go.Figure:
         ),
         paper_bgcolor="#111611",
         plot_bgcolor="#161C15",
-        margin=dict(l=20, r=20, t=40, b=20),
-        height=270,
-        xaxis=dict(tickfont=dict(color="#CFCAC0", size=10)),
-        yaxis=dict(showgrid=True, gridcolor="rgba(37, 49, 34, 0.4)", showticklabels=False)
+        margin=dict(l=20, r=20, t=48, b=24),
+        height=280,
+        dragmode=False,
+        xaxis=dict(fixedrange=True, tickfont=dict(color="#CFCAC0", size=10)),
+        yaxis=dict(fixedrange=True, range=[0, max(10.0, max_v * 1.28)], showgrid=True, gridcolor="rgba(37, 49, 34, 0.4)", showticklabels=False)
     )
     return fig

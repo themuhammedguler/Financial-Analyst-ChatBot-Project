@@ -44,8 +44,8 @@ STANDARD_META: Dict[str, Dict[str, str]] = {
     },
     "SEDDK": {
         "badge": "SEDDK · Sigortacılık Standardı",
-        "color": "#06B6D4",
-        "bg": "rgba(6,182,212,0.16)",
+        "color": "#BCE4E5",
+        "bg": "rgba(188,228,229,0.16)",
         "note": (
             "Sigortacılık ve Özel Emeklilik (SEDDK) tekdüzen hesap planına göre hazırlanmıştır — "
             "teknik gelir/kazanılmış prim ve özsermaye kârlılığı esas alınır."

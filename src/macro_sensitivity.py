@@ -213,11 +213,14 @@ def create_sensitivity_tornado_chart(sensitivity_data: Dict[str, Any], ticker: s
     ]
 
     colors = [
-        "#7FA665" if imp > 0 else ("#F43F5E" if imp < 0 else "#7D7870")
+        "#7FA665" if imp > 0 else ("#C85A4A" if imp < 0 else "#7D7870")
         for imp in impacts
     ]
 
     texts = [f"{imp:+0.2f}%" for imp in impacts]
+    min_i = min(impacts + [0.0]) if impacts else -5.0
+    max_i = max(impacts + [0.0]) if impacts else 5.0
+    span_i = max(max_i - min_i, 4.0)
 
     fig = go.Figure(
         go.Bar(
@@ -226,6 +229,7 @@ def create_sensitivity_tornado_chart(sensitivity_data: Dict[str, Any], ticker: s
             orientation="h",
             text=texts,
             textposition="outside",
+            cliponaxis=False,
             marker=dict(color=colors, line=dict(color="#161C15", width=1.5)),
             textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif")
         )
@@ -241,15 +245,20 @@ def create_sensitivity_tornado_chart(sensitivity_data: Dict[str, Any], ticker: s
         ),
         paper_bgcolor="#111611",
         plot_bgcolor="#161C15",
-        margin=dict(l=20, r=20, t=40, b=20),
-        height=280,
+        margin=dict(l=24, r=42, t=44, b=24),
+        height=290,
+        dragmode=False,
         xaxis=dict(
             title=dict(text="Net Kâr & Marj Etkisi (%)", font=dict(color="#9B968D", size=11)),
+            fixedrange=True,
+            range=[round(min_i - span_i * 0.38, 1), round(max_i + span_i * 0.38, 1)],
+            ticksuffix="%",
             tickfont=dict(color="#CFCAC0", size=10),
             showgrid=True,
             gridcolor="rgba(37, 49, 34, 0.4)"
         ),
         yaxis=dict(
+            fixedrange=True,
             tickfont=dict(color="#CFCAC0", size=10),
             autorange="reversed"
         )

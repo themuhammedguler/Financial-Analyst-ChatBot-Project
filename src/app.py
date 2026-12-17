@@ -18,17 +18,10 @@ if str(project_root) not in sys.path:
 import streamlit as st
 import pandas as pd
 from src.config import (
-    GOOGLE_API_KEY,
-    DEFAULT_LLM_MODEL,
     ADVANCED_LLM_MODEL,
-    COMPANIES,
-    SUPPORTED_YEARS,
-    VECTORSTORE_DIR,
     FORECASTER_BASE_URL,
     REPORTS_DIR,
-    TICKER_TO_COMPANY,
     get_company_for_ticker,
-    get_ticker_for_company,
 )
 import plotly.graph_objects as go
 import importlib
@@ -201,9 +194,7 @@ from src.chat_export import (
     resolve_export_ticker_scope,
 )
 from src.visualizations import (
-    create_quant_spider_chart,
     create_dupont_sankey_chart,
-    detect_visualizable_tickers_from_text,
     create_fund_spider_chart,
     create_fund_comparison_charts,
     detect_visualizable_fund_codes_from_text,
@@ -1066,6 +1057,26 @@ def get_cached_macro_snapshot() -> Dict[str, Any]:
 @st.cache_data(ttl=300, show_spinner=False)
 def get_cached_ticker_market_data(ticker: str, period: str = "6mo"):
     return fetch_ticker_market_data(ticker, period=period)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_multi_period_xray(ticker: str) -> Dict[str, Any]:
+    return build_multi_period_xray(ticker)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_earnings_surprise(ticker: str) -> Dict[str, Any]:
+    return analyze_earnings_surprise(ticker)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_committee_exports(report_json: str, m_quick_json: str, fc_sig_json: str) -> tuple:
+    rep = FundamentalReport.model_validate_json(report_json)
+    m_quick = json.loads(m_quick_json) if m_quick_json else None
+    fc_sig = json.loads(fc_sig_json) if fc_sig_json else None
+    pdf_b = generate_committee_pdf_bytes(rep, market_data=m_quick, forecaster_signal=fc_sig)
+    html_s = generate_committee_html_bulletin(rep, market_data=m_quick, forecaster_signal=fc_sig)
+    return pdf_b, html_s
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -2095,7 +2106,7 @@ elif active_module == "Fiyat & Mum Grafiği":
     # --- ÇOK YILLI BİLANÇO RÖNTGENİ (2024-12A -> 2025-12A -> 2026-9A / TTM) & TMS 29 / BDDK ---
     st.markdown("---")
     st.markdown(f"#### {chart_ticker} Çok Yıllı Resmi KAP Bilanço Röntgeni (2024–2026)")
-    xray_data = build_multi_period_xray(chart_ticker)
+    xray_data = get_cached_multi_period_xray(chart_ticker)
     if xray_data.get("available"):
         std_meta = xray_data["standard_meta"]
         fx_badge_html = (
@@ -2136,7 +2147,7 @@ elif active_module == "Fiyat & Mum Grafiği":
             st.dataframe(xray_df, use_container_width=True, hide_index=True)
             csv_bytes = xray_df.to_csv(index=False).encode("utf-8-sig")
             st.download_button(
-                label=f"⬇ {chart_ticker} 3 Dönemli KAP Tablosunu CSV İndir",
+                label=f"{chart_ticker} 3 Dönemli KAP Tablosunu CSV İndir",
                 data=csv_bytes,
                 file_name=f"{chart_ticker}_KAP_3Donem_Rontgen.csv",
                 mime="text/csv",
@@ -2164,7 +2175,7 @@ elif active_module == "Fiyat & Mum Grafiği":
     st.markdown(f"#### {chart_ticker} Bilanço & Kâr Sürprizi Analizörü (YoY Growth)")
     st.caption("Son dönem mali tablolarındaki net kâr ve hasılatın geçen yılın aynı dönemine göre büyüme hızı ve kâr sürprizi tespiti.")
 
-    surprise_data = analyze_earnings_surprise(chart_ticker)
+    surprise_data = get_cached_earnings_surprise(chart_ticker)
 
     col_s1, col_s2, col_s3, col_s4 = st.columns(4)
     np_delta = f"%{surprise_data['net_profit_growth_pct']:+.1f}"
@@ -2699,10 +2710,10 @@ elif active_module == "TEFAS Fon Terminali":
                 )
         with w_col2:
             sh_usd = st.slider("USD/TRY Değişimi (%)", -20, 50, 15, key="tefas_sh_usd")
-            sh_sp = st.slider("🇺🇸 S&P 500 / NASDAQ Değişimi (%)", -35, 40, -10, key="tefas_sh_sp")
-            sh_eu = st.slider("🇪🇺 Avrupa Borsaları Değişimi (%)", -30, 35, -5, key="tefas_sh_eu")
+            sh_sp = st.slider("S&P 500 / NASDAQ Değişimi (%)", -35, 40, -10, key="tefas_sh_sp")
+            sh_eu = st.slider("Avrupa Borsaları Değişimi (%)", -30, 35, -5, key="tefas_sh_eu")
             sh_gold = st.slider("Ons Altın Değişimi (%)", -25, 45, 15, key="tefas_sh_gold")
-            sh_bist = st.slider("🇹🇷 BIST-100 Değişimi (%)", -35, 50, 5, key="tefas_sh_bist")
+            sh_bist = st.slider("BIST-100 Değişimi (%)", -35, 50, 5, key="tefas_sh_bist")
             sh_rate = st.slider("TCMB Faiz Değişimi (bps)", -1000, 1000, 0, step=100, key="tefas_sh_rate")
 
         if custom_weights and sum(custom_weights.values()) > 0:
@@ -3633,8 +3644,11 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
         if active_report_obj and fc_sig:
             try:
 
-                committee_pdf = generate_committee_pdf_bytes(active_report_obj, market_data=m_quick, forecaster_signal=fc_sig)
-                committee_html = generate_committee_html_bulletin(active_report_obj, market_data=m_quick, forecaster_signal=fc_sig)
+                committee_pdf, committee_html = get_cached_committee_exports(
+                    active_report_obj.model_dump_json(),
+                    json.dumps(m_quick or {}, default=str, sort_keys=True),
+                    json.dumps(fc_sig or {}, default=str, sort_keys=True),
+                )
                 dl_c1, dl_c2 = st.columns(2)
                 with dl_c1:
                     st.download_button(

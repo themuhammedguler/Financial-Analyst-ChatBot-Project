@@ -1,0 +1,5 @@
+# Geliştirme, Test ve Statik Güvenlik Bağımlılıkları (Üretim Streamlit Cloud'a kurulmaz)
+-r requirements.txt
+pytest>=8.0.0
+ruff>=0.4.0
+bandit>=1.7.8
