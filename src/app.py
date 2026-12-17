@@ -1576,7 +1576,7 @@ if active_module == "AI Analist Terminali":
         user_input = st.chat_input(
             f"{active_chat_model_label} ile BIST şirketlerini, bilançoları veya DuPont rasyolarını analiz edin..."
         )
-        comp_bar_c1, comp_bar_c2, comp_bar_c3 = st.columns([2.1, 2.0, 1.15], vertical_alignment="center")
+        comp_bar_c1, comp_bar_c2 = st.columns([3.8, 1.2], vertical_alignment="center")
         with comp_bar_c1:
             chosen_model = st.radio(
                 "Model Seçimi",
@@ -1597,19 +1597,6 @@ if active_module == "AI Analist Terminali":
                 })
                 st.rerun()
         with comp_bar_c2:
-            if provider_choice == "mg_llm":
-                st.markdown(
-                    f"<div style='text-align:right; font-size:0.75rem; color:#D4B5B4;'>"
-                    f"{mg_schedule_info['status_badge']}</div>",
-                    unsafe_allow_html=True,
-                )
-            else:
-                st.markdown(
-                    "<div style='text-align:right; font-size:0.75rem; color:#D68C45;'>"
-                    "Gemini 3.5 Flash • KAP RAG Aktif</div>",
-                    unsafe_allow_html=True,
-                )
-        with comp_bar_c3:
             if st.button(
                 "Yeni Sohbet Başlat",
                 key="chat_composer_new_chat_btn",
