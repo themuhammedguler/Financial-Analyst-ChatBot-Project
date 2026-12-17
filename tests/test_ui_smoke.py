@@ -9,10 +9,13 @@ Amaç:
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
 from streamlit.testing.v1 import AppTest
+
+APP_PATH = str(Path(__file__).resolve().parent.parent / "src" / "app.py")
 
 
 def _fake_market_df_and_info(ticker: str, period: str = "6mo"):
@@ -64,7 +67,7 @@ def _fake_forecaster_signal(ticker: str, **_kwargs):
 
 def test_ui_smoke_health_mode_renders_cleanly():
     """?mode=health hızlı tanılama görünümü ağır RAG yüklemeden ve hatasız açılmalıdır."""
-    at = AppTest.from_file("src/app.py", default_timeout=25)
+    at = AppTest.from_file(APP_PATH, default_timeout=25)
     at.query_params["mode"] = "health"
     at.run()
     assert not at.exception, f"?mode=health exception: {at.exception}"
@@ -74,7 +77,7 @@ def test_ui_smoke_health_mode_renders_cleanly():
 
 def test_ui_smoke_chat_home_screen_no_errors():
     """AI Analist Terminali karşılama ekranı sıfır hatayla ve alt Yeni Sohbet butonuyla açılmalıdır."""
-    at = AppTest.from_file("src/app.py", default_timeout=25)
+    at = AppTest.from_file(APP_PATH, default_timeout=25)
     at.run()
     assert not at.exception, f"Chat screen exception: {at.exception}"
     btn_labels = [b.label for b in at.button]
@@ -85,7 +88,7 @@ def test_ui_smoke_chat_home_screen_no_errors():
 def test_ui_smoke_peer_comparison_has_no_raw_html_code_block():
     """Çift Şirket Kıyaslama ekranı hatasız açılmalı ve Hero HTML'i kod bloğu olarak sızdırmamalıdır."""
     with patch("src.market_data.fetch_ticker_market_data", side_effect=_fake_market_df_and_info):
-        at = AppTest.from_file("src/app.py", default_timeout=25)
+        at = AppTest.from_file(APP_PATH, default_timeout=25)
         at.session_state["active_module"] = "Çift Şirket Kıyaslama"
         at.run()
     assert not at.exception, f"Peer comparison exception: {at.exception}"
@@ -103,7 +106,7 @@ def test_ui_smoke_fundamental_report_and_llmops_tabs():
         patch("src.market_data.fetch_ticker_market_data", side_effect=_fake_market_df_and_info),
         patch("src.integration.forecaster_bridge.get_bidirectional_forecaster_signal", side_effect=_fake_forecaster_signal),
     ):
-        at = AppTest.from_file("src/app.py", default_timeout=30)
+        at = AppTest.from_file(APP_PATH, default_timeout=30)
         at.session_state["active_module"] = "Temel Analiz & Rapor Merkezi"
         at.run()
         assert not at.exception, f"Fundamental report exception: {at.exception}"
