@@ -136,7 +136,6 @@ from src.comparison import (
     extract_company_peer_snapshot,
     generate_peer_comparison_summary,
 )
-from src.export_report import generate_executive_html_report, generate_executive_pdf_report
 from src.committee_pdf import generate_committee_pdf_bytes, generate_committee_html_bulletin
 from src.integration.forecaster_bridge import get_bidirectional_forecaster_signal
 from src.auth import (
@@ -3625,61 +3624,26 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
             try:
 
                 committee_pdf = generate_committee_pdf_bytes(active_report_obj, market_data=m_quick, forecaster_signal=fc_sig)
-                st.download_button(
-                    label=f"{active_ticker} 4 Sayfalık Yatırım Komitesi PDF Bülteni (.pdf)",
-                    data=committee_pdf,
-                    file_name=f"{active_ticker}_4Sayfa_Yatirim_Komitesi_Bulteni.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                    help="Sayfa 1: Yönetici Özeti | Sayfa 2: 3 Dönemli KAP & DuPont | Sayfa 3: Makro Reel Getiri | Sayfa 4: Tez & Resmi KAP Kaynakları",
-                )
                 committee_html = generate_committee_html_bulletin(active_report_obj, market_data=m_quick, forecaster_signal=fc_sig)
-                st.download_button(
-                    label=f"{active_ticker} 4 Sayfalık A4 Print-HTML Bülteni (.html)",
-                    data=committee_html,
-                    file_name=f"{active_ticker}_4Sayfa_Yatirim_Komitesi_Bulteni.html",
-                    mime="text/html",
-                    use_container_width=True,
-                )
-
-                exec_pdf = generate_executive_pdf_report(ticker=active_ticker)
-                st.download_button(
-                    label=f"{active_ticker} Antetli Kurumsal Araştırma Raporunu İndir (.pdf)",
-                    data=exec_pdf,
-                    file_name=f"{active_ticker}_Kurumsal_Arastirma_Raporu.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                    help="Doğrudan indirilebilir antetli, logolu, 5 eksenli Radar ve DuPont tablolu PDF bülteni"
-                )
-                from src.integration.models import HybridSignalResponse
-                _dec_map = {
-                    "GÜÇLÜ AL": "GÜÇLÜ AL",
-                    "AL / BİRİKTİR": "AL",
-                    "TUT / İZLE": "TUT / NÖTR",
-                    "DİKKAT / AZALT": "SAT",
-                }
-                synced_hybrid_sig = HybridSignalResponse(
-                    ticker=active_ticker,
-                    company_name=active_report_obj.company_name,
-                    fundamental_score=float(fund_sc),
-                    fundamental_sentiment=active_report_obj.sentiment_label,
-                    technical_score=round(float(fc_sig["up_probability"]) * 100.0, 1),
-                    technical_trend=trend_short,
-                    composite_score=float(blended_sc),
-                    decision=_dec_map.get(dec, "TUT / NÖTR"),
-                    kelly_allocation_percent=float(kelly_v),
-                    rationale=rationale_txt,
-                    report_date=datetime.now().strftime("%Y-%m-%d"),
-                )
-                exec_html = generate_executive_html_report(active_report_obj, market_data=m_quick, hybrid_signal=synced_hybrid_sig)
-                st.download_button(
-                    label=f"{active_ticker} Antetli Araştırma Raporunu İndir (.html)",
-                    data=exec_html,
-                    file_name=f"{active_ticker}_Kurumsal_Arastirma_Raporu.html",
-                    mime="text/html",
-                    use_container_width=True,
-                    help="Yazdırılabilir profesyonel antetli araştırma notu"
-                )
+                dl_c1, dl_c2 = st.columns(2)
+                with dl_c1:
+                    st.download_button(
+                        label=f"{active_ticker} Yatırım Komitesi PDF (.pdf)",
+                        data=committee_pdf,
+                        file_name=f"{active_ticker}_4Sayfa_Yatirim_Komitesi_Bulteni.pdf",
+                        mime="application/pdf",
+                        use_container_width=True,
+                        help="Sayfa 1: Yönetici Özeti | Sayfa 2: 3 Dönemli KAP & DuPont | Sayfa 3: Makro Reel Getiri | Sayfa 4: Tez & Resmi KAP Kaynakları",
+                    )
+                with dl_c2:
+                    st.download_button(
+                        label=f"{active_ticker} A4 Yazdırılabilir Bülten (.html)",
+                        data=committee_html,
+                        file_name=f"{active_ticker}_4Sayfa_Yatirim_Komitesi_Bulteni.html",
+                        mime="text/html",
+                        use_container_width=True,
+                        help="Tarayıcıdan yazdırılabilir 4 sayfalık A4 Yatırım Komitesi bülteni",
+                    )
             except Exception as e:
                 st.caption(f"Araştırma raporu hazırlanamadı: {e}")
 

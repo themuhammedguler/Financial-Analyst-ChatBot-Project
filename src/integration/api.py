@@ -480,27 +480,54 @@ def get_hybrid_signal(
     # 1. Temel Analiz Skoru (0-100 ölçeğine normalize)
     fund_score = round(((report.sentiment_score + 1.0) / 2.0) * 100, 1)
 
-    # 2. Teknik Analiz Skoru
-    if isinstance(technical_trend, str) and technical_trend.strip():
-        t_lower = technical_trend.lower()
-        conf = technical_confidence if isinstance(technical_confidence, (int, float)) else 0.75
-        if "yüksel" in t_lower or "bull" in t_lower or "al" in t_lower:
-            tech_score = round(60.0 + (conf * 35.0), 1)
-            t_label = "Yükseliş"
-        elif "düş" in t_lower or "bear" in t_lower or "sat" in t_lower:
-            tech_score = round(40.0 - (conf * 30.0), 1)
-            t_label = "Düşüş"
+    # 2. Teknik Analiz Skoru & Karar (Tek gerçek kaynak: forecaster_bridge; açıkça override verilirse kullan)
+    if not (isinstance(technical_trend, str) and technical_trend.strip()):
+        from datetime import date
+        from src.integration.forecaster_bridge import get_bidirectional_forecaster_signal
+
+        fc = get_bidirectional_forecaster_signal(
+            ticker_clean,
+            fundamental_sentiment=float(report.sentiment_score),
+            use_live_network=True,
+        )
+        _dec_map = {
+            "GÜÇLÜ AL": "GÜÇLÜ AL",
+            "AL / BİRİKTİR": "AL",
+            "TUT / İZLE": "TUT / NÖTR",
+            "DİKKAT / AZALT": "SAT",
+        }
+        t_lbl = fc["trend_label"].split("(")[0].strip()
+        if "Yükseliş" in t_lbl:
+            t_lbl = "Yükseliş"
+        elif "Düşüş" in t_lbl:
+            t_lbl = "Düşüş"
         else:
-            tech_score = 50.0
-            t_label = "Yatay"
+            t_lbl = "Yatay"
+        return HybridSignalResponse(
+            ticker=ticker_clean,
+            company_name=report.company_name,
+            fundamental_score=float(fc.get("fundamental_score_100", fund_score)),
+            fundamental_sentiment=report.sentiment_label,
+            technical_score=round(float(fc["up_probability"]) * 100.0, 1),
+            technical_trend=t_lbl,
+            composite_score=float(fc["blended_score_100"]),
+            decision=_dec_map.get(fc["combined_decision"], "TUT / NÖTR"),
+            kelly_allocation_percent=float(fc["kelly_pct"]),
+            rationale=f"{fc['technical_notes']} · Kaynak: {fc['source']}",
+            report_date=date.today().isoformat(),
+        )
+
+    t_lower = technical_trend.lower()
+    conf = technical_confidence if isinstance(technical_confidence, (int, float)) else 0.75
+    if "yüksel" in t_lower or "bull" in t_lower or "al" in t_lower:
+        tech_score = round(60.0 + (conf * 35.0), 1)
+        t_label = "Yükseliş"
+    elif "düş" in t_lower or "bear" in t_lower or "sat" in t_lower:
+        tech_score = round(40.0 - (conf * 30.0), 1)
+        t_label = "Düşüş"
     else:
-        tech_score = round(fund_score * 0.9 + 5.0, 1)
-        if tech_score >= 60.0:
-            t_label = "Yükseliş"
-        elif tech_score <= 42.0:
-            t_label = "Düşüş"
-        else:
-            t_label = "Yatay"
+        tech_score = 50.0
+        t_label = "Yatay"
 
     # 3. Bileşik Karar Skoru (%60 Temel + %40 Teknik)
     comp_score = round((0.60 * fund_score) + (0.40 * tech_score), 1)
