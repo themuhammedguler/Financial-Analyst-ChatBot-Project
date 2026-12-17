@@ -136,15 +136,15 @@ def get_bidirectional_forecaster_signal(
     else:
         trend_label = "Yatay / Dengeli (Neutral)"
 
-    # 4. Temel × Teknik Birleşik Karar & Yarım-Kelly Pozisyon Ağırlığı
+    # 4. Temel × Teknik Birleşik Karar & Disiplinli Çeyrek-Kelly Pozisyon Ağırlığı
     # Temel [-1, +1] -> [0, 1] ölçeğine çevir ve %55 Temel + %45 Teknik harmanla
     fund_prob = (max(-1.0, min(1.0, float(fund_sent))) + 1.0) / 2.0
     blended_p = 0.55 * fund_prob + 0.45 * up_prob
 
-    if blended_p >= 0.66:
+    if blended_p >= 0.70:
         decision = "GÜÇLÜ AL"
         color = "#7FA665"
-    elif blended_p >= 0.55:
+    elif blended_p >= 0.60:
         decision = "AL / BİRİKTİR"
         color = "#7FA665"
     elif blended_p <= 0.40:
@@ -154,10 +154,15 @@ def get_bidirectional_forecaster_signal(
         decision = "TUT / İZLE"
         color = "#D49B4B"
 
-    # Yarım-Kelly (b = 1.65 ödül/risk oranı, max %20 tavan)
-    b_ratio = 1.65
-    raw_kelly = max(0.0, blended_p - ((1.0 - blended_p) / b_ratio))
-    kelly_pct = round(min(20.0, raw_kelly * 50.0), 1)
+    # Disiplinli Çeyrek-Kelly: yalnızca AL / GÜÇLÜ AL eşiğinde (>= 60/100) pozisyon ağırlığı önerir
+    # (b = 1.25 muhafazakâr ödül/risk oranı; AL tavanı %10, GÜÇLÜ AL tavanı %15; TUT/DİKKAT -> %0.0)
+    if decision in {"AL / BİRİKTİR", "GÜÇLÜ AL"}:
+        b_ratio = 1.25
+        raw_kelly = max(0.0, blended_p - ((1.0 - blended_p) / b_ratio))
+        cap_pct = 15.0 if decision == "GÜÇLÜ AL" else 10.0
+        kelly_pct = round(min(cap_pct, raw_kelly * 25.0), 1)
+    else:
+        kelly_pct = 0.0
 
     result = {
         "ticker": sym,
@@ -168,6 +173,7 @@ def get_bidirectional_forecaster_signal(
         "trend_label": trend_label,
         "technical_notes": tech_notes,
         "fundamental_sentiment": round(float(fund_sent), 2),
+        "fundamental_score_100": round(fund_prob * 100.0, 1),
         "blended_score_100": round(blended_p * 100.0, 1),
         "combined_decision": decision,
         "decision_color": color,

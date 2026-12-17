@@ -3580,41 +3580,8 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
     
     with col_rep_l:
         st.markdown("#### BIST-Trend-Forecaster Hibrit Karar Kartı")
-        hybrid_sig = get_cached_hybrid_signal(active_ticker)
-        if hybrid_sig:
-            dec = hybrid_sig.decision
-            decision_color = "#7FA665" if "AL" in dec else ("#E0B36B" if "TUT" in dec else "#E08679")
-            
-            st.markdown(f"""
-            <div style="background: linear-gradient(145deg, #182017 0%, #253122 100%); border: 1px solid rgba(187, 113, 37, 0.35); border-radius: 12px; padding: 18px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.4);">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                    <span style="font-size:1.1rem; font-weight:700; color:#F2EFE9;">{active_ticker} Hibrit Karar Sinyali</span>
-                    <span style="background:rgba(187, 113, 37,0.15); color:{decision_color}; border:1px solid {decision_color}; padding:4px 12px; border-radius:9999px; font-weight:700; font-size:0.85rem;">{hybrid_sig.decision}</span>
-                </div>
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:14px; font-size:0.88rem;">
-                    <div style="background:rgba(26, 34, 25,0.6); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;">
-                        <span style="color:#9B968D;">Temel Analiz Skoru:</span><br><strong style="color:#D68C45; font-size:1.05rem;">{hybrid_sig.fundamental_score} / 100</strong>
-                    </div>
-                    <div style="background:rgba(26, 34, 25,0.6); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;">
-                        <span style="color:#9B968D;">Teknik Trend:</span><br><strong style="color:#A3C586; font-size:1.05rem;">{hybrid_sig.technical_trend}</strong>
-                    </div>
-                    <div style="background:rgba(26, 34, 25,0.6); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;">
-                        <span style="color:#9B968D;">Bileşik Karar Skoru:</span><br><strong style="color:#F2EFE9; font-size:1.05rem;">{hybrid_sig.composite_score} / 100</strong>
-                    </div>
-                    <div style="background:rgba(26, 34, 25,0.6); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;">
-                        <span style="color:#9B968D;">Kelly Tahsisi:</span><br><strong style="color:#D49B4B; font-size:1.05rem;">%{hybrid_sig.kelly_allocation_percent} Portföy</strong>
-                    </div>
-                </div>
-                <div style="font-size:0.82rem; color:#CFCAC0; line-height:1.4; margin-bottom:14px;">
-                    {hybrid_sig.rationale}
-                </div>
-                <a href="{FORECASTER_BASE_URL}/?ticker={active_ticker}" target="_blank" style="display:block; text-align:center; background:linear-gradient(135deg, #BB7125, #9A5A1C); color:white; padding:10px 14px; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.88rem; box-shadow:0 2px 8px rgba(187, 113, 37,0.4);">
-                    BIST-Trend-Forecaster'da Teknik Modeli İncele ↗
-                </a>
-            </div>
-            """, unsafe_allow_html=True)
-            
-        # Antetli Kurumsal Araştırma Raporu (PDF & HTML) + 4 Sayfalık Yatırım Komitesi Bülteni & Forecaster Köprüsü (Plan 10)
+        fc_sig: Optional[Dict[str, Any]] = None
+        m_quick: Optional[Dict[str, Any]] = None
         if active_report_obj:
             try:
                 _, m_quick = get_cached_ticker_market_data(active_ticker, period="3mo")
@@ -3623,24 +3590,52 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
                     json.dumps(m_quick or {}, default=str, sort_keys=True),
                     float(active_report_obj.sentiment_score),
                 )
-                st.markdown(
-                    f"""
-                    <div style="background:#182017; border:1px solid #2D392A; border-left:4px solid {fc_sig['decision_color']};
-                        border-radius:10px; padding:12px 14px; margin:10px 0;">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-weight:700; color:#F2EFE9; font-size:0.9rem;">BIST-Trend-Forecaster × Temel Sinyal</span>
-                            <span style="color:{fc_sig['decision_color']}; font-weight:800; font-size:0.88rem;">{fc_sig['combined_decision']} (Kelly: %{fc_sig['kelly_pct']:.1f})</span>
-                        </div>
-                        <div style="font-size:0.79rem; color:#CFCAC0; margin-top:6px;">
-                            <b>Teknik Yön:</b> {fc_sig['trend_label']} · <b>30G Beklenti:</b> %{fc_sig['expected_30d_return_pct']:+.1f} · <b>Birleşik Skor:</b> {fc_sig['blended_score_100']:.1f}/100
-                        </div>
-                        <div style="font-size:0.75rem; color:#9B968D; margin-top:4px;">
-                            {fc_sig['technical_notes']} · <i>Kaynak: {fc_sig['source']}</i>
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
+            except Exception:
+                fc_sig = None
+
+        if fc_sig:
+            dec = fc_sig["combined_decision"]
+            decision_color = fc_sig["decision_color"]
+            fund_sc = fc_sig.get("fundamental_score_100", round(((float(fc_sig.get("fundamental_sentiment", 0.0)) + 1.0) / 2.0) * 100.0, 1))
+            trend_short = fc_sig["trend_label"].split("(")[0].strip()
+            blended_sc = fc_sig["blended_score_100"]
+            kelly_v = fc_sig["kelly_pct"]
+            exp_30d = fc_sig["expected_30d_return_pct"]
+            if dec == "GÜÇLÜ AL":
+                rationale_txt = f"Güçlü temel görünüm ({fund_sc}/100) ve pozitif canlı teknik ivme ({trend_short}) hisseyi destekliyor; disiplinli Çeyrek-Kelly ağırlığı %{kelly_v:.1f}."
+            elif dec == "AL / BİRİKTİR":
+                rationale_txt = f"Temel ({fund_sc}/100) ve canlı teknik momentum ({trend_short}) dengeli yükseliş sinyali veriyor; kademeli birikim için Kelly ağırlığı %{kelly_v:.1f}."
+            elif dec == "DİKKAT / AZALT":
+                rationale_txt = f"Temel veya teknik zayıflık nedeniyle yeni alım riski yüksek; sermaye koruma odaklı Kelly tahsisi %0.0."
+            else:
+                rationale_txt = f"Birleşik skor ({blended_sc:.1f}/100) yeni alım eşiğinin (60/100) altında; mevcut pozisyon izlenmeli, yeni alım için ek katalizör beklenmelidir (Kelly: %0.0)."
+
+            unified_card_html = (
+                "<div style='background:linear-gradient(145deg, #182017 0%, #253122 100%); border:1px solid rgba(187,113,37,0.38); border-radius:12px; padding:18px; margin-bottom:14px; box-shadow:0 4px 14px rgba(0,0,0,0.4);'>"
+                "<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;'>"
+                f"<span style='font-size:1.08rem; font-weight:700; color:#F2EFE9;'>{html_lib.escape(active_ticker)} Hibrit Karar Sinyali</span>"
+                f"<span style='background:rgba(187,113,37,0.15); color:{decision_color}; border:1px solid {decision_color}; padding:4px 12px; border-radius:9999px; font-weight:700; font-size:0.83rem; white-space:nowrap;'>{html_lib.escape(dec)}</span>"
+                "</div>"
+                "<div style='display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; font-size:0.86rem;'>"
+                "<div style='background:rgba(26,34,25,0.65); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;'>"
+                f"<span style='color:#9B968D;'>Temel Analiz Skoru:</span><br><strong style='color:#D68C45; font-size:1.02rem;'>{fund_sc:.1f} / 100</strong></div>"
+                "<div style='background:rgba(26,34,25,0.65); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;'>"
+                f"<span style='color:#9B968D;'>Canlı Teknik Yön:</span><br><strong style='color:#A3C586; font-size:1.02rem;'>{html_lib.escape(trend_short)}</strong></div>"
+                "<div style='background:rgba(26,34,25,0.65); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;'>"
+                f"<span style='color:#9B968D;'>Birleşik Karar Skoru:</span><br><strong style='color:#F2EFE9; font-size:1.02rem;'>{blended_sc:.1f} / 100</strong></div>"
+                "<div style='background:rgba(26,34,25,0.65); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;'>"
+                f"<span style='color:#9B968D;'>Kelly Tahsisi (Çeyrek-Kelly):</span><br><strong style='color:#D49B4B; font-size:1.02rem;'>%{kelly_v:.1f} Portföy</strong></div>"
+                "</div>"
+                f"<div style='font-size:0.82rem; color:#CFCAC0; line-height:1.45; margin-bottom:8px;'>{html_lib.escape(rationale_txt)}</div>"
+                f"<div style='font-size:0.75rem; color:#9B968D; margin-bottom:14px;'><b>30G Beklenti:</b> %{exp_30d:+.1f} · {html_lib.escape(fc_sig['technical_notes'])} · <i>{html_lib.escape(fc_sig['source'])}</i></div>"
+                f"<a href='{FORECASTER_BASE_URL}/?ticker={active_ticker}' target='_blank' style='display:block; text-align:center; background:linear-gradient(135deg, #BB7125, #9A5A1C); color:white; padding:10px 14px; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.88rem; box-shadow:0 2px 8px rgba(187,113,37,0.4);'>BIST-Trend-Forecaster'da Teknik Modeli İncele ↗</a>"
+                "</div>"
+            )
+            st.markdown(unified_card_html, unsafe_allow_html=True)
+
+        # Antetli Kurumsal Araştırma Raporu (PDF & HTML) + 4 Sayfalık Yatırım Komitesi Bülteni (Plan 10)
+        if active_report_obj and fc_sig:
+            try:
 
                 committee_pdf = generate_committee_pdf_bytes(active_report_obj, market_data=m_quick, forecaster_signal=fc_sig)
                 st.download_button(
@@ -3669,7 +3664,21 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
                     use_container_width=True,
                     help="Doğrudan indirilebilir antetli, logolu, 5 eksenli Radar ve DuPont tablolu PDF bülteni"
                 )
-                exec_html = generate_executive_html_report(active_report_obj, market_data=m_quick, hybrid_signal=hybrid_sig)
+                from src.integration.models import HybridSignalResponse
+                synced_hybrid_sig = HybridSignalResponse(
+                    ticker=active_ticker,
+                    company_name=active_report_obj.company_name,
+                    fundamental_score=float(fund_sc),
+                    fundamental_sentiment=active_report_obj.sentiment_label,
+                    technical_score=round(float(fc_sig["up_probability"]) * 100.0, 1),
+                    technical_trend=trend_short,
+                    composite_score=float(blended_sc),
+                    decision=dec,
+                    kelly_allocation_percent=float(kelly_v),
+                    rationale=rationale_txt,
+                    report_date=datetime.now().strftime("%Y-%m-%d"),
+                )
+                exec_html = generate_executive_html_report(active_report_obj, market_data=m_quick, hybrid_signal=synced_hybrid_sig)
                 st.download_button(
                     label=f"{active_ticker} Antetli Araştırma Raporunu İndir (.html)",
                     data=exec_html,
