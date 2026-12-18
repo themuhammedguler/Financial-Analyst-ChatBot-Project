@@ -1,0 +1,42 @@
+{
+  "model_version": "mg-llm-v2",
+  "generated_at_utc": "2026-12-18T00:13:25.220415+00:00",
+  "counts": {
+    "sft_total": 639,
+    "sft_train": 588,
+    "sft_val": 51,
+    "dpo_total": 639,
+    "flywheel_dpo_included": 0,
+    "val_tickers_count": 20
+  },
+  "categories": {
+    "anti_hallucination_refusal": 96,
+    "cfa_deep_commentary_v2": 96,
+    "kap_real_2026_cot": 96,
+    "tms29_inflation_accounting_v2": 61,
+    "kap_multi_period_tms29_cot": 94,
+    "tefas_fund_single_analysis": 84,
+    "tefas_fund_pair_comparison": 80,
+    "kap_peer_comparison_v2": 32
+  },
+  "quality_gates": {
+    "target_numeric_f1_pct": 82.0,
+    "target_token_f1_pct": 85.0,
+    "target_refusal_acc_pct": 95.0,
+    "target_tefas_acc_pct": 90.0
+  },
+  "files": {
+    "finetune_mg_llm_v2_sft_train.jsonl": {
+      "rows": 588,
+      "sha256": "5ed635b044bb94466ce09ace628e62744905b59129d2dd5b96bc179252463bce"
+    },
+    "finetune_mg_llm_v2_sft_val.jsonl": {
+      "rows": 51,
+      "sha256": "b4d4b0d54788a00403595c5bdb19ca030d3cef2887ee0506e76d1590bc5e361f"
+    },
+    "finetune_mg_llm_v2_dpo.jsonl": {
+      "rows": 639,
+      "sha256": "fa76d6b02022187f34da491133a9c8c1fc3007f2f861f04ba15b336e79296c85"
+    }
+  }
+}

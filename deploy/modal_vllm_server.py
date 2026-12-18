@@ -55,6 +55,7 @@ def get_vllm_launch_command(port: int = 8000, lora_path: str = LORA_MOUNT_PATH) 
         "--max-num-seqs",
         "16",
         "--enforce-eager",
+        "--enable-prefix-caching",
         "--enable-lora",
         "--max-lora-rank",
         "32",

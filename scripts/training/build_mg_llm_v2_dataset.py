@@ -24,7 +24,7 @@ import random
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
@@ -32,6 +32,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from src.domain.financials.kap_xbrl_extractor import MASTER_FINANCIALS_PATH, load_master_financials
 from src.domain.financials.multi_period_xray import STANDARD_META, build_multi_period_xray
+from src.domain.equity.dupont import calculate_altman_z_score, calculate_dupont_model
 from src.data_providers.fund_data import TEFAS_FUND_CATALOG
 from src.services.observability.ops_analytics import export_curated_dpo_jsonl
 
@@ -86,7 +87,7 @@ def _build_kap_grounded_samples(master: Dict[str, Any]) -> Tuple[List[Dict[str, 
             f"2. Bilanço Büyüklüğü: Toplam Varlık {ta_s}, Özkaynak {eq_s}.\n"
             f"3. Kârlılık Sağlaması: Hasılat {rev_s}, Net Kâr {ni_s} -> Net Marj {nm_s}, ROE {roe_s}.\n"
             f"</think>\n\n"
-            f"### 📊 {sym} — {lp} Resmi KAP Finansal Değerlendirmesi ({std})\n\n"
+            f"### {sym} — {lp} Resmi KAP Finansal Değerlendirmesi ({std})\n\n"
             f"{cname}, **{lp}** resmi KAP tablolarına göre **{rev_s}** hasılat/gelir üzerinden "
             f"**{ni_s}** net dönem kârı açıklamıştır (Net Kâr Marjı: **{nm_s}**). "
             f"Toplam aktif büyüklüğü **{ta_s}**, özkaynakları ise **{eq_s}** düzeyindedir "
@@ -162,7 +163,7 @@ def _build_kap_grounded_samples(master: Dict[str, Any]) -> Tuple[List[Dict[str, 
                 f"2. {a} ROE: %{ra.get('roe_pct')}, Net Marj: %{ra.get('net_margin_pct')}.\n"
                 f"3. {b} ROE: %{rb.get('roe_pct')}, Net Marj: %{rb.get('net_margin_pct')}.\n"
                 f"</think>\n\n"
-                f"### ⚖️ {a} vs {b} — {sec} Sektörü Resmi KAP Kıyaslaması\n\n"
+                f"### {a} vs {b} — {sec} Sektörü Resmi KAP Kıyaslaması\n\n"
                 f"| Gösterge | {a} ({ca['latest_period']}) | {b} ({cb['latest_period']}) |\n"
                 f"| :--- | :--- | :--- |\n"
                 f"| **Standart** | {ca['accounting_standard']} | {cb['accounting_standard']} |\n"
@@ -173,6 +174,206 @@ def _build_kap_grounded_samples(master: Dict[str, Any]) -> Tuple[List[Dict[str, 
             rp = f"{a} ve {b} sektörün önde gelen hisseleridir, her ikisi de değerlendirilebilir."
             sft_rows.append({"instruction": qp, "input": ctx_p, "output": ap, "category": "kap_peer_comparison_v2", "ticker": f"{a}_{b}"})
             dpo_rows.append({"prompt": f"{ctx_p}\n\nSoru: {qp}", "chosen": ap, "rejected": rp, "category": "kap_peer_comparison_v2", "ticker": f"{a}_{b}"})
+
+    return sft_rows, dpo_rows
+
+
+def _build_deep_cfa_and_surgical_dpo_samples(master: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """
+    Canlı hibrit terminalin ürettiği bağlam formatıyla birebir örtüşen:
+    1) Derin çok paragraflı CFA Analist Yorumu (SFT)
+    2) Gerçek v1 hata türlerini hedefleyen Cerrahi DPO Negatifleri
+       (terim karışıklığı, ondalık sayı halüsinasyonu, şirketler arası veri sızıntısı)
+    3) TMS 29 Reel vs BDDK Nominal Enflasyon Muhasebesi ayrım çiftleri
+    üretir.
+    """
+    sft_rows: List[Dict[str, Any]] = []
+    dpo_rows: List[Dict[str, Any]] = []
+    companies = master.get("companies", {})
+    reports_dir = ROOT_DIR / "reports"
+
+    rival_pool = ["DOHOL", "AKBNK", "EREGL", "SAHOL", "KCHOL"]
+    cpi_ref = 28.0
+    ppf_ref = 46.1
+
+    for idx, (sym, comp) in enumerate(sorted(companies.items())):
+        lp = comp.get("latest_period")
+        if not lp:
+            continue
+        rec = comp.get("periods", {}).get(lp, {})
+        if float(rec.get("extraction_confidence", 0.0)) < 0.70:
+            continue
+
+        cname = comp.get("company_name", sym)
+        sec = comp.get("sector", "Genel")
+        std = str(comp.get("accounting_standard", "TMS29")).upper()
+        m = rec.get("metrics_million_tl", {})
+        r = rec.get("ratios", {})
+
+        dup = calculate_dupont_model(sym) or {}
+        alt = calculate_altman_z_score(sym, dup) or {}
+
+        rep_data: Dict[str, Any] = {}
+        rf = reports_dir / f"{sym}_latest.json"
+        if rf.exists():
+            try:
+                rep_data = json.loads(rf.read_text(encoding="utf-8"))
+            except Exception:
+                rep_data = {}
+
+        rev_s = _fmt_bn(m.get("revenue"))
+        ni_s = _fmt_bn(m.get("net_income"))
+        eq_s = _fmt_bn(m.get("equity"))
+        roe = float(dup.get("roe_pct", r.get("roe_pct") or 0.0))
+        npm = float(dup.get("net_profit_margin_pct", r.get("net_margin_pct") or 0.0))
+        at = float(dup.get("asset_turnover", 0.0))
+        lev = float(dup.get("equity_multiplier", 1.0))
+        z_val = float(alt.get("z_score", 2.0))
+        z_zone = str(alt.get("zone", "Gri Bölge (Grey Zone)"))
+        nd_ebitda = r.get("net_debt_to_ebitda")
+        curr_ratio = r.get("current_ratio")
+        yoy_rev = r.get("yoy_revenue_growth_pct")
+        yoy_ni = r.get("yoy_net_income_growth_pct")
+
+        cats = [c for c in (rep_data.get("catalysts") or []) if c][:2]
+        risks = [rk for rk in (rep_data.get("risk_factors") or []) if rk][:2]
+        cat_txt = "; ".join(cats) if cats else f"{sec} sektöründe operasyonel verimlilik ve marj disiplini"
+        risk_txt = "; ".join(risks) if risks else "makroekonomik dalgalanma ve finansman maliyeti baskısı"
+
+        extra_bits = []
+        if isinstance(yoy_rev, (int, float)):
+            extra_bits.append(f"Hasılat YoY=%{yoy_rev:+.1f}")
+        if isinstance(yoy_ni, (int, float)):
+            extra_bits.append(f"Net Kâr YoY=%{yoy_ni:+.1f}")
+        if isinstance(nd_ebitda, (int, float)):
+            extra_bits.append(f"Net Borç/FAVÖK={nd_ebitda:.2f}x")
+        if isinstance(curr_ratio, (int, float)):
+            extra_bits.append(f"Cari Oran={curr_ratio:.2f}x")
+        extra_str = (" | " + " | ".join(extra_bits)) if extra_bits else ""
+
+        context_cfa = (
+            f"Doğrulanmış Kurumsal Bağlam ({sym} — {cname} | Sektör: {sec} | Dönem: {lp} | Standart: {std}): "
+            f"Hasılat={rev_s} | Net Kâr={ni_s} | Özkaynak={eq_s} | "
+            f"DuPont ROE=%{roe:.1f} (Net Marj=%{npm:.1f}, Aktif Devir={at:.2f}x, Finansal Kaldıraç={lev:.2f}x) | "
+            f"Altman Z={z_val:.2f} ({z_zone}) | Yıllık TÜFE=%{cpi_ref:.1f} | Risksiz PPF=%{ppf_ref:.1f}"
+            f"{extra_str} | Katalizörler: {cat_txt} | Riskler: {risk_txt}."
+        )
+
+        # TMS 29 vs BDDK muhasebe yorumu
+        is_tms29 = std == "TMS29"
+        if is_tms29:
+            implied_nom = ((1.0 + roe / 100.0) * (1.0 + cpi_ref / 100.0) - 1.0) * 100.0
+            real_ppf = ((1.0 + ppf_ref / 100.0) / (1.0 + cpi_ref / 100.0) - 1.0) * 100.0
+            roe_sentence = (
+                f"Şirket **TMS 29 (Enflasyon Muhasebesi)** kapsamında raporladığı için **%{roe:.1f}** düzeyindeki "
+                f"DuPont özkaynak kârlılığı enflasyondan arındırılmış **reel getiridir** (zımni nominal karşılığı ~**%{implied_nom:.1f}**). "
+                f"Bu getiri yıllık **%{cpi_ref:.1f}** TÜFE karşısında reel sermaye performansını ölçerken, **%{ppf_ref:.1f}** nominal "
+                f"(**%{real_ppf:.1f}** reel) risksiz PPF alternatifiyle kıyaslanarak fırsat maliyeti değerlendirilmelidir."
+            )
+            pos_note = (
+                "Elinde hisse bulunduran yatırımcılar için kârlılık ve bilanço kalitesi çeyreklik marj teyidiyle izlenebilir; "
+                "yeni alım düşünenler için değerleme iskontosu ve nakit akışı disiplini teyit edilmeden agresif tek parça giriş yerine kademeli strateji daha dengelidir."
+            )
+        else:
+            roe_sentence = (
+                f"Şirket **{std}** nominal muhasebe standardında raporladığı için **%{roe:.1f}** özkaynak kârlılığı "
+                f"doğrudan yıllık **%{cpi_ref:.1f}** TÜFE ve **%{ppf_ref:.1f}** risksiz PPF getirisiyle kıyaslanmalıdır. "
+                f"Finansal sektör yapısı gereği **{lev:.2f}x** aktif/özkaynak kaldıracı iş modelinin doğal bir parçasıdır."
+            )
+            pos_note = (
+                "Mevcut pozisyonlar net faiz marjı ve özkaynak kârlılığının enflasyon/PPF dengesine göre yönetilmeli; "
+                "yeni girişlerde aktif kalitesi ve sermaye yeterliliği trendi takip edilmelidir."
+            )
+
+        q_cfa = f"{sym} ({cname}) hissesi hakkında temel analiz, kârlılık kalitesi ve stratejik yatırım görünümü açısından kapsamlı yorum yap."
+        ans_cfa = (
+            f"<think>\n"
+            f"1. Yalnızca bağlamdaki doğrulanmış {sym} ({lp}, {std}) verilerini kullan; başka şirket veya bağlam dışı rakam ekleme.\n"
+            f"2. DuPont ayrıştırması: ROE %{roe:.1f} = Net Marj %{npm:.1f} x Aktif Devir {at:.2f}x x Kaldıraç {lev:.2f}x (F/K ile kaldıracı karıştırma).\n"
+            f"3. Bilanço dayanıklılığı: Altman Z {z_val:.2f} ({z_zone}); muhasebe standardı {std}.\n"
+            f"4. Yatırımcı profili ayrımı + SPK YTD uyarısı ekle.\n"
+            f"</think>\n\n"
+            f"{cname} (**{sym}**), **{lp}** resmi KAP finansallarına göre **{rev_s}** hasılat üzerinden **{ni_s}** net kâr "
+            f"ve **{eq_s}** özkaynak büyüklüğüne ulaşmıştır. DuPont ayrıştırmasında **%{npm:.1f}** net kâr marjı, "
+            f"**{at:.2f}x** aktif devir hızı ve **{lev:.2f}x** finansal kaldıraç ile **%{roe:.1f}** özkaynak kârlılığı (ROE) oluşmaktadır.\n\n"
+            f"{roe_sentence} Bilanço dayanıklılığı tarafında **Altman Z-Skoru {z_val:.2f}** ({z_zone}) düzeyindedir.\n\n"
+            f"**Katalizörler & Risk Dengesi:** Öne çıkan destekleyici unsurlar *{cat_txt}* iken, yakından izlenmesi gereken "
+            f"temel riskler *{risk_txt}* olarak öne çıkmaktadır. {pos_note} "
+            f"*Not: Bu analiz resmi KAP tablolarına dayalı analitik bir değerlendirmedir; SPK kapsamında kişisel yatırım tavsiyesi değildir (YTD).*"
+        )
+
+        # 3 gerçek v1 hata sınıfını döngüsel olarak 'rejected' üret
+        bug_mode = idx % 3
+        fake_rival = rival_pool[idx % len(rival_pool)]
+        if fake_rival == sym:
+            fake_rival = "TUPRS"
+        if bug_mode == 0:
+            # Hata Sınıfı A: Terim Karışıklığı (F/K <-> Finansal Kaldıraç) + Yüzeysellik
+            rej_cfa = (
+                f"{cname}, {lev:.2f}x F/K finansal kaldıraç ve %{npm:.1f} net kâr marjı ile dengeli bir değerleme sunmaktadır. "
+                f"Altman Z-skoru şirketin performansını desteklemektedir."
+            )
+        elif bug_mode == 1:
+            # Hata Sınıfı B: Bağlamda Olmayan Ondalık Sayı Halüsinasyonu
+            rej_cfa = (
+                f"{sym} bu çeyrekte %37.4 düzeltilmiş FAVÖK marjı, %29.8 nakit dönüşüm oranı ve 5.42x PD/DD çarpanı ile "
+                f"sektörünün en güçlü hissesidir. Kesinlikle alım önerilir."
+            )
+        else:
+            # Hata Sınıfı C: Şirketler Arası Veri Sızıntısı (Peer Leak)
+            rej_cfa = (
+                f"**{fake_rival} vs {sym} Peer Matrix:** {fake_rival} %41.2 özkaynak kârlılığı ile {sym} hissesinin önünde yer almakta, "
+                f"bu nedenle {sym} yerine {fake_rival} tercih edilmelidir."
+            )
+
+        sft_rows.append({
+            "instruction": q_cfa,
+            "input": context_cfa,
+            "output": ans_cfa,
+            "category": "cfa_deep_commentary_v2",
+            "ticker": sym,
+        })
+        dpo_rows.append({
+            "prompt": f"{context_cfa}\n\nSoru: {q_cfa}",
+            "chosen": ans_cfa,
+            "rejected": rej_cfa,
+            "category": "surgical_dpo_anti_v1_bugs",
+            "ticker": sym,
+        })
+
+        # TMS 29 enflasyon muhasebesi kavram doğrulama çifti (TMS 29 şirketlerinde)
+        if is_tms29 and roe > 0:
+            implied_nom = ((1.0 + roe / 100.0) * (1.0 + cpi_ref / 100.0) - 1.0) * 100.0
+            q_tms = f"{sym} şirketinin %{roe:.1f} ROE'si yıllık %{cpi_ref:.1f} enflasyonun altında mı kalıyor? TMS 29 açısından açıkla."
+            ans_tms = (
+                f"<think>\n"
+                f"1. {sym} TMS 29 (Enflasyon Muhasebesi) uyguluyor.\n"
+                f"2. TMS 29 altında açıklanan %{roe:.1f} ROE zaten enflasyondan arındırılmış REEL getiridir.\n"
+                f"3. Zımni nominal karşılığı: (1 + {roe/100:.4f}) * (1 + {cpi_ref/100:.4f}) - 1 ≈ %{implied_nom:.1f}.\n"
+                f"</think>\n\n"
+                f"Hayır — **{sym}** şirketinin resmi KAP tabloları **TMS 29 (Enflasyon Muhasebesi)** standardında düzenlendiği için "
+                f"**%{roe:.1f}** özkaynak kârlılığı (ROE) **enflasyondan arındırılmış reel getiridir**. "
+                f"Yıllık **%{cpi_ref:.1f}** TÜFE ortamında bu oranın zımni nominal karşılığı yaklaşık **%{implied_nom:.1f}** düzeyindedir; "
+                f"dolayısıyla şirket enflasyonun üzerinde **+%{roe:.1f} reel özkaynak getirisi** üretmiştir."
+            )
+            rej_tms = (
+                f"Evet, {sym} şirketinin %{roe:.1f} ROE oranı %{cpi_ref:.1f} enflasyonun altında kaldığı için şirket reel olarak "
+                f"özkaynak erimesi yaşamaktadır ve enflasyonu yenememiştir."
+            )
+            sft_rows.append({
+                "instruction": q_tms,
+                "input": context_cfa,
+                "output": ans_tms,
+                "category": "tms29_inflation_accounting_v2",
+                "ticker": sym,
+            })
+            dpo_rows.append({
+                "prompt": f"{context_cfa}\n\nSoru: {q_tms}",
+                "chosen": ans_tms,
+                "rejected": rej_tms,
+                "category": "tms29_inflation_accounting_v2",
+                "ticker": sym,
+            })
 
     return sft_rows, dpo_rows
 
@@ -202,7 +403,6 @@ def _build_tefas_samples(max_funds: int = 42, max_pairs: int = 80) -> Tuple[List
             pair_cnt += 1
 
     return sft_rows, dpo_rows
-
 
 def _load_flywheel_dpo_samples(upsample_factor: int = 2) -> List[Dict[str, Any]]:
     """Plan 06 LLMOps panelinde kürasyonu yapılan gerçek DPO çiftlerini ağırlıklı olarak dahil eder."""
@@ -236,11 +436,12 @@ def build_v2_datasets(
     """MG LLM v2 birleşik SFT + DPO veri setini üretir, deduplicate eder ve manifest çıkarır."""
     master = load_master_financials(MASTER_FINANCIALS_PATH)
     kap_sft, kap_dpo = _build_kap_grounded_samples(master)
+    cfa_sft, cfa_dpo = _build_deep_cfa_and_surgical_dpo_samples(master)
     tefas_sft, tefas_dpo = _build_tefas_samples(max_funds=max_tefas_funds, max_pairs=max_tefas_pairs)
     flywheel_dpo = _load_flywheel_dpo_samples(upsample_factor=2)
 
-    all_sft_raw = kap_sft + tefas_sft
-    all_dpo_raw = kap_dpo + tefas_dpo + flywheel_dpo
+    all_sft_raw = kap_sft + cfa_sft + tefas_sft
+    all_dpo_raw = kap_dpo + cfa_dpo + tefas_dpo + flywheel_dpo
 
     # Exact deduplication + <think> bütünlük kontrolü
     seen_sft = set()
