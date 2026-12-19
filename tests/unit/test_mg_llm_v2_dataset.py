@@ -82,3 +82,25 @@ def test_blue_green_evaluator_catches_v1_bugs_and_passes_clean_v2():
     # Eksik yanıt haritası terfi kapısından geçmemeli
     summary_fail = evaluate_responses_map({"asels_cfa_grounded": "boş"}, cases)
     assert summary_fail["promotion_passed"] is False
+
+
+def test_v2_balanced_replay_caps_peer_comparison_and_notebook_is_valid(tmp_path: Path):
+    """Dengeli v2 seti DCF/Kelly/What-If içermeli, peer_comparison %12 tavanını aşmamalı ve Colab defteri geçerli olmalı."""
+    manifest = build_v2_datasets(output_dir=tmp_path, max_tefas_funds=6, max_tefas_pairs=6, include_v1_replay=True)
+    cats = manifest["categories"]
+    total = manifest["counts"]["sft_total"]
+    assert total >= 1200
+    assert "replay_dcf_valuation_cot" in cats
+    assert "replay_kelly_allocation_cot" in cats
+    assert "replay_whatif_stress_test_cot" in cats
+    assert "replay_dividend_safety_cot" in cats
+    peer_ratio = cats.get("replay_peer_comparison_cot", 0) / max(total, 1)
+    assert peer_ratio < 0.12, f"peer_comparison oranı çok yüksek: {peer_ratio:.2%}"
+
+    nb_path = Path(__file__).resolve().parents[2] / "notebooks" / "MG_LLM_v2_Colab_SFT_DPO_Training.ipynb"
+    nb = json.loads(nb_path.read_text(encoding="utf-8"))
+    nb_src = "\n".join("".join(c.get("source", [])) for c in nb["cells"])
+    assert len(nb["cells"]) >= 9
+    assert "resume_from_checkpoint" in nb_src
+    assert "rouge_scorer" in nb_src
+    assert "evaluate_responses_map" in nb_src

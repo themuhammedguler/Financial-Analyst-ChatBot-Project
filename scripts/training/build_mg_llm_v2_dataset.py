@@ -21,6 +21,7 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -427,11 +428,128 @@ def _load_flywheel_dpo_samples(upsample_factor: int = 2) -> List[Dict[str, Any]]
     return out
 
 
+def _load_curated_v1_replay_samples(seed: int = 2026) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """
+    Catastrophic Forgetting önleyici dengeli deneyim tekrarı (Experience Replay):
+    v1 veri setindeki değerli DCF, Kelly, Makro What-If, Temettü/FCF, Çok Yıllı Trend
+    ve DuPont yeteneklerini korurken, v1'de tekil hisse sorularını zehirleyen %41.5'lik
+    `peer_comparison_cot` (7.540 satır) yığılmasını %7 tavanıyla sınırlar.
+    """
+    v1_sft_path = ROOT_DIR / "data" / "finetune_bist_dataset.jsonl"
+    v1_dpo_path = ROOT_DIR / "data" / "finetune_bist_dpo.jsonl"
+
+    sft_caps: Dict[str, int] = {
+        "whatif_stress_test_cot": 260,
+        "multiyear_trend_cot": 220,
+        "dcf_valuation_cot": 200,
+        "kelly_allocation_cot": 200,
+        "dividend_safety_cot": 200,
+        "dupont_altman_cot": 180,
+        "peer_comparison_cot": 180,
+        "macro_regimes_cot": 140,
+        "tight_monetary_regime_cot": 140,
+        "macro_sensitivity_cot": 80,
+        "fcf_cash_flow_cot": 30,
+        "fx_exposure_cot": 30,
+        "debt_leverage_cot": 30,
+        "margin_pressure_cot": 30,
+        "safety_risk_cot": 30,
+        "growth_outlook_cot": 30,
+        "valuation_multiples_cot": 30,
+        "roe_driver_cot": 30,
+        "fundamental_summary_cot": 30,
+    }
+    dpo_caps: Dict[str, int] = {
+        "whatif_stress_test_dpo": 180,
+        "dcf_valuation_dpo": 140,
+        "kelly_allocation_dpo": 140,
+        "dividend_safety_dpo": 140,
+        "multiyear_trend_dpo": 140,
+        "dupont_dpo": 120,
+        "peer_logic_dpo": 120,
+        "macro_regimes_dpo": 100,
+        "tight_monetary_regime_dpo": 100,
+        "macro_dpo": 40,
+        "fundamental_summary_dpo": 40,
+    }
+
+    def _is_clean_text(text: str) -> bool:
+        low = (text or "").lower()
+        # Eski terim karışıklığı içeren satırları replay'den kesin dışla
+        if re.search(r"f/k.{0,22}kaldıraç|kaldıraç.{0,22}f/k", low):
+            return False
+        return True
+
+    rng = random.Random(seed)
+    sft_buckets: Dict[str, List[Dict[str, Any]]] = {}
+    if v1_sft_path.exists():
+        with open(v1_sft_path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                cat = str(row.get("category", ""))
+                if cat not in sft_caps:
+                    continue
+                out_txt = str(row.get("output", ""))
+                if "<think>" not in out_txt or "</think>" not in out_txt or not _is_clean_text(out_txt):
+                    continue
+                sft_buckets.setdefault(cat, []).append(
+                    {
+                        "instruction": str(row.get("instruction", "")),
+                        "input": str(row.get("input", "")),
+                        "output": out_txt,
+                        "category": f"replay_{cat}",
+                        "ticker": str(row.get("ticker", "BIST")),
+                    }
+                )
+
+    sft_replay: List[Dict[str, Any]] = []
+    for cat, cap in sft_caps.items():
+        items = sft_buckets.get(cat, [])
+        if items:
+            rng.shuffle(items)
+            sft_replay.extend(items[:cap])
+
+    dpo_buckets: Dict[str, List[Dict[str, Any]]] = {}
+    if v1_dpo_path.exists():
+        with open(v1_dpo_path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                cat = str(row.get("category", ""))
+                if cat not in dpo_caps:
+                    continue
+                chosen_txt = str(row.get("chosen", ""))
+                if not chosen_txt or not _is_clean_text(chosen_txt):
+                    continue
+                dpo_buckets.setdefault(cat, []).append(
+                    {
+                        "prompt": str(row.get("prompt", "")),
+                        "chosen": chosen_txt,
+                        "rejected": str(row.get("rejected", "")),
+                        "category": f"replay_{cat}",
+                        "ticker": str(row.get("ticker", "BIST")),
+                    }
+                )
+
+    dpo_replay: List[Dict[str, Any]] = []
+    for cat, cap in dpo_caps.items():
+        items = dpo_buckets.get(cat, [])
+        if items:
+            rng.shuffle(items)
+            dpo_replay.extend(items[:cap])
+
+    return sft_replay, dpo_replay
+
+
 def build_v2_datasets(
     output_dir: Optional[Path] = None,
     seed: int = 2026,
     max_tefas_funds: int = 42,
     max_tefas_pairs: int = 80,
+    include_v1_replay: bool = True,
 ) -> Dict[str, Any]:
     """MG LLM v2 birleşik SFT + DPO veri setini üretir, deduplicate eder ve manifest çıkarır."""
     master = load_master_financials(MASTER_FINANCIALS_PATH)
@@ -439,9 +557,10 @@ def build_v2_datasets(
     cfa_sft, cfa_dpo = _build_deep_cfa_and_surgical_dpo_samples(master)
     tefas_sft, tefas_dpo = _build_tefas_samples(max_funds=max_tefas_funds, max_pairs=max_tefas_pairs)
     flywheel_dpo = _load_flywheel_dpo_samples(upsample_factor=2)
+    replay_sft, replay_dpo = _load_curated_v1_replay_samples(seed=seed) if include_v1_replay else ([], [])
 
-    all_sft_raw = kap_sft + cfa_sft + tefas_sft
-    all_dpo_raw = kap_dpo + cfa_dpo + tefas_dpo + flywheel_dpo
+    all_sft_raw = kap_sft + cfa_sft + tefas_sft + replay_sft
+    all_dpo_raw = kap_dpo + cfa_dpo + tefas_dpo + replay_dpo + flywheel_dpo
 
     # Exact deduplication + <think> bütünlük kontrolü
     seen_sft = set()

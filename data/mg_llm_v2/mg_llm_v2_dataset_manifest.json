@@ -1,23 +1,42 @@
 {
   "model_version": "mg-llm-v2",
-  "generated_at_utc": "2026-12-18T00:13:25.220415+00:00",
+  "generated_at_utc": "2026-12-19T19:27:47.990585+00:00",
   "counts": {
-    "sft_total": 639,
-    "sft_train": 588,
-    "sft_val": 51,
-    "dpo_total": 639,
+    "sft_total": 1910,
+    "sft_train": 1729,
+    "sft_val": 181,
+    "dpo_total": 1899,
     "flywheel_dpo_included": 0,
-    "val_tickers_count": 20
+    "val_tickers_count": 31
   },
   "categories": {
-    "anti_hallucination_refusal": 96,
-    "cfa_deep_commentary_v2": 96,
     "kap_real_2026_cot": 96,
     "tms29_inflation_accounting_v2": 61,
+    "replay_peer_comparison_cot": 148,
+    "replay_multiyear_trend_cot": 97,
+    "anti_hallucination_refusal": 96,
+    "replay_fx_exposure_cot": 30,
+    "replay_growth_outlook_cot": 30,
     "kap_multi_period_tms29_cot": 94,
-    "tefas_fund_single_analysis": 84,
+    "replay_kelly_allocation_cot": 100,
+    "replay_macro_regimes_cot": 127,
     "tefas_fund_pair_comparison": 80,
-    "kap_peer_comparison_v2": 32
+    "replay_macro_sensitivity_cot": 63,
+    "replay_valuation_multiples_cot": 30,
+    "replay_whatif_stress_test_cot": 97,
+    "kap_peer_comparison_v2": 32,
+    "replay_dcf_valuation_cot": 100,
+    "replay_dupont_altman_cot": 94,
+    "replay_dividend_safety_cot": 100,
+    "replay_fcf_cash_flow_cot": 30,
+    "cfa_deep_commentary_v2": 96,
+    "replay_tight_monetary_regime_cot": 75,
+    "replay_safety_risk_cot": 30,
+    "replay_roe_driver_cot": 30,
+    "replay_fundamental_summary_cot": 30,
+    "tefas_fund_single_analysis": 84,
+    "replay_margin_pressure_cot": 30,
+    "replay_debt_leverage_cot": 30
   },
   "quality_gates": {
     "target_numeric_f1_pct": 82.0,
@@ -27,16 +46,16 @@
   },
   "files": {
     "finetune_mg_llm_v2_sft_train.jsonl": {
-      "rows": 588,
-      "sha256": "5ed635b044bb94466ce09ace628e62744905b59129d2dd5b96bc179252463bce"
+      "rows": 1729,
+      "sha256": "118b6b7e77675857805da991eee9733be07dba67f39d8f76a3c4ad380ca7f6d0"
     },
     "finetune_mg_llm_v2_sft_val.jsonl": {
-      "rows": 51,
-      "sha256": "b4d4b0d54788a00403595c5bdb19ca030d3cef2887ee0506e76d1590bc5e361f"
+      "rows": 181,
+      "sha256": "0586fe503e7223613c80d08063aba038fbf16d0a01d1aa7a92df5392c6a32586"
     },
     "finetune_mg_llm_v2_dpo.jsonl": {
-      "rows": 639,
-      "sha256": "fa76d6b02022187f34da491133a9c8c1fc3007f2f861f04ba15b336e79296c85"
+      "rows": 1899,
+      "sha256": "3fbc3a80bc0118d71ab848c0f950b5ca11221f89517bdbb3ed1cd1e3619e46e8"
     }
   }
 }
