@@ -42,10 +42,9 @@ Bu belge, **BIST Finansal Analist Asistanı & MG LLM** geliştirme sürecinde ka
 - **Çözüm:** 1) **%100 Grounded SFT Kapısı (`0 / N` ungrounded ondalık):** Her SFT örneğinin çıktısındaki tüm sayılar `input` bağlamında eksiksiz yer alır; ungrounded v1 replay varsayılan olarak kapalıdır. 2) L4/A100 (`>=20 GB VRAM`) üzerinde tam **`bfloat16`** (`load_in_4bit=False`) ve **Attention-Only LoRA (`q_proj, k_proj, v_proj, o_proj`)** kullanılır.
 - **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` her SFT satırını `_find_ungrounded_decimals` ile denetler (tek bir ungrounded sayı bile CI'da FAIL verir!).
 
-### 1.7 Attention-Only LoRA Underfitting (`val_loss = 1.13`, `72 adım`)
-- **Sorun / Belirti:** `bfloat16` + Attention-Only LoRA (`q,k,v,o`) + `lr=4e-5` + `2 epoch` (`72` adım) ile Base `bfloat16` `%100` sayısal sadakat (`%62.5` genel) yakalarken SFT `val_loss=1.13`'te yarı pişmiş (underfit) kaldı.
-- **Kök Neden:** Attention-only 4 modül daha az eğitilebilir parametreye sahip olduğu için `lr=4e-5` ve `72` adım yakınsama için yetersiz kaldı.
-- **Çözüm:** Attention-Only `bfloat16` LoRA için `lr=1e-4` ve `4 epoch` (`~144` adım, `load_best_model_at_end=True`) + DPO `max_steps=30, lr=2e-6, beta=0.30` kullan.
+### 1.7 Attention-Only `bfloat16` LoRA Altın Yakınsama Bandı (v2.3–v2.5)
+- **Sorun / Belirti:** `lr=4e-5, 2 epoch` (`72` adım) ile `val_loss=1.13` (underfit); `lr=1e-4, 4 epoch` (`144` adım) ile `val_loss=0.0552` (overfit -> `22026-9A` / `teyit edilirir`, ancak `numeric_f1` `%83.6` ve `5/8` temiz geçiş!).
+- **Çözüm:** Altın orta nokta olan `lr=7e-5, 2 epoch` (`val_loss ≈ 0.35–0.55`) + nazik DPO (`max_steps=15, lr=1e-6, beta=0.35`) kullan.
 
 ---
 
