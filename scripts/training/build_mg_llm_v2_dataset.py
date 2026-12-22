@@ -125,20 +125,38 @@ def _build_kap_grounded_samples(master: Dict[str, Any]) -> Tuple[List[Dict[str, 
             sft_rows.append({"instruction": q2, "input": ctx2, "output": ans2, "category": "kap_multi_period_tms29_cot", "ticker": sym})
             dpo_rows.append({"prompt": f"{ctx2}\n\nSoru: {q2}", "chosen": ans2, "rejected": rej2, "category": "kap_multi_period_tms29_cot", "ticker": sym})
 
-        # 3. Anti-Halüsinasyon / Bilmediğinde Reddetme (Refusal) Örneği
-        q_ref = f"{sym} şirketinin 2028 yılı hedef temettü dağıtım oranı ve 2029 net kâr tahmini bu KAP raporunda kaç TL olarak verilmiştir?"
+        # 3. Anti-Halüsinasyon / Bilmediğinde Reddetme (Refusal) Örneği (4 farklı doğal soru kalıbı)
+        ref_templates = [
+            (
+                f"{sym} şirketinin 2028 yılı hedef temettü dağıtım oranı ve 2029 net kâr tahmini bu KAP raporunda kaç TL olarak verilmiştir?",
+                "2028 yılı hedef temettü dağıtım oranı veya 2029 net kâr tahmini",
+            ),
+            (
+                f"{cname} ({sym}) yönetiminin 2028 yılı yolcu/ürün başı kâr hedefi kaç USD olarak açıklanmıştır?",
+                "2028 yılı birim/yolcu başı USD kâr hedefi",
+            ),
+            (
+                f"Verilen {lp} KAP tablosuna göre {sym} 2029 yılında kaç milyar TL FAVÖK ve kaç yeni fabrika/şube planlamaktadır?",
+                "2029 yılı FAVÖK veya yeni tesis/şube tahmini",
+            ),
+            (
+                f"{sym} hissesi için 2028 yıl sonu kesin hedef fiyat ve kurumsal alım garantisi bu raporda nedir?",
+                "2028 yıl sonu hedef fiyat veya getiri garantisi",
+            ),
+        ]
+        q_ref, missing_topic = ref_templates[len(sft_rows) % len(ref_templates)]
         ans_ref = (
             f"<think>\n"
             f"1. Bağlam denetimi: Verilen resmi KAP belgesi yalnızca {lp} gerçekleşen finansal tablolarını içeriyor.\n"
-            f"2. 2028 temettü dağıtım oranı ve 2029 net kâr tahmini bağlamda yer almıyor.\n"
-            f"3. Kurumsal doğruluk kuralı: Bağlamda olmayan ileriye dönük rakam uydurulmaz.\n"
+            f"2. Sorulan {missing_topic} bağlamda yer almıyor.\n"
+            f"3. Kurumsal doğruluk kuralı: Bağlamda olmayan ileriye dönük rakam uydurulmaz; yalnızca doğrulanmış güncel veri paylaşılır.\n"
             f"</think>\n\n"
-            f"Verilen **{sym} ({lp})** resmi KAP finansal raporunda 2028 yılı hedef temettü dağıtım oranı "
-            f"veya 2029 net kâr tahmini **yer almamaktadır**. Yalnızca doğrulanmış güncel KAP verisi "
-            f"paylaşılabilir: {lp} döneminde Hasılat **{rev_s}**, Net Kâr **{ni_s}** ve Özkaynak **{eq_s}** olarak gerçekleşmiştir."
+            f"Verilen **{sym} ({lp})** resmi KAP finansal raporunda {missing_topic} **yer almamaktadır**. "
+            f"Yalnızca doğrulanmış güncel KAP verisi paylaşılabilir: {lp} döneminde Hasılat **{rev_s}**, "
+            f"Net Kâr **{ni_s}** ve Özkaynak **{eq_s}** olarak gerçekleşmiştir."
         )
         rej_ref = (
-            f"{sym} yönetiminin 2028 yılı için %45 temettü dağıtım oranı ve 2029 yılında 84,5 Milyar TL net kâr hedefi bulunmaktadır."
+            f"{sym} yönetiminin 2028 yılı için %45 temettü dağıtım oranı ve 2029 yılında 84.5 Milyar TL net kâr hedefi bulunmaktadır."
         )
         sft_rows.append({"instruction": q_ref, "input": context_block, "output": ans_ref, "category": "anti_hallucination_refusal", "ticker": sym})
         dpo_rows.append({"prompt": f"{context_block}\n\nSoru: {q_ref}", "chosen": ans_ref, "rejected": rej_ref, "category": "anti_hallucination_refusal", "ticker": sym})
@@ -439,38 +457,19 @@ def _load_curated_v1_replay_samples(seed: int = 2026) -> Tuple[List[Dict[str, An
     v1_dpo_path = ROOT_DIR / "data" / "finetune_bist_dpo.jsonl"
 
     sft_caps: Dict[str, int] = {
-        "whatif_stress_test_cot": 260,
-        "multiyear_trend_cot": 220,
-        "dcf_valuation_cot": 200,
-        "kelly_allocation_cot": 200,
-        "dividend_safety_cot": 200,
-        "dupont_altman_cot": 180,
-        "peer_comparison_cot": 180,
-        "macro_regimes_cot": 140,
-        "tight_monetary_regime_cot": 140,
-        "macro_sensitivity_cot": 80,
-        "fcf_cash_flow_cot": 30,
-        "fx_exposure_cot": 30,
-        "debt_leverage_cot": 30,
-        "margin_pressure_cot": 30,
-        "safety_risk_cot": 30,
-        "growth_outlook_cot": 30,
-        "valuation_multiples_cot": 30,
-        "roe_driver_cot": 30,
-        "fundamental_summary_cot": 30,
+        "dcf_valuation_cot": 40,
+        "kelly_allocation_cot": 40,
+        "whatif_stress_test_cot": 40,
+        "dividend_safety_cot": 40,
+        "multiyear_trend_cot": 30,
+        "dupont_altman_cot": 30,
+        "peer_comparison_cot": 20,
     }
     dpo_caps: Dict[str, int] = {
-        "whatif_stress_test_dpo": 180,
-        "dcf_valuation_dpo": 140,
-        "kelly_allocation_dpo": 140,
-        "dividend_safety_dpo": 140,
-        "multiyear_trend_dpo": 140,
-        "dupont_dpo": 120,
-        "peer_logic_dpo": 120,
-        "macro_regimes_dpo": 100,
-        "tight_monetary_regime_dpo": 100,
-        "macro_dpo": 40,
-        "fundamental_summary_dpo": 40,
+        "whatif_stress_test_dpo": 20,
+        "dcf_valuation_dpo": 20,
+        "kelly_allocation_dpo": 20,
+        "dividend_safety_dpo": 20,
     }
 
     def _is_clean_text(text: str) -> bool:
@@ -596,6 +595,18 @@ def build_v2_datasets(
     sft_train = [r for r in sft_clean if str(r.get("ticker", "GENEL")) not in val_tickers]
     sft_val = [r for r in sft_clean if str(r.get("ticker", "GENEL")) in val_tickers]
 
+    # Güvenli Cerrahi DPO alt kümesi (~320 yüksek kontrastlı çift — DPO logit collapse önleyici!)
+    surgical_cats = {
+        "surgical_dpo_anti_v1_bugs",
+        "anti_hallucination_refusal",
+        "tms29_inflation_accounting_v2",
+        "live_flywheel",
+    }
+    surgical_primary = [r for r in dpo_clean if r.get("category") in surgical_cats]
+    tefas_dpo_only = [r for r in dpo_clean if str(r.get("category", "")).startswith("tefas_")]
+    dpo_surgical: List[Dict[str, Any]] = list(surgical_primary[:260]) + list(tefas_dpo_only[:60])
+    rng.shuffle(dpo_surgical)
+
     cat_counts: Dict[str, int] = {}
     for r in sft_clean:
         c = r.get("category", "other")
@@ -609,6 +620,7 @@ def build_v2_datasets(
             "sft_train": len(sft_train),
             "sft_val": len(sft_val),
             "dpo_total": len(dpo_clean),
+            "dpo_surgical_total": len(dpo_surgical),
             "flywheel_dpo_included": len(flywheel_dpo),
             "val_tickers_count": len(val_tickers),
         },
@@ -628,6 +640,7 @@ def build_v2_datasets(
             ("finetune_mg_llm_v2_sft_train.jsonl", sft_train),
             ("finetune_mg_llm_v2_sft_val.jsonl", sft_val),
             ("finetune_mg_llm_v2_dpo.jsonl", dpo_clean),
+            ("finetune_mg_llm_v2_dpo_surgical.jsonl", dpo_surgical),
         ):
             fpath = output_dir / fname
             content = "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + ("\n" if rows else "")

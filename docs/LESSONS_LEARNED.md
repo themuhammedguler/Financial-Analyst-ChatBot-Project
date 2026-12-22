@@ -1,0 +1,68 @@
+# Mühendislik Dersleri & Hata Önleme Hafıza Defteri (`docs/LESSONS_LEARNED.md`)
+
+Bu belge, **BIST Finansal Analist Asistanı & MG LLM** geliştirme sürecinde karşılaştığımız gerçek üretim, eğitim, arayüz ve CI/CD hatalarını; kök nedenlerini, çözümlerini ve **bir daha tekrarlanmaması için koyduğumuz otomatik korumaları** kaydeder.
+
+---
+
+## 1. LLM & Fine-Tuning (SFT / DPO / vLLM) Dersleri
+
+### 1.1 SFT Aşırı Ezberleme (`val_loss = 0.1148`, `Perplexity = 1.12`)
+- **Sorun / Belirti:** `Qwen2.5-7B-Instruct` üzerinde `r=32, alpha=64, lr=1.5e-4, 3 epoch, dropout=0.0` ile yapılan SFT'de `eval_loss` `0.1148`'e düştü; model bağlamı okumayı bırakıp eğitim şablonlarını ezberledi (`numeric_f1: %20.7`, `refusal_accuracy: %0.0`).
+- **Kök Neden:** Sistem ve bağlam tokenlarına da loss hesaplanması (`train_on_responses_only` kapalıydı) + yüksek LoRA ölçeği (`alpha/r = 2.0`) + yüksek öğrenme oranı.
+- **Çözüm:** Unsloth `train_on_responses_only` ile yalnızca `<|im_start|>assistant\n` yanıt tokenlarına loss uygula; yumuşak düzenli hiperparametreler kullan (`r=16, alpha=16, dropout=0.05, lr=5e-5, epochs=2, weight_decay=0.05`, hedef `eval_loss: 0.45–0.75`).
+- **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` defterde `train_on_responses_only` kullanımını doğrular; Colab defteri Base vs SFT vs SFT+DPO'yu kıyaslayıp yalnızca Blue/Green kapısını geçen şampiyonu kaydeder.
+
+### 1.2 DPO Dil Çökmesi / Logit Collapse (`bèrtaniye`, `novokabiliyet`, `uuhaseeli`, `TMS2N`)
+- **Sorun / Belirti:** Aşırı ezberlemiş SFT üzerine `1.899` çiftlik DPO (`beta=0.1, lr=5e-6`) uygulanınca Türkçe kelime parçacıkları bozuldu ve anlamsız kelimeler üretildi.
+- **Kök Neden:** `chosen` olasılığı zaten `~1.0`'a doyduğunda zayıf KL çapası (`beta=0.1`) ve çok fazla DPO adımı `rejected` logitlerini `-inf`'e iterken genel dil dağılımını çökertir.
+- **Çözüm:** Güçlü KL çapası (`beta=0.3`), düşük öğrenme oranı (`lr=2e-6`), `max_grad_norm=0.5`, yalnızca **~320 yüksek kontrastlı cerrahi DPO çifti** (`finetune_mg_llm_v2_dpo_surgical.jsonl`) ve SFT-only vs SFT+DPO otomatik kıyaslama.
+- **Otomatik Koruma:** `scripts/eval/eval_mg_llm_blue_green.py` Blue/Green Terfi Kapısı bozuk modeli canlıya çıkmadan reddeder (`promotion_passed=False`).
+
+### 1.3 Veri Dengesizliği — `peer_comparison_cot` `%41.5` Zehirlenmesi
+- **Sorun / Belirti:** MG LLM v1 tekil hisse sorulduğunda bile `"DOHOL vs ASELS Peer Matrix"` diye başka şirket sızdırıyordu.
+- **Kök Neden:** v1 eğitim setindeki `18.145` satırın `7.540` adedi (`%41.5`) ikili kıyaslama örneğiydi; ayrıca `1.271` tekrarlı v1 replay satırı temiz v2 bağlam verisini bastırdı.
+- **Çözüm:** v1 replay tavanını **`~240` çeşitli örnekle** sınırla (`peer_comparison < %5`), veri setinin **`>= %65`** ağırlığını gerçek 2026 KAP + Derin CFA + TMS 29 + Reddetme + TEFAS verisine ver.
+- **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` içinde `peer_ratio < 0.05` ve `v2_ratio >= 0.65` otomatik CI denetimi.
+
+### 1.4 `transformers v5+` `warmup_ratio` Kaldırılması & `generate()` Uyarıları
+- **Sorun / Belirti:** Yeni `transformers` sürümlerinde `TrainingArguments` / `DPOConfig` içinde `warmup_ratio` kaldırıldığı için hata/uyarı veriyor; ayrıca `do_sample=False` iken `temperature` verilmesi uyarı üretiyor.
+- **Kök Neden:** Kütüphane API değişikliği.
+- **Çözüm:** Her zaman dinamik tam sayı **`warmup_steps = max(1, round(total_steps * oran))`** hesapla; deterministik üretimde (`do_sample=False`) `temperature` parametresini geçme, `repetition_penalty=1.05` kullan.
+- **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` defterde `"warmup_ratio"` geçerse CI'da FAIL eder.
+
+---
+
+## 2. Python & Colab Notebook Sentaks Dersleri
+
+### 2.1 Tek Tırnak İçinde Türkçe Kesme İşareti (`print('... Google Drive'a ...')`)
+- **Sorun / Belirti:** Colab hücresinde `print('... Google Drive'a kaydedildi:')` satırı `SyntaxError` verdi.
+- **Kök Neden:** Türkçe eklerdeki kesme işareti (`Drive'a`, `GitHub'dan`, `KAP'ta`, `v1'de`), tek tırnakla açılan Python stringini erken kapattı.
+- **Çözüm:** Tüm Türkçe `print(...)` ve metin sabitlerinde **her zaman çift tırnak (`"..."`)** kullan.
+- **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` içindeki **Notebook `ast.parse()` Sentaks Bekçisi**, Colab defterindeki her Python kod hücresini CI'da derler; tek bir `SyntaxError` bile repoya giremez.
+
+---
+
+## 3. UI, RAG, Test & Altyapı Dersleri
+
+### 3.1 CommonMark 4-Boşluk Girinti HTML Kod Bloğu Tuzağı
+- **Sorun / Belirti:** `st.markdown("""...""", unsafe_allow_html=True)` içindeki boş satırdan sonra 4+ boşlukla girintilenen `<div>` blokları tarayıcıda ham `<pre><code>` olarak göründü.
+- **Çözüm:** Çok parçalı Streamlit HTML kartlarını sıfır girintili tek parça string olarak üret.
+- **Otomatik Koruma:** `tests/ui/test_ui_smoke.py` Hero kartlarında `\n    <div` sızıntısı olmadığını doğrular.
+
+### 3.2 Plotly `textposition="outside"` Etiket Kesilmesi
+- **Sorun / Belirti:** Yatay ve dikey bar grafiklerinin uçlarındaki sayı etiketleri grafik kenarından kesildi.
+- **Çözüm:** Tüm `textposition="outside"` grafiklerde `cliponaxis=False` ve dinamik eksen boşluğu (`x_range` / `y_range` padding) uygula.
+
+### 3.3 Screener `None`/`NaN` Değerlerinin `%nan` Basması
+- **Sorun / Belirti:** Eksik temettü/çarpan değerleri `None` döndüğünde `f"%{val:.1f}"` ifadesi `%nan` bastı.
+- **Çözüm:** Her zaman `pd.notna(val)` kontrolü ile güvenli formatlayıcı (`—`) kullan.
+- **Otomatik Koruma:** `tests/ui/test_ui_smoke.py` Screener tablosunda `"%nan"` bulunmadığını doğrular.
+
+### 3.4 `AppTest.from_file("src/app.py")` Linux CI Göreli Yol Hatası
+- **Sorun / Belirti:** Yeni Streamlit sürümleri göreli yolu `tests/` dizinine göre çözdüğü için Linux CI'da `FileNotFoundError` verdi.
+- **Çözüm:** Her zaman `APP_PATH = str(Path(__file__).resolve().parents[2] / "src" / "app.py")` mutlak yolunu kullan.
+
+### 3.5 `src.core.network` Hot-Reload Singleton Bozulması & Modal Sıfır-Uyandırma Kuralı
+- **Sorun / Belirti:** `importlib.reload(network)` devre kesici (Circuit Breaker) singleton nesnelerini böldü; ayrıca sağlık kontrolleri Modal L4 GPU'ya HTTP atarsa gereksiz soğuk başlatma ve kredi tüketimi oluşur.
+- **Çözüm:** `src.core.network` asla hot-reload listesine eklenmez; `pytest` altında hot-reload devre dışıdır; tüm sağlık/ControlCenter yoklamaları Modal GPU'ya **0 HTTP isteği** atar (`STANDBY` bildirir).
+- **Otomatik Koruma:** `tests/integration/test_streaming_and_modal_contract.py` ve `tests/integration/test_controlcenter_contract.py`.

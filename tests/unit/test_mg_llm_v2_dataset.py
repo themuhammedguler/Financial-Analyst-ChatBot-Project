@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 
@@ -85,22 +86,50 @@ def test_blue_green_evaluator_catches_v1_bugs_and_passes_clean_v2():
 
 
 def test_v2_balanced_replay_caps_peer_comparison_and_notebook_is_valid(tmp_path: Path):
-    """Dengeli v2 seti DCF/Kelly/What-If içermeli, peer_comparison %12 tavanını aşmamalı ve Colab defteri geçerli olmalı."""
+    """Dengeli v2.1 seti %65+ saf v2, <%5 peer ve 200-450 cerrahi DPO içermeli; Colab defteri ast.parse + warmup_steps geçmelidir."""
     manifest = build_v2_datasets(output_dir=tmp_path, max_tefas_funds=6, max_tefas_pairs=6, include_v1_replay=True)
     cats = manifest["categories"]
     total = manifest["counts"]["sft_total"]
-    assert total >= 1200
+    assert total >= 500
     assert "replay_dcf_valuation_cot" in cats
     assert "replay_kelly_allocation_cot" in cats
     assert "replay_whatif_stress_test_cot" in cats
     assert "replay_dividend_safety_cot" in cats
-    peer_ratio = cats.get("replay_peer_comparison_cot", 0) / max(total, 1)
-    assert peer_ratio < 0.12, f"peer_comparison oranı çok yüksek: {peer_ratio:.2%}"
 
-    nb_path = Path(__file__).resolve().parents[2] / "notebooks" / "MG_LLM_v2_Colab_SFT_DPO_Training.ipynb"
+    peer_ratio = cats.get("replay_peer_comparison_cot", 0) / max(total, 1)
+    assert peer_ratio < 0.05, f"peer_comparison oranı çok yüksek: {peer_ratio:.2%}"
+
+    replay_total = sum(v for k, v in cats.items() if k.startswith("replay_"))
+    v2_ratio = (total - replay_total) / max(total, 1)
+    assert v2_ratio >= 0.65, f"Saf v2 oranı yetersiz: {v2_ratio:.2%}"
+
+    surg_cnt = manifest["counts"]["dpo_surgical_total"]
+    assert 200 <= surg_cnt <= 450, f"Cerrahi DPO boyutu aralık dışı: {surg_cnt}"
+    assert (tmp_path / "finetune_mg_llm_v2_dpo_surgical.jsonl").exists()
+
+    root_dir = Path(__file__).resolve().parents[2]
+    assert (root_dir / "docs" / "LESSONS_LEARNED.md").exists()
+
+    nb_path = root_dir / "notebooks" / "MG_LLM_v2_Colab_SFT_DPO_Training.ipynb"
     nb = json.loads(nb_path.read_text(encoding="utf-8"))
-    nb_src = "\n".join("".join(c.get("source", [])) for c in nb["cells"])
-    assert len(nb["cells"]) >= 9
-    assert "resume_from_checkpoint" in nb_src
-    assert "rouge_scorer" in nb_src
-    assert "evaluate_responses_map" in nb_src
+    assert len(nb["cells"]) >= 10
+
+    # Her kod hücresini ast.parse() ile derle (Türkçe kesme işareti SyntaxError bekçisi!)
+    all_code_parts = []
+    for idx, cell in enumerate(nb["cells"]):
+        if cell.get("cell_type") != "code":
+            continue
+        raw_src = "".join(cell.get("source", []))
+        all_code_parts.append(raw_src)
+        py_only = "\n".join(
+            (ln[: len(ln) - len(ln.lstrip())] + "pass") if ln.lstrip().startswith(("!", "%")) else ln
+            for ln in raw_src.splitlines()
+        )
+        ast.parse(py_only, filename=f"{nb_path.name}:cell_{idx}")
+
+    nb_code_src = "\n".join(all_code_parts)
+    assert "warmup_ratio" not in nb_code_src, "transformers v5+ uyumsuz warmup_ratio kullanılmamalı!"
+    assert "warmup_steps" in nb_code_src
+    assert "train_on_responses_only" in nb_code_src
+    assert "finetune_mg_llm_v2_dpo_surgical.jsonl" in nb_code_src
+    assert "evaluate_responses_map" in nb_code_src
