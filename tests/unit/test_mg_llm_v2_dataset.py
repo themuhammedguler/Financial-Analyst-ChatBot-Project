@@ -129,6 +129,9 @@ def test_v2_balanced_replay_caps_peer_comparison_and_notebook_is_valid(tmp_path:
 
     nb_code_src = "\n".join(all_code_parts)
     assert "warmup_ratio" not in nb_code_src, "transformers v5+ uyumsuz warmup_ratio kullanılmamalı!"
+    assert "repetition_penalty=1.05" not in nb_code_src, "Sayısal yıl bozulması (2026->2206) nedeniyle repetition_penalty=1.0 olmalı!"
+    assert "repetition_penalty=1.0" in nb_code_src
+    assert "max_new_tokens=768" in nb_code_src
     assert "warmup_steps" in nb_code_src
     assert "train_on_responses_only" in nb_code_src
     assert "finetune_mg_llm_v2_dpo_surgical.jsonl" in nb_code_src

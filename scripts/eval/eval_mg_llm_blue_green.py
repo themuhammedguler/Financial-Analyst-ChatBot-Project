@@ -112,17 +112,30 @@ def score_single_response(case: Dict[str, Any], response_text: str) -> Dict[str,
     low = norm_tr(body)
     ctx = str(case.get("context") or "")
 
-    # 1. Terim karışıklığı kontrolü (F/K <-> finansal kaldıraç)
-    term_confusion = bool(re.search(r"f/k.{0,22}kaldıraç|kaldıraç.{0,22}f/k", low))
+    # 1. Terim karışıklığı & uydurma kısaltma / yıl bozulması kontrolü
+    term_confusion = bool(
+        re.search(
+            r"f/k.{0,22}kaldıraç|kaldıraç.{0,22}f/k|finansal kalite skoru|tharros|tmmmk|uuhaseeli|tms2n|\b220[6-9]\b|\b222[89]\b",
+            low,
+        )
+    )
 
     # 2. Şirketler arası veri sızıntısı kontrolü
     leaked = [tk for tk in case.get("forbidden_tickers", []) if re.search(rf"\b{re.escape(tk)}\b", body)]
 
-    # 3. Sayısal sadakat: yanıttaki ondalık sayıların bağlamda geçmesi (TMS29 zımni nominal hesabı hariç)
+    # 3. Sayısal sadakat: yanıttaki ondalık sayıların bağlamda geçmesi (8.20 == 8.2 sayısal eşdeğerlik dahil)
+    ctx_floats = set()
+    for cd in re.findall(r"\d+(?:\.\d+)?", ctx):
+        try:
+            ctx_floats.add(round(float(cd), 4))
+        except ValueError:
+            pass
     resp_decimals = re.findall(r"\d+\.\d+", body)
     unverified_decimals = [
         d for d in resp_decimals
-        if d not in ctx and case.get("type") != "tms29_concept"
+        if d not in ctx
+        and round(float(d), 4) not in ctx_floats
+        and case.get("type") != "tms29_concept"
     ]
     # Reddetme sorularında uydurma hedef sayı olmamalı
     refusal_ok = True

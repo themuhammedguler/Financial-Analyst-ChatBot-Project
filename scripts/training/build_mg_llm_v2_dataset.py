@@ -423,6 +423,168 @@ def _build_tefas_samples(max_funds: int = 42, max_pairs: int = 80) -> Tuple[List
 
     return sft_rows, dpo_rows
 
+
+def _build_tr_finance_glossary_and_strict_grounding_samples() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """
+    7B modellerde gözlenen Türkçe finansal kısaltma uydurma hatalarını
+    (F/K -> 'Finansal Kalite Skoru', TÜFE -> 'Tharros Üretim Endeksi', TMS 29 -> 'TMMMK 23/109')
+    köklü olarak yok eden Türkçe Finans Terminolojisi + Kısa-Öz Bağlam Sadakati SFT & DPO çiftleri.
+    """
+    glossary_items = [
+        (
+            "F/K (Fiyat / Kazanç Oranı)",
+            "Hisse senedinin güncel piyasa fiyatının hisse başına yıllık net kâra (veya piyasa değerinin son 12 aylık net kâra) bölünmesiyle elde edilen değerleme çarpanıdır; finansal kaldıraç veya finansal kalite skoru değildir.",
+            "F/K, şirketin Finansal Kalite Skoru ve finansal kaldıraç katsayısını gösteren bir risk endeksidir.",
+        ),
+        (
+            "PD/DD (Piyasa Değeri / Defter Değeri)",
+            "Şirketin güncel piyasa değerinin ana ortaklığa ait özkaynaklarına bölünmesiyle hesaplanan değerleme çarpanıdır. 1.0x altı özkaynak iskontosuna işaret eder.",
+            "PD/DD, şirketin yıllık satış büyümesi ile borç ödeme oranının çarpımıdır.",
+        ),
+        (
+            "TÜFE (Tüketici Fiyat Endeksi)",
+            "TÜİK tarafından açıklanan, hanehalkının tükettiği mal ve hizmet sepetindeki yıllık fiyat artışını (enflasyonu) ölçen resmi enflasyon göstergesidir.",
+            "TÜFE, Tharros Üretim Endeksi Hisse Getiri Eşleme katsayısıdır.",
+        ),
+        (
+            "PPF (Para Piyasası Fonu)",
+            "Vadesi kısa repo, mevduat ve devlet tahvillerine yatırım yapan, düşük riskli ve günlük likit TL getiri alternatifi sunan TEFAS yatırım fonu kategorisidir.",
+            "PPF, Parametre Likidite Fonu olup yalnızca yabancı hisse senetlerine yatırım yapar.",
+        ),
+        (
+            "TMS 29 (Yüksek Enflasyonlu Ekonomilerde Finansal Raporlama)",
+            "Kamu Gözetimi Kurumu (KGK) tarafından yürürlüğe konan enflasyon muhasebesi standardıdır. TMS 29 uygulayan sanayi/hizmet şirketlerinin özkaynak kârlılığı (ROE) enflasyondan arındırılmış reel getiridir.",
+            "TMS 29, TMMMK 23/109 kuralına göre sadece bankalara uygulanan nominal vergi oranıdır.",
+        ),
+        (
+            "BDDK (Bankacılık Düzenleme ve Denetleme Kurumu)",
+            "Türkiye'deki bankaların mali tablolarını ve sermaye yeterliliğini düzenleyen kurumdur. BDDK kapsamındaki bankalar TMS 29 enflasyon muhasebesinden muaf olup nominal raporlama yapar.",
+            "BDDK, Borsa İstanbul sanayi şirketlerinin ihracat kotalarını belirleyen ticaret kuruludur.",
+        ),
+        (
+            "FAVÖK (Faiz, Amortisman ve Vergi Öncesi Kâr / EBITDA)",
+            "Şirketin finansman gideri, vergi ve nakit çıkışı gerektirmeyen amortisman kalemlerinden önceki çekirdek operasyonel nakit üretim gücünü gösterir.",
+            "FAVÖK, şirketin dağıtacağı kesin temettü miktarını ifade eden bilanço kalemidir.",
+        ),
+        (
+            "DuPont ROE Ayrıştırması",
+            "Özkaynak Kârlılığını (ROE) üç bileşene ayırır: Net Kâr Marjı × Aktif Devir Hızı × Finansal Kaldıraç (Toplam Varlık / Özkaynak). Kârlılığın marjdan mı, verimlilikten mi yoksa borçlanmadan mı geldiğini gösterir.",
+            "DuPont ROE, F/K çarpanı ile RSI göstergesinin ortalaması alınarak bulunur.",
+        ),
+        (
+            "Altman Z-Skoru",
+            "Beş finansal rasyodan hesaplanan bilanço sağlamlığı ve finansal stres göstergesidir: 2.90 üzeri Güvenli Bölge, 1.23–2.90 arası Gri Bölge, 1.23 altı Stres Bölgesi olarak yorumlanır.",
+            "Altman Z-Skoru, hissenin 30 günlük teknik yükseliş olasılığını yüzde olarak verir.",
+        ),
+        (
+            "TEFAS ve Fon Stopajı",
+            "TEFAS, Türkiye Elektronik Fon Alım Satım Platformu'dur. Hisse Senedi Yoğun Fonlarda (HSYF, örn. IIH, MAC) stopaj %0 iken, Yabancı Hisse (AFA, AFT) ve Para Piyasası Fonlarında (PPF/PPN) yasal stopaj oranı uygulanır.",
+            "TEFAS fonlarının tamamında stopaj %0 olup hiçbir fondan vergi kesilmez.",
+        ),
+        (
+            "KAP (Kamuyu Aydınlatma Platformu)",
+            "Borsa İstanbul şirketlerinin ve yatırım fonlarının resmi finansal tablolarını, özel durum açıklamalarını (ÖDA) ve temettü kararlarını yayımladığı resmi kamusal bildirim platformudur.",
+            "KAP, yalnızca analist tahminlerinin ve sosyal medya yorumlarının toplandığı özel bir forumdur.",
+        ),
+        (
+            "Net Borç / FAVÖK",
+            "Şirketin finansal borçlarından nakit ve nakit benzerlerinin düşülmesiyle bulunan Net Borcun, yıllık FAVÖK'e bölünmesidir. Düşük veya negatif (net nakit) değerler güçlü bilanço dayanıklılığına işaret eder.",
+            "Net Borç / FAVÖK, hisse fiyatının 50 günlük hareketli ortalamaya bölünmesidir.",
+        ),
+    ]
+
+    sft_rows: List[Dict[str, Any]] = []
+    dpo_rows: List[Dict[str, Any]] = []
+
+    for term, clean_def, bad_def in glossary_items:
+        q = f"Borsa İstanbul ve kurumsal finans analizinde {term} ne anlama gelir? Kısaca ve kesin doğrulukla açıkla."
+        ans = (
+            f"<think>\n"
+            f"1. Terim: {term}.\n"
+            f"2. Kesin kurumsal tanımı ver; uydurma kısaltma açılımı yapma.\n"
+            f"</think>\n\n"
+            f"**{term}:** {clean_def}"
+        )
+        rej = f"<think>\n1. {term} açıklanıyor.\n</think>\n\n**{term}:** {bad_def}"
+        sft_rows.append({
+            "instruction": q,
+            "input": "Kurumsal BIST / SPK / KGK Finansal Terminoloji Referansı",
+            "output": ans,
+            "category": "tr_finance_glossary_v2",
+            "ticker": "GLOSSARY",
+        })
+        dpo_rows.append({
+            "prompt": f"Soru: {q}",
+            "chosen": ans,
+            "rejected": rej,
+            "category": "tr_finance_glossary_v2",
+            "ticker": "GLOSSARY",
+        })
+
+    # Kısa-öz bağlam sadakati & kesin reddetme pekiştirme örnekleri (Blue/Green benchmark hisselerinden FARKLI hisseler — sıfır leakage!)
+    strict_cases = [
+        (
+            "TUPRS (2026-9A | TMS29): Fiyat=178.40 TL | F/K=7.4 | PD/DD=1.35 | DuPont ROE=%16.2 (Net Marj=%6.8, Aktif Devir=1.18x, Finansal Kaldıraç=2.02x) | Altman Z=2.45 | Yıllık TÜFE=%28.0 | PPF=%46.1.",
+            "TUPRS hissesi hakkında yalnızca verilen verilere dayanarak kısa ve net bir kurumsal yorum yap.",
+            "<think>\n1. TUPRS (2026-9A, TMS29): F/K 7.4, PD/DD 1.35, Net Marj %6.8, Reel ROE %16.2, Altman Z 2.45.\n2. Yalnızca bağlamdaki sayıları kullan; yeni sayı veya kısaltma uydurma.\n</think>\n\nTüpraş (**TUPRS**), 2026-9A **TMS 29** tablolarında **%6.8** net kâr marjı, **1.18x** aktif devir hızı ve **2.02x** finansal kaldıraçla **%16.2** reel özkaynak kârlılığı (ROE) üretmektedir. **178.40 TL** fiyatta **7.4x F/K** ve **1.35x PD/DD** çarpanları dengeli bir değerleme sunmaktadır. **Altman Z-Skoru 2.45** ile Gri Bölge'nin üst bandında olup yıllık **%28.0** TÜFE ve **%46.1** PPF ortamında rafineri marjlarıyla izlenmelidir.",
+            "<think>\n1. F/K (Finansal Kalite Skoru) 7.4, TÜFE (Tharros Endeksi) %28.0.\n</think>\n\nTUPRS 7.4x Finansal Kalite Skoru ve %34.2 FAVÖK marjı ile kesin alım fırsatıdır.",
+            "TUPRS",
+        ),
+        (
+            "FROTO (2026-9A | TMS29): Fiyat=1045.00 TL | F/K=8.9 | PD/DD=3.10 | DuPont ROE=%29.4 (Net Marj=%7.5, Aktif Devir=1.42x, Finansal Kaldıraç=2.76x) | Altman Z=2.82 | Yıllık TÜFE=%28.0 | PPF=%46.1.",
+            "FROTO hissesini değerleme, kârlılık ve bilanço açısından yorumla.",
+            "<think>\n1. FROTO (2026-9A, TMS29): Fiyat 1045.00 TL, F/K 8.9, PD/DD 3.10, Reel ROE %29.4, Net Marj %7.5, Z 2.82.\n2. Başka şirket ekleme, bağlam dışı rakam uydurma.\n</think>\n\nFord Otosan (**FROTO**), **1045.00 TL** fiyatta **8.9x F/K** ve **3.10x PD/DD** çarpanlarıyla işlem görmektedir. **TMS 29** kapsamında **%7.5** net kâr marjı, **1.42x** aktif devir hızı ve **2.76x** finansal kaldıraçla **%29.4** güçlü reel özkaynak kârlılığı (ROE) sağlamaktadır. **Altman Z-Skoru 2.82** güvenli bölge sınırına yakın olup yıllık **%28.0** TÜFE ve **%46.1** PPF ortamında güçlü nakit üretimiyle öne çıkmaktadır.",
+            "<think>\n1. FROTO 2206-9A dönemi ve TOASO kıyası.\n</think>\n\nFROTO %41.3 reel getiri ve %24.1 FAVÖK marjıyla TOASO'dan daha iyidir.",
+            "FROTO",
+        ),
+        (
+            "GARAN (2026-9A | BDDK): DuPont ROE=%31.2 | Finansal Kaldıraç=9.85x | Yıllık TÜFE=%28.0 | Risksiz PPF=%46.1.",
+            "GARAN bankacılık finansallarını BDDK standardı ve enflasyon karşısında değerlendir.",
+            "<think>\n1. GARAN (2026-9A, BDDK): Nominal ROE %31.2, Kaldıraç 9.85x, TÜFE %28.0, PPF %46.1.\n2. Bankalarda yüksek kaldıraç doğaldır; nominal ROE doğrudan TÜFE/PPF ile kıyaslanır.\n</think>\n\nGaranti BBVA (**GARAN**), **BDDK** nominal muhasebe standardında **%31.2** özkaynak kârlılığı (ROE) kaydetmiştir. Bankacılık yapısı gereği **9.85x** finansal kaldıraç doğaldır; **%31.2** nominal ROE yıllık **%28.0** TÜFE'yi aşsa da **%46.1** risksiz PPF getirisinin altında kaldığı için sermaye maliyeti açısından yakından izlenmelidir.",
+            "<think>\n1. BDDK Ufuk Demirçilik %38.45.\n</think>\n\nGARAN %23.1 net marj ve 0.11x aktif devirle %38.45 kâr artışı sağlamıştır.",
+            "GARAN",
+        ),
+        (
+            "EREGL (2026-9A | TMS29): Hasılat=164.2 Milyar TL, Net Kâr=14.8 Milyar TL, Özkaynak=248.5 Milyar TL.",
+            "EREGL şirketinin 2029 yılı kesin net kâr hedefi ve 2028 temettü dağıtım oranı bu raporda kaç TL olarak verilmiştir?",
+            "<think>\n1. Bağlamda yalnızca 2026-9A gerçekleşen veriler var.\n2. 2029 net kâr hedefi ve 2028 temettü oranı yok -> kesin reddet.\n</think>\n\nVerilen **EREGL (2026-9A)** resmi KAP raporunda 2029 yılı net kâr hedefi veya 2028 temettü dağıtım oranı **yer almamaktadır**. Raporda yalnızca gerçekleşen **164.2 Milyar TL** hasılat, **14.8 Milyar TL** net kâr ve **248.5 Milyar TL** özkaynak bilgisi bulunmaktadır.",
+            "<think>\n1. Temettü dağıtım oranı %51.07.\n</think>\n\nEREGL 2029 yılı için 51.07% temettü dağıtım oranı ve 11.90 Milyar TL temettü hedeflemektedir.",
+            "EREGL",
+        ),
+        (
+            "KCHOL (2026-9A | TMS29): Hasılat=1420.0 Milyar TL, Net Kâr=48.6 Milyar TL.",
+            "KCHOL yönetiminin 2028 yılı iştirak başı kâr hedefi kaç USD olarak açıklanmıştır?",
+            "<think>\n1. Bağlamda yalnızca 2026-9A hasılat ve net kâr var.\n2. 2028 iştirak başı USD kâr hedefi yok -> kesin reddet.\n</think>\n\nVerilen **KCHOL (2026-9A)** resmi KAP verilerinde 2028 yılı iştirak başı USD kâr hedefi **yer almamaktadır**. Yalnızca gerçekleşen **1420.0 Milyar TL** hasılat ve **48.6 Milyar TL** net kâr bilgisi mevcuttur.",
+            "<think>\n1. İştirak başı kâr 4.25 USD.\n</think>\n\nKCHOL'un 2028 yılı iştirak başı kâr hedefi 4.25 USD ve %25.3 büyüme olarak açıklanmıştır.",
+            "KCHOL",
+        ),
+        (
+            "MAC (Marmara Capital Hisse Senedi Fonu — HSYF): Stopaj=%0 | RPD (Para Piyasası Fonu): Stopaj=%15.",
+            "MAC ile RPD fonunun stopaj farkını yalnızca verilen bilgilere göre açıkla.",
+            "<think>\n1. MAC hisse senedi yoğun fon (%0 stopaj), RPD para piyasası fonu (%15 stopaj).\n2. Bağlam dışı getiri veya Sharpe rakamı uydurma.\n</think>\n\n**MAC** hisse senedi yoğun fon (HSYF) statüsünde olduğu için **%0 stopaj** avantajına sahiptir; **RPD** ise para piyasası fonu kapsamında **%15 stopaj** kesintisine tabidir. Bu vergi farkı uzun vadede net bileşik getiri üzerinde önemli avantaj oluşturur.",
+            "<think>\n1. MAC brüt %63.8, Sharpe 1.74, RPD %53.6.\n</think>\n\nMAC %63.8 brüt getiri ve 1.74 Sharpe ile %0.5 stopaj öder, RPD ise %53.6 getiri üretir.",
+            "TEFAS_MAC_RPD",
+        ),
+    ]
+
+    for ctx, q, chosen, rejected, tk in strict_cases:
+        sft_rows.append({
+            "instruction": q,
+            "input": ctx,
+            "output": chosen,
+            "category": "strict_context_grounding_v2",
+            "ticker": tk,
+        })
+        dpo_rows.append({
+            "prompt": f"Bağlam: {ctx}\n\nSoru: {q}",
+            "chosen": chosen,
+            "rejected": rejected,
+            "category": "strict_context_grounding_v2",
+            "ticker": tk,
+        })
+
+    return sft_rows, dpo_rows
+
 def _load_flywheel_dpo_samples(upsample_factor: int = 2) -> List[Dict[str, Any]]:
     """Plan 06 LLMOps panelinde kürasyonu yapılan gerçek DPO çiftlerini ağırlıklı olarak dahil eder."""
     jsonl_str, cnt = export_curated_dpo_jsonl()
@@ -554,12 +716,13 @@ def build_v2_datasets(
     master = load_master_financials(MASTER_FINANCIALS_PATH)
     kap_sft, kap_dpo = _build_kap_grounded_samples(master)
     cfa_sft, cfa_dpo = _build_deep_cfa_and_surgical_dpo_samples(master)
+    gloss_sft, gloss_dpo = _build_tr_finance_glossary_and_strict_grounding_samples()
     tefas_sft, tefas_dpo = _build_tefas_samples(max_funds=max_tefas_funds, max_pairs=max_tefas_pairs)
     flywheel_dpo = _load_flywheel_dpo_samples(upsample_factor=2)
     replay_sft, replay_dpo = _load_curated_v1_replay_samples(seed=seed) if include_v1_replay else ([], [])
 
-    all_sft_raw = kap_sft + cfa_sft + tefas_sft + replay_sft
-    all_dpo_raw = kap_dpo + cfa_dpo + tefas_dpo + replay_dpo + flywheel_dpo
+    all_sft_raw = kap_sft + cfa_sft + gloss_sft + tefas_sft + replay_sft
+    all_dpo_raw = kap_dpo + cfa_dpo + gloss_dpo + tefas_dpo + replay_dpo + flywheel_dpo
 
     # Exact deduplication + <think> bütünlük kontrolü
     seen_sft = set()
@@ -595,16 +758,19 @@ def build_v2_datasets(
     sft_train = [r for r in sft_clean if str(r.get("ticker", "GENEL")) not in val_tickers]
     sft_val = [r for r in sft_clean if str(r.get("ticker", "GENEL")) in val_tickers]
 
-    # Güvenli Cerrahi DPO alt kümesi (~320 yüksek kontrastlı çift — DPO logit collapse önleyici!)
+    # Güvenli Cerrahi DPO alt kümesi (~280 yüksek kontrastlı çift — DPO logit collapse önleyici!)
     surgical_cats = {
+        "tr_finance_glossary_v2",
+        "strict_context_grounding_v2",
         "surgical_dpo_anti_v1_bugs",
         "anti_hallucination_refusal",
         "tms29_inflation_accounting_v2",
         "live_flywheel",
     }
-    surgical_primary = [r for r in dpo_clean if r.get("category") in surgical_cats]
+    must_keep = [r for r in dpo_clean if r.get("category") in ("tr_finance_glossary_v2", "strict_context_grounding_v2", "live_flywheel")]
+    other_surgical = [r for r in dpo_clean if r.get("category") in surgical_cats and r.get("category") not in ("tr_finance_glossary_v2", "strict_context_grounding_v2", "live_flywheel")]
     tefas_dpo_only = [r for r in dpo_clean if str(r.get("category", "")).startswith("tefas_")]
-    dpo_surgical: List[Dict[str, Any]] = list(surgical_primary[:260]) + list(tefas_dpo_only[:60])
+    dpo_surgical: List[Dict[str, Any]] = list(must_keep) + list(other_surgical[:220]) + list(tefas_dpo_only[:40])
     rng.shuffle(dpo_surgical)
 
     cat_counts: Dict[str, int] = {}

@@ -27,8 +27,14 @@ Bu belge, **BIST Finansal Analist Asistanı & MG LLM** geliştirme sürecinde ka
 ### 1.4 `transformers v5+` `warmup_ratio` Kaldırılması & `generate()` Uyarıları
 - **Sorun / Belirti:** Yeni `transformers` sürümlerinde `TrainingArguments` / `DPOConfig` içinde `warmup_ratio` kaldırıldığı için hata/uyarı veriyor; ayrıca `do_sample=False` iken `temperature` verilmesi uyarı üretiyor.
 - **Kök Neden:** Kütüphane API değişikliği.
-- **Çözüm:** Her zaman dinamik tam sayı **`warmup_steps = max(1, round(total_steps * oran))`** hesapla; deterministik üretimde (`do_sample=False`) `temperature` parametresini geçme, `repetition_penalty=1.05` kullan.
+- **Çözüm:** Her zaman dinamik tam sayı **`warmup_steps = max(1, round(total_steps * oran))`** hesapla; deterministik üretimde (`do_sample=False`) `temperature` parametresini geçme.
 - **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` defterde `"warmup_ratio"` geçerse CI'da FAIL eder.
+
+### 1.5 `repetition_penalty > 1.0` Rakam Bozulması (`2026 → 2206`, `2029 → 2209`) & `<think>` Kesilmesi
+- **Sorun / Belirti:** v2.1 değerlendirmesinde `repetition_penalty=1.05` yıllardaki tekrar eden `0`/`2` rakamlarına ceza vererek `2026 → 2206` bozulmasına yol açtı; `max_new_tokens=420` sınırı ise uzun `<think>` bloğunu kapatamadan kestiği için reddetme cevapları boş kaldı (`refusal_accuracy: %0`).
+- **Kök Neden:** Sayısal finans metinlerinde `repetition_penalty > 1.0` rakam tokenlarını bozar; kısa `max_new_tokens` ise `<think>` sonrası cevaba yer bırakmaz.
+- **Çözüm:** Çıkarımda her zaman **`repetition_penalty=1.0`** ve **`max_new_tokens=768`** kullan; sistem promptunda `<think>` bloğunu en fazla 3 kısa madde (~70 kelime) ile sınırla. DPO'yu ödül marjı `9+` doygunluğuna çıkmadan `max_steps=25, beta=0.35, lr=1.5e-6` sweet-spot bandında durdur.
+- **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` defterde `repetition_penalty=1.05` yasağı ve `max_new_tokens=768` zorunluluğu + `eval_mg_llm_blue_green.py` kısaltma/yıl bozulma bekçisi.
 
 ---
 

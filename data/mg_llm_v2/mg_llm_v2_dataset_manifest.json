@@ -1,31 +1,33 @@
 {
   "model_version": "mg-llm-v2",
-  "generated_at_utc": "2026-12-22T16:04:52.540420+00:00",
+  "generated_at_utc": "2026-12-22T17:12:32.643383+00:00",
   "counts": {
-    "sft_total": 853,
-    "sft_train": 803,
-    "sft_val": 50,
-    "dpo_total": 719,
-    "dpo_surgical_total": 313,
+    "sft_total": 871,
+    "sft_train": 802,
+    "sft_val": 69,
+    "dpo_total": 737,
+    "dpo_surgical_total": 278,
     "flywheel_dpo_included": 0,
-    "val_tickers_count": 21
+    "val_tickers_count": 22
   },
   "categories": {
-    "replay_peer_comparison_cot": 20,
-    "tms29_inflation_accounting_v2": 61,
     "kap_multi_period_tms29_cot": 94,
+    "tms29_inflation_accounting_v2": 61,
     "cfa_deep_commentary_v2": 96,
-    "tefas_fund_single_analysis": 84,
-    "kap_real_2026_cot": 96,
     "tefas_fund_pair_comparison": 80,
+    "replay_whatif_stress_test_cot": 34,
+    "tr_finance_glossary_v2": 12,
+    "replay_peer_comparison_cot": 20,
+    "kap_real_2026_cot": 96,
     "replay_dividend_safety_cot": 34,
-    "replay_multiyear_trend_cot": 27,
-    "replay_dupont_altman_cot": 27,
     "replay_kelly_allocation_cot": 36,
     "anti_hallucination_refusal": 96,
-    "replay_whatif_stress_test_cot": 34,
+    "tefas_fund_single_analysis": 84,
     "kap_peer_comparison_v2": 32,
-    "replay_dcf_valuation_cot": 36
+    "replay_multiyear_trend_cot": 27,
+    "strict_context_grounding_v2": 6,
+    "replay_dcf_valuation_cot": 36,
+    "replay_dupont_altman_cot": 27
   },
   "quality_gates": {
     "target_numeric_f1_pct": 82.0,
@@ -35,20 +37,20 @@
   },
   "files": {
     "finetune_mg_llm_v2_sft_train.jsonl": {
-      "rows": 803,
-      "sha256": "dd22fe35810df218bc6925a30ad01b8c152904df5d8436ed768f92ed1747d74d"
+      "rows": 802,
+      "sha256": "2af38a34ed7ee25bb77692c3254c89e3cc00d5eff6890835766d40ded8e131d9"
     },
     "finetune_mg_llm_v2_sft_val.jsonl": {
-      "rows": 50,
-      "sha256": "8f6ab0e7e6292ab1f1901f714ee234fafe5777d788321f2c519736ed5b747b74"
+      "rows": 69,
+      "sha256": "f2798d0bdf8725055998eae0213ffb6aa7591ca08afddebd25938627e677983c"
     },
     "finetune_mg_llm_v2_dpo.jsonl": {
-      "rows": 719,
-      "sha256": "364de5a6ccfd28e5e452d7d04a4d9eac2f8c9df75446b555ff8fc8bf113c58f6"
+      "rows": 737,
+      "sha256": "01f4931dc43400be1e8b691704f51b8ce6e8a3cc42dda4399e30d14104a1bc82"
     },
     "finetune_mg_llm_v2_dpo_surgical.jsonl": {
-      "rows": 313,
-      "sha256": "46caa75f39fa5b09120945a5433dc67b650788b906309abe82fd96efe4bc848e"
+      "rows": 278,
+      "sha256": "672b1dc7fc8ccabea03ba141be057119516a92fa786b11f39852c4b582cfe9e8"
     }
   }
 }
