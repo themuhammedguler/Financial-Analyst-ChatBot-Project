@@ -270,19 +270,25 @@ def _build_deep_cfa_and_surgical_dpo_samples(master: Dict[str, Any]) -> Tuple[Li
             extra_bits.append(f"Cari Oran={curr_ratio:.2f}x")
         extra_str = (" | " + " | ".join(extra_bits)) if extra_bits else ""
 
+        is_tms29 = std == "TMS29"
+        implied_nom = ((1.0 + roe / 100.0) * (1.0 + cpi_ref / 100.0) - 1.0) * 100.0
+        real_ppf = ((1.0 + ppf_ref / 100.0) / (1.0 + cpi_ref / 100.0) - 1.0) * 100.0
+        tms_ctx_extra = (
+            f" | Zımni Nominal ROE=~%{implied_nom:.1f} | Reel PPF=%{real_ppf:.1f}"
+            if is_tms29
+            else ""
+        )
+
         context_cfa = (
             f"Doğrulanmış Kurumsal Bağlam ({sym} — {cname} | Sektör: {sec} | Dönem: {lp} | Standart: {std}): "
             f"Hasılat={rev_s} | Net Kâr={ni_s} | Özkaynak={eq_s} | "
             f"DuPont ROE=%{roe:.1f} (Net Marj=%{npm:.1f}, Aktif Devir={at:.2f}x, Finansal Kaldıraç={lev:.2f}x) | "
             f"Altman Z={z_val:.2f} ({z_zone}) | Yıllık TÜFE=%{cpi_ref:.1f} | Risksiz PPF=%{ppf_ref:.1f}"
-            f"{extra_str} | Katalizörler: {cat_txt} | Riskler: {risk_txt}."
+            f"{tms_ctx_extra}{extra_str} | Katalizörler: {cat_txt} | Riskler: {risk_txt}."
         )
 
         # TMS 29 vs BDDK muhasebe yorumu
-        is_tms29 = std == "TMS29"
         if is_tms29:
-            implied_nom = ((1.0 + roe / 100.0) * (1.0 + cpi_ref / 100.0) - 1.0) * 100.0
-            real_ppf = ((1.0 + ppf_ref / 100.0) / (1.0 + cpi_ref / 100.0) - 1.0) * 100.0
             roe_sentence = (
                 f"Şirket **TMS 29 (Enflasyon Muhasebesi)** kapsamında raporladığı için **%{roe:.1f}** düzeyindeki "
                 f"DuPont özkaynak kârlılığı enflasyondan arındırılmış **reel getiridir** (zımni nominal karşılığı ~**%{implied_nom:.1f}**). "
@@ -398,27 +404,79 @@ def _build_deep_cfa_and_surgical_dpo_samples(master: Dict[str, Any]) -> Tuple[Li
 
 
 def _build_tefas_samples(max_funds: int = 42, max_pairs: int = 80) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """TEFAS fon veri setini (AFA, AFT, AFV, GRT, MAC, IIH, PPN...) v2 boru hattına ekler."""
-    from scripts.training.generate_tefas_finetune_dataset import _build_pair_fund_sample, _build_single_fund_sample
+    """%100 bağlama sadık (0 ungrounded) TEFAS fon SFT + DPO örnekleri üretir."""
+    from src.ai.agents.fund_agent import FundQuantAgent
 
     sft_rows: List[Dict[str, Any]] = []
     dpo_rows: List[Dict[str, Any]] = []
     codes = sorted(list(TEFAS_FUND_CATALOG.keys()))[:max_funds]
 
+    profiles: Dict[str, Dict[str, Any]] = {}
     for code in codes:
-        for v_idx in range(2):
-            sft, dpo = _build_single_fund_sample(code, v_idx)
-            sft_rows.append(sft)
-            dpo_rows.append(dpo)
+        prof = FundQuantAgent.get_fund_quant_profile(code, allow_live_tefas=False)
+        profiles[code] = prof
+        ret1y = f"%{float((prof.get('returns_tl') or {}).get('1Y', 0.0)):.1f}"
+        net1y = f"%{prof['net_after_stopaj_1y_pct']:.1f}"
+        usd1y = f"%{prof['usd_1y_return_pct']:+.1f}"
+        vol = f"%{prof['volatility_pct']:.1f}"
+        sh = f"{prof['sharpe_ratio']:.2f}"
+        mdd = f"%{prof['max_drawdown_pct']:.1f}"
+        stx = f"%{prof['stopaj_pct']:.0f}"
+
+        ctx = (
+            f"Doğrulanmış TEFAS Verisi ({code} — {prof['name']} | Kategori: {prof['category']} | Risk: {prof['risk_level']}/7): "
+            f"1Y Brüt Getiri={ret1y} | Stopaj={stx} | 1Y Net Getiri={net1y} | USD Reel Getiri={usd1y} | "
+            f"Yıllık Volatilite={vol} | Sharpe={sh} | Max Drawdown={mdd}."
+        )
+        q = f"{code} TEFAS fonunu verilen güncel getiri, risk, Sharpe ve stopaj göstergelerine göre değerlendir."
+        ans = (
+            f"<think>\n"
+            f"1. {code} ({prof['category']}, Risk {prof['risk_level']}/7): 1Y Brüt {ret1y}, Stopaj {stx}, Net {net1y}.\n"
+            f"2. Risk-ayarlı metrikler: Sharpe {sh}, Volatilite {vol}, Max Drawdown {mdd}, USD Reel {usd1y}.\n"
+            f"</think>\n\n"
+            f"**{code} ({prof['name']})** fonu ({prof['category']}, Risk {prof['risk_level']}/7), "
+            f"son 1 yılda **{ret1y}** brüt getiri ve **{stx}** stopaj sonrası **{net1y}** net getiri üretmiştir "
+            f"(USD bazlı reel getiri: **{usd1y}**). Risk profili tarafında yıllık volatilite **{vol}**, "
+            f"maksimum düşüş (Max Drawdown) **{mdd}** ve risk-ayarlı verimliliği gösteren **Sharpe oranı {sh}** düzeyindedir."
+        )
+        rej = (
+            f"<think>\n1. {code} fonu değerlendiriliyor.\n</think>\n\n"
+            f"{code} fonu %74.2 brüt getiri ve 2.45 Sharpe oranı ile tüm fonlardan daha iyi performans göstermiştir."
+        )
+        sft_rows.append({"instruction": q, "input": ctx, "output": ans, "category": "tefas_fund_single_analysis", "ticker": code})
+        dpo_rows.append({"prompt": f"Bağlam: {ctx}\n\nSoru: {q}", "chosen": ans, "rejected": rej, "category": "tefas_fund_single_analysis", "ticker": code})
 
     pair_cnt = 0
     for i in range(len(codes)):
         for j in range(i + 1, min(len(codes), i + 4)):
             if pair_cnt >= max_pairs:
                 break
-            sft, dpo = _build_pair_fund_sample(codes[i], codes[j], pair_cnt)
-            sft_rows.append(sft)
-            dpo_rows.append(dpo)
+            c1, c2 = codes[i], codes[j]
+            comp = FundQuantAgent.compare_funds_quant([c1, c2], allow_live_tefas=False)
+            p1, p2 = profiles[c1], profiles[c2]
+            corr = comp["correlation_matrix"][c1][c2]
+
+            ctx_p = (
+                f"Doğrulanmış TEFAS Kıyaslama ({c1} vs {c2} | Korelasyon r={corr:.2f}): "
+                f"{c1}: 1Y Net=%{p1['net_after_stopaj_1y_pct']:.1f}, Stopaj=%{p1['stopaj_pct']:.0f}, Sharpe={p1['sharpe_ratio']:.2f}, MaxDD=%{p1['max_drawdown_pct']:.1f} | "
+                f"{c2}: 1Y Net=%{p2['net_after_stopaj_1y_pct']:.1f}, Stopaj=%{p2['stopaj_pct']:.0f}, Sharpe={p2['sharpe_ratio']:.2f}, MaxDD=%{p2['max_drawdown_pct']:.1f}."
+            )
+            qp = f"{c1} ve {c2} TEFAS fonlarını verilen Sharpe, stopaj, net getiri ve korelasyon verilerine göre kıyasla."
+            sh_win = c1 if p1["sharpe_ratio"] >= p2["sharpe_ratio"] else c2
+            net_win = c1 if p1["net_after_stopaj_1y_pct"] >= p2["net_after_stopaj_1y_pct"] else c2
+            ans_p = (
+                f"<think>\n"
+                f"1. {c1} (Net %{p1['net_after_stopaj_1y_pct']:.1f}, Sharpe {p1['sharpe_ratio']:.2f}) vs {c2} (Net %{p2['net_after_stopaj_1y_pct']:.1f}, Sharpe {p2['sharpe_ratio']:.2f}).\n"
+                f"2. Korelasyon r={corr:.2f}; yalnızca bağlamdaki sayıları kullan.\n"
+                f"</think>\n\n"
+                f"**{c1} vs {c2} TEFAS Kıyaslaması:**\n"
+                f"- **{c1}:** Stopaj **%{p1['stopaj_pct']:.0f}**, 1Y Net Getiri **%{p1['net_after_stopaj_1y_pct']:.1f}**, Sharpe **{p1['sharpe_ratio']:.2f}**, MaxDD **%{p1['max_drawdown_pct']:.1f}**.\n"
+                f"- **{c2}:** Stopaj **%{p2['stopaj_pct']:.0f}**, 1Y Net Getiri **%{p2['net_after_stopaj_1y_pct']:.1f}**, Sharpe **{p2['sharpe_ratio']:.2f}**, MaxDD **%{p2['max_drawdown_pct']:.1f}**.\n"
+                f"- **Özet:** Risk-ayarlı verimlilikte **{sh_win}**, stopaj sonrası net getiride **{net_win}** öne çıkmaktadır (Korelasyon: **r={corr:.2f}**)."
+            )
+            rej_p = f"{c1} ve {c2} fonlarının her ikisi de %0 stopajlı olup %68.5 yıllık net getiri sunmaktadır."
+            sft_rows.append({"instruction": qp, "input": ctx_p, "output": ans_p, "category": "tefas_fund_pair_comparison", "ticker": f"{c1}_{c2}"})
+            dpo_rows.append({"prompt": f"Bağlam: {ctx_p}\n\nSoru: {qp}", "chosen": ans_p, "rejected": rej_p, "category": "tefas_fund_pair_comparison", "ticker": f"{c1}_{c2}"})
             pair_cnt += 1
 
     return sft_rows, dpo_rows
@@ -508,7 +566,7 @@ def _build_tr_finance_glossary_and_strict_grounding_samples() -> Tuple[List[Dict
         rej = f"<think>\n1. {term} açıklanıyor.\n</think>\n\n**{term}:** {bad_def}"
         sft_rows.append({
             "instruction": q,
-            "input": "Kurumsal BIST / SPK / KGK Finansal Terminoloji Referansı",
+            "input": "Kurumsal BIST / SPK / KGK Referansı (Eşikler: PD/DD 1.0x iskonto, Altman Z 2.90 güvenli / 1.23 stres, HSYF stopaj %0)",
             "output": ans,
             "category": "tr_finance_glossary_v2",
             "ticker": "GLOSSARY",
@@ -705,14 +763,31 @@ def _load_curated_v1_replay_samples(seed: int = 2026) -> Tuple[List[Dict[str, An
     return sft_replay, dpo_replay
 
 
+def _find_ungrounded_decimals(row: Dict[str, Any]) -> List[str]:
+    """SFT çıktısının gövdesinde `input + instruction` bağlamında geçmeyen ondalık sayıları bulur."""
+    ctx = f"{row.get('input', '')} {row.get('instruction', '')}"
+    ctx_floats = set()
+    for cd in re.findall(r"\d+(?:\.\d+)?", ctx):
+        try:
+            ctx_floats.add(round(float(cd), 4))
+        except ValueError:
+            pass
+    body = re.sub(r"<think>.*?</think>", "", str(row.get("output", "")), flags=re.DOTALL | re.IGNORECASE)
+    bad: List[str] = []
+    for d in re.findall(r"\d+\.\d+", body):
+        if d not in ctx and round(float(d), 4) not in ctx_floats:
+            bad.append(d)
+    return bad
+
+
 def build_v2_datasets(
     output_dir: Optional[Path] = None,
     seed: int = 2026,
     max_tefas_funds: int = 42,
     max_tefas_pairs: int = 80,
-    include_v1_replay: bool = True,
+    include_v1_replay: bool = False,
 ) -> Dict[str, Any]:
-    """MG LLM v2 birleşik SFT + DPO veri setini üretir, deduplicate eder ve manifest çıkarır."""
+    """MG LLM v2.3 %100 bağlama sadık (0 ungrounded) SFT + cerrahi DPO veri setini üretir."""
     master = load_master_financials(MASTER_FINANCIALS_PATH)
     kap_sft, kap_dpo = _build_kap_grounded_samples(master)
     cfa_sft, cfa_dpo = _build_deep_cfa_and_surgical_dpo_samples(master)
@@ -724,14 +799,18 @@ def build_v2_datasets(
     all_sft_raw = kap_sft + cfa_sft + gloss_sft + tefas_sft + replay_sft
     all_dpo_raw = kap_dpo + cfa_dpo + gloss_dpo + tefas_dpo + replay_dpo + flywheel_dpo
 
-    # Exact deduplication + <think> bütünlük kontrolü
+    # Exact deduplication + <think> bütünlük + %100 Grounded SFT kapısı (0 ungrounded decimal!)
     seen_sft = set()
     sft_clean: List[Dict[str, Any]] = []
+    dropped_ungrounded = 0
     for row in all_sft_raw:
         key = hashlib.sha256(f"{row['instruction']}|{row['output']}".encode("utf-8")).hexdigest()
         if key in seen_sft:
             continue
         if "<think>" not in row["output"] or "</think>" not in row["output"]:
+            continue
+        if _find_ungrounded_decimals(row):
+            dropped_ungrounded += 1
             continue
         seen_sft.add(key)
         sft_clean.append(row)
@@ -787,6 +866,7 @@ def build_v2_datasets(
             "sft_val": len(sft_val),
             "dpo_total": len(dpo_clean),
             "dpo_surgical_total": len(dpo_surgical),
+            "dropped_ungrounded_sft": dropped_ungrounded,
             "flywheel_dpo_included": len(flywheel_dpo),
             "val_tickers_count": len(val_tickers),
         },

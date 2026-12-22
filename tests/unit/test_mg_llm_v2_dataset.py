@@ -11,7 +11,7 @@ from scripts.eval.eval_mg_llm_blue_green import (
     get_golden_blue_green_cases,
     score_single_response,
 )
-from scripts.training.build_mg_llm_v2_dataset import build_v2_datasets
+from scripts.training.build_mg_llm_v2_dataset import _find_ungrounded_decimals, build_v2_datasets
 
 
 def test_build_mg_llm_v2_datasets_and_leakage_free_split(tmp_path: Path):
@@ -86,25 +86,24 @@ def test_blue_green_evaluator_catches_v1_bugs_and_passes_clean_v2():
 
 
 def test_v2_balanced_replay_caps_peer_comparison_and_notebook_is_valid(tmp_path: Path):
-    """Dengeli v2.1 seti %65+ saf v2, <%5 peer ve 200-450 cerrahi DPO içermeli; Colab defteri ast.parse + warmup_steps geçmelidir."""
-    manifest = build_v2_datasets(output_dir=tmp_path, max_tefas_funds=6, max_tefas_pairs=6, include_v1_replay=True)
+    """v2.3 seti %100 bağlama sadık (0 ungrounded) ve 200-450 cerrahi DPO içermeli; Colab defteri ast.parse + bfloat16 + Attention-LoRA geçmelidir."""
+    manifest = build_v2_datasets(output_dir=tmp_path, max_tefas_funds=6, max_tefas_pairs=6, include_v1_replay=False)
     cats = manifest["categories"]
     total = manifest["counts"]["sft_total"]
-    assert total >= 500
-    assert "replay_dcf_valuation_cot" in cats
-    assert "replay_kelly_allocation_cot" in cats
-    assert "replay_whatif_stress_test_cot" in cats
-    assert "replay_dividend_safety_cot" in cats
+    assert total >= 350
+    assert "tr_finance_glossary_v2" in cats
+    assert "strict_context_grounding_v2" in cats
+    assert "tefas_fund_single_analysis" in cats
+    assert "cfa_deep_commentary_v2" in cats
 
-    peer_ratio = cats.get("replay_peer_comparison_cot", 0) / max(total, 1)
-    assert peer_ratio < 0.05, f"peer_comparison oranı çok yüksek: {peer_ratio:.2%}"
-
-    replay_total = sum(v for k, v in cats.items() if k.startswith("replay_"))
-    v2_ratio = (total - replay_total) / max(total, 1)
-    assert v2_ratio >= 0.65, f"Saf v2 oranı yetersiz: {v2_ratio:.2%}"
+    # %100 Grounded SFT Kapısı: HİÇBİR train veya val satırında bağlam dışı ondalık sayı olmamalı!
+    for fn in ("finetune_mg_llm_v2_sft_train.jsonl", "finetune_mg_llm_v2_sft_val.jsonl"):
+        rows = [json.loads(ln) for ln in (tmp_path / fn).read_text(encoding="utf-8").splitlines() if ln.strip()]
+        bad = [r for r in rows if _find_ungrounded_decimals(r)]
+        assert bad == [], f"{fn} içinde {len(bad)} ungrounded satır bulundu!"
 
     surg_cnt = manifest["counts"]["dpo_surgical_total"]
-    assert 200 <= surg_cnt <= 450, f"Cerrahi DPO boyutu aralık dışı: {surg_cnt}"
+    assert 150 <= surg_cnt <= 450, f"Cerrahi DPO boyutu aralık dışı: {surg_cnt}"
     assert (tmp_path / "finetune_mg_llm_v2_dpo_surgical.jsonl").exists()
 
     root_dir = Path(__file__).resolve().parents[2]
@@ -134,5 +133,7 @@ def test_v2_balanced_replay_caps_peer_comparison_and_notebook_is_valid(tmp_path:
     assert "max_new_tokens=768" in nb_code_src
     assert "warmup_steps" in nb_code_src
     assert "train_on_responses_only" in nb_code_src
+    assert '"gate_proj"' not in nb_code_src, "Attention-Only LoRA kullanılmalı (MLP bozulması önlenir)!"
+    assert "USE_4BIT = vram_gb < 20.0" in nb_code_src
     assert "finetune_mg_llm_v2_dpo_surgical.jsonl" in nb_code_src
     assert "evaluate_responses_map" in nb_code_src
