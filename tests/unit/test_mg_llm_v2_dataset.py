@@ -137,3 +137,36 @@ def test_v2_balanced_replay_caps_peer_comparison_and_notebook_is_valid(tmp_path:
     assert "USE_4BIT = vram_gb < 20.0" in nb_code_src
     assert "finetune_mg_llm_v2_dpo_surgical.jsonl" in nb_code_src
     assert "evaluate_responses_map" in nb_code_src
+
+
+def test_v3_qwen3_notebook_and_distillation_guards():
+    """MG LLM v3 Qwen3-8B saf PEFT defteri ast.parse, sıfır warmup_ratio ve 0-ungrounded kurallarını geçmelidir."""
+    root_dir = Path(__file__).resolve().parents[2]
+    nb3_path = root_dir / "notebooks" / "MG_LLM_v3_Qwen3_8B_Colab_Training.ipynb"
+    assert nb3_path.exists()
+    nb3 = json.loads(nb3_path.read_text(encoding="utf-8"))
+    parts = []
+    for idx, cell in enumerate(nb3["cells"]):
+        if cell.get("cell_type") != "code":
+            continue
+        raw = "".join(cell.get("source", []))
+        parts.append(raw)
+        py_only = "\n".join(
+            (ln[: len(ln) - len(ln.lstrip())] + "pass") if ln.lstrip().startswith(("!", "%")) else ln
+            for ln in raw.splitlines()
+        )
+        ast.parse(py_only, filename=f"{nb3_path.name}:cell_{idx}")
+    src3 = "\n".join(parts)
+    assert "Qwen/Qwen3-8B" in src3
+    assert "warmup_ratio" not in src3
+    assert "warmup_steps" in src3
+    assert "repetition_penalty=1.0" in src3
+    assert "from unsloth" not in src3.lower()
+    assert "import unsloth" not in src3.lower()
+
+    v3_dir = root_dir / "data" / "mg_llm_v3"
+    if (v3_dir / "finetune_mg_llm_v3_sft_train.jsonl").exists():
+        for fn in ("finetune_mg_llm_v3_sft_train.jsonl", "finetune_mg_llm_v3_sft_val.jsonl"):
+            rows = [json.loads(ln) for ln in (v3_dir / fn).read_text(encoding="utf-8").splitlines() if ln.strip()]
+            bad = [r for r in rows if _find_ungrounded_decimals(r)]
+            assert bad == [], f"v3 {fn} içinde {len(bad)} ungrounded satır bulundu!"

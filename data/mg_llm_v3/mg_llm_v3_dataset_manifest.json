@@ -1,0 +1,42 @@
+{
+  "model_version": "mg-llm-v3-distilled",
+  "generated_at_utc": "2026-12-22T22:43:04.123784+00:00",
+  "teacher_models_used": {
+    "gemini-2.5-flash": 210,
+    "gemma-4-31b-it": 1
+  },
+  "counts": {
+    "sft_total": 211,
+    "sft_train": 191,
+    "sft_val": 20,
+    "dpo_surgical_total": 211,
+    "ungrounded_sft_rows": 0,
+    "rejected_during_distill": {
+      "ungrounded": 6,
+      "missing_think": 1,
+      "api_fail": 1
+    }
+  },
+  "categories": {
+    "distilled_cfa_analysis": 91,
+    "distilled_tms29_concept": 31,
+    "distilled_strict_refusal": 45,
+    "distilled_tr_glossary": 8,
+    "distilled_tefas_single": 24,
+    "distilled_tefas_pair": 12
+  },
+  "files": {
+    "finetune_mg_llm_v3_sft_train.jsonl": {
+      "rows": 191,
+      "sha256": "e6d3c82ceaa83547d072d69750b82aeba25326b8a4775fe2bbf09dff4b6ff037"
+    },
+    "finetune_mg_llm_v3_sft_val.jsonl": {
+      "rows": 20,
+      "sha256": "38ba3bce7a4c0b0b064a5f8a3982737eaefa2646a73f3730260780ac4c0d9ca1"
+    },
+    "finetune_mg_llm_v3_dpo_surgical.jsonl": {
+      "rows": 211,
+      "sha256": "dc0cf1a73d25dd32d0fca855197f6391af10cea311fb902266755ed7ed6f7ed8"
+    }
+  }
+}

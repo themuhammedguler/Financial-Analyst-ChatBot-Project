@@ -42,9 +42,10 @@ Bu belge, **BIST Finansal Analist Asistanı & MG LLM** geliştirme sürecinde ka
 - **Çözüm:** 1) **%100 Grounded SFT Kapısı (`0 / N` ungrounded ondalık):** Her SFT örneğinin çıktısındaki tüm sayılar `input` bağlamında eksiksiz yer alır; ungrounded v1 replay varsayılan olarak kapalıdır. 2) L4/A100 (`>=20 GB VRAM`) üzerinde tam **`bfloat16`** (`load_in_4bit=False`) ve **Attention-Only LoRA (`q_proj, k_proj, v_proj, o_proj`)** kullanılır.
 - **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` her SFT satırını `_find_ungrounded_decimals` ile denetler (tek bir ungrounded sayı bile CI'da FAIL verir!).
 
-### 1.7 Attention-Only `bfloat16` LoRA Altın Yakınsama Bandı (v2.3–v2.5)
-- **Sorun / Belirti:** `lr=4e-5, 2 epoch` (`72` adım) ile `val_loss=1.13` (underfit); `lr=1e-4, 4 epoch` (`144` adım) ile `val_loss=0.0552` (overfit -> `22026-9A` / `teyit edilirir`, ancak `numeric_f1` `%83.6` ve `5/8` temiz geçiş!).
-- **Çözüm:** Altın orta nokta olan `lr=7e-5, 2 epoch` (`val_loss ≈ 0.35–0.55`) + nazik DPO (`max_steps=15, lr=1e-6, beta=0.35`) kullan.
+### 1.7 Attention-Only `bfloat16` LoRA & Python f-string Şablon Sınırı (v2.3–v2.5 → v3 Geçişi)
+- **Sorun / Belirti:** `Qwen2.5-7B-Instruct` + Unsloth üzerinde 5 farklı hiperparametre koşusunun (`4-bit`, `bfloat16`, 7-modül, 4-modül, `lr=4e-5 / 7e-5 / 1e-4`, `0-ungrounded`) tamamında Python f-string ile üretilmiş şablon veriler Türkçe ekleri bozdu (`raportridir`, `hissesii`, `ROE'siinde`, `226-9A TMS22`) ve dokunulmamış Base model (`%62.5`) geçilemedi.
+- **Kök Neden:** Aynı 4–5 Python f-string şablonunu 96 şirkete kopyalamak gerçek dil çeşitliliği üretmez; küçük `Qwen2.5-7B` BPE Türkçe ek parçacıkları bu tekdüze şablona aşırı uyumlanınca bozulur.
+- **Çözüm (MG LLM v3):** 1) **Öğretmen Model Damıtması (Knowledge Distillation):** Büyük Öğretmen Modeller (`gemini-2.5-flash` / `gemma-4`) ile her biri farklı doğal Türkçe üslupta, `%100` bağlama sadık (`0-ungrounded` filtresinden geçmiş) CFA + TMS 29 + TEFAS + Reddetme verisi (`scripts/training/distill_mg_llm_teacher_dataset.py`). 2) **Yeni Nesil Taban Model & Saf HF `peft`:** `Qwen/Qwen3-8B` (`bfloat16`) üzerinde Unsloth fused-kernel yerine saf HuggingFace `transformers + peft` (`notebooks/MG_LLM_v3_Qwen3_8B_Colab_Training.ipynb`).
 
 ---
 
