@@ -26,14 +26,15 @@ except ImportError:
 
 
 APP_NAME = "mg-llm-bist-vllm"
-BASE_MODEL = os.environ.get("MG_LLM_BASE_MODEL", "Qwen/Qwen2.5-7B-Instruct")
+BASE_MODEL = os.environ.get("MG_LLM_BASE_MODEL", "Qwen/Qwen3-8B")
 LORA_MOUNT_PATH = "/weights/lora"
 LORA_MODEL_NAME = "mg-llm-bist-analyst"
 SCALEDOWN_SECONDS = int(os.environ.get("MODAL_SCALEDOWN_SECONDS", "120"))
+QUANTIZATION_MODE = os.environ.get("MG_LLM_QUANTIZATION", "").strip().lower()
 
 
 def get_vllm_launch_command(port: int = 8000, lora_path: str = LORA_MOUNT_PATH) -> List[str]:
-    """Modal veya herhangi bir GPU bulutunda kullanılacak standart vLLM komutunu üretir."""
+    """Modal veya herhangi bir GPU bulutunda kullanılacak standart vLLM komutunu üretir (Qwen3-8B uyumlu)."""
     import sys
 
     cmd = [
@@ -62,6 +63,10 @@ def get_vllm_launch_command(port: int = 8000, lora_path: str = LORA_MOUNT_PATH) 
         "--lora-modules",
         f"{LORA_MODEL_NAME}={lora_path}",
     ]
+    if "qwen3" in BASE_MODEL.lower():
+        cmd.extend(["--default-chat-template-kwargs", '{"enable_thinking": false}'])
+    if QUANTIZATION_MODE in ("fp8", "awq", "gptq"):
+        cmd.extend(["--quantization", QUANTIZATION_MODE])
     api_key = os.environ.get("MG_LLM_API_KEY", "").strip()
     if api_key:
         cmd.extend(["--api-key", api_key])
@@ -75,14 +80,10 @@ if modal is not None:
     vllm_image = (
         modal.Image.debian_slim(python_version="3.12")
         .pip_install(
-            "vllm==0.6.6.post1",
+            "vllm>=0.8.5",
+            "transformers>=4.51.0",
             "hf-transfer>=0.1.8",
-            "huggingface-hub>=0.26.0",
-        )
-        .pip_install(
-            "transformers==4.47.1",
-            "tokenizers==0.21.0",
-            "huggingface-hub==0.27.1",
+            "huggingface-hub>=0.29.0",
         )
         .env({"HF_HOME": "/hf_cache", "HF_HUB_ENABLE_HF_TRANSFER": "1"})
     )

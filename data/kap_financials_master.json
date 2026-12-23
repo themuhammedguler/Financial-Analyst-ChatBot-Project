@@ -226,7 +226,7 @@
           "disclosure_index": 1687704,
           "kap_url": "https://www.kap.org.tr/tr/Bildirim/1687704",
           "annualize_factor": 1.3333,
-          "extraction_confidence": 0.62,
+          "extraction_confidence": 0.8,
           "balance_sheet_identity_ok": null,
           "metrics_million_tl": {
             "total_assets": 561872.93,
@@ -237,10 +237,10 @@
             "total_liabilities": null,
             "financial_debt": null,
             "net_debt": null,
-            "equity": null,
-            "equity_total": null,
+            "equity": 10090.45,
+            "equity_total": 10090.45,
             "retained_earnings": null,
-            "revenue": null,
+            "revenue": 45660.29,
             "revenue_prev_same_period": null,
             "gross_profit": null,
             "operating_profit": null,
@@ -258,7 +258,7 @@
             "net_margin_pct": null,
             "gross_margin_pct": null,
             "ebitda_margin_pct": null,
-            "roe_pct": null,
+            "roe_pct": 86.78,
             "roa_pct": 1.56,
             "asset_turnover": null,
             "equity_multiplier": null,
@@ -17742,6 +17742,265 @@
           "prev_equity_million_tl": 55444.01
         }
       }
+    },
+    "KOZAL": {
+      "ticker": "KOZAL",
+      "current_bist_code": "TRALT",
+      "company_name": "Türk Altın İşletmeleri A.Ş. (eski KOZAL)",
+      "sector": "Madencilik",
+      "accounting_standard": "TMS29",
+      "fx_functional": false,
+      "latest_period": "2025-12A",
+      "available_periods": [
+        "2024-12A",
+        "2025-12A"
+      ],
+      "ttm": null,
+      "periods": {
+        "2025-12A": {
+          "ticker": "KOZAL",
+          "year": 2025,
+          "period": "12A",
+          "period_key": "2025-12A",
+          "accounting_standard": "TMS29",
+          "fx_functional": false,
+          "unit": "Milyon TL",
+          "source_unit_multiplier": 1e-06,
+          "disclosure_index": null,
+          "kap_url": "https://www.kap.org.tr/tr/sirket-bilgileri/ozet/TRALT",
+          "annualize_factor": 1.0,
+          "extraction_confidence": 0.85,
+          "metrics_million_tl": {
+            "revenue": 16935.17,
+            "gross_profit": 7415.28,
+            "operating_income": 3709.96,
+            "net_income": 4104.32,
+            "ebitda": 3332.08,
+            "total_assets": 47854.31,
+            "equity": 42770.23,
+            "total_liabilities": 5084.08,
+            "current_assets": 21578.93,
+            "current_liabilities": 3948.41,
+            "cash": 4867.99,
+            "total_debt": 18.61
+          },
+          "ratios": {
+            "roe_pct": 9.6,
+            "net_margin_pct": 24.24,
+            "current_ratio": 5.47,
+            "equity_multiplier": 1.12,
+            "asset_turnover": 0.35
+          }
+        },
+        "2024-12A": {
+          "ticker": "KOZAL",
+          "year": 2024,
+          "period": "12A",
+          "period_key": "2024-12A",
+          "accounting_standard": "TMS29",
+          "fx_functional": false,
+          "unit": "Milyon TL",
+          "source_unit_multiplier": 1e-06,
+          "disclosure_index": null,
+          "kap_url": "https://www.kap.org.tr/tr/sirket-bilgileri/ozet/TRALT",
+          "annualize_factor": 1.0,
+          "extraction_confidence": 0.85,
+          "metrics_million_tl": {
+            "revenue": 11434.65,
+            "gross_profit": 3908.6,
+            "operating_income": 215.38,
+            "net_income": 790.58,
+            "ebitda": -2779.93,
+            "total_assets": 42424.12,
+            "equity": 38707.19,
+            "total_liabilities": 3716.93,
+            "current_assets": 19779.63,
+            "current_liabilities": 2298.18,
+            "cash": 140.53,
+            "total_debt": 8.18
+          },
+          "ratios": {
+            "roe_pct": 2.04,
+            "net_margin_pct": 6.91,
+            "current_ratio": 8.61,
+            "equity_multiplier": 1.1,
+            "asset_turnover": 0.27
+          }
+        }
+      }
+    },
+    "KOZAA": {
+      "ticker": "KOZAA",
+      "current_bist_code": "TRMET",
+      "company_name": "TR Anadolu Metal Madencilik A.Ş. (eski KOZAA)",
+      "sector": "Madencilik",
+      "accounting_standard": "TMS29",
+      "fx_functional": false,
+      "latest_period": "2025-12A",
+      "available_periods": [
+        "2024-12A",
+        "2025-12A"
+      ],
+      "ttm": null,
+      "periods": {
+        "2025-12A": {
+          "ticker": "KOZAA",
+          "year": 2025,
+          "period": "12A",
+          "period_key": "2025-12A",
+          "accounting_standard": "TMS29",
+          "fx_functional": false,
+          "unit": "Milyon TL",
+          "source_unit_multiplier": 1e-06,
+          "disclosure_index": null,
+          "kap_url": "https://www.kap.org.tr/tr/sirket-bilgileri/ozet/TRMET",
+          "annualize_factor": 1.0,
+          "extraction_confidence": 0.85,
+          "metrics_million_tl": {
+            "revenue": 17705.46,
+            "gross_profit": 7295.5,
+            "operating_income": 3464.29,
+            "net_income": 1951.63,
+            "ebitda": 3460.09,
+            "total_assets": 51629.5,
+            "equity": 24531.18,
+            "total_liabilities": 5506.5,
+            "current_assets": 22047.36,
+            "current_liabilities": 4353.76,
+            "cash": 6298.71,
+            "total_debt": 116.81
+          },
+          "ratios": {
+            "roe_pct": 7.96,
+            "net_margin_pct": 11.02,
+            "current_ratio": 5.06,
+            "equity_multiplier": 2.1,
+            "asset_turnover": 0.34
+          }
+        },
+        "2024-12A": {
+          "ticker": "KOZAA",
+          "year": 2024,
+          "period": "12A",
+          "period_key": "2024-12A",
+          "accounting_standard": "TMS29",
+          "fx_functional": false,
+          "unit": "Milyon TL",
+          "source_unit_multiplier": 1e-06,
+          "disclosure_index": null,
+          "kap_url": "https://www.kap.org.tr/tr/sirket-bilgileri/ozet/TRMET",
+          "annualize_factor": 1.0,
+          "extraction_confidence": 0.85,
+          "metrics_million_tl": {
+            "revenue": 12090.8,
+            "gross_profit": 3812.95,
+            "operating_income": -275.91,
+            "net_income": -2490.43,
+            "ebitda": -4236.79,
+            "total_assets": 46468.2,
+            "equity": 22552.42,
+            "total_liabilities": 4281.13,
+            "current_assets": 20267.99,
+            "current_liabilities": 2847.07,
+            "cash": 1295.48,
+            "total_debt": 34.36
+          },
+          "ratios": {
+            "roe_pct": -11.04,
+            "net_margin_pct": -20.6,
+            "current_ratio": 7.12,
+            "equity_multiplier": 2.06,
+            "asset_turnover": 0.26
+          }
+        }
+      }
+    },
+    "IPEKE": {
+      "ticker": "IPEKE",
+      "current_bist_code": "TRENJ",
+      "company_name": "TR Doğal Enerji Kaynakları A.Ş. (eski IPEKE)",
+      "sector": "Enerji",
+      "accounting_standard": "TMS29",
+      "fx_functional": false,
+      "latest_period": "2025-12A",
+      "available_periods": [
+        "2024-12A",
+        "2025-12A"
+      ],
+      "ttm": null,
+      "periods": {
+        "2025-12A": {
+          "ticker": "IPEKE",
+          "year": 2025,
+          "period": "12A",
+          "period_key": "2025-12A",
+          "accounting_standard": "TMS29",
+          "fx_functional": false,
+          "unit": "Milyon TL",
+          "source_unit_multiplier": 1e-06,
+          "disclosure_index": null,
+          "kap_url": "https://www.kap.org.tr/tr/sirket-bilgileri/ozet/TRENJ",
+          "annualize_factor": 1.0,
+          "extraction_confidence": 0.85,
+          "metrics_million_tl": {
+            "revenue": 17727.55,
+            "gross_profit": 7293.72,
+            "operating_income": 3479.16,
+            "net_income": 705.7,
+            "ebitda": 3620.7,
+            "total_assets": 50873.97,
+            "equity": 12378.65,
+            "total_liabilities": 5496.35,
+            "current_assets": 21123.64,
+            "current_liabilities": 4343.3,
+            "cash": 6356.97,
+            "total_debt": 103.37
+          },
+          "ratios": {
+            "roe_pct": 5.7,
+            "net_margin_pct": 3.98,
+            "current_ratio": 4.86,
+            "equity_multiplier": 4.11,
+            "asset_turnover": 0.35
+          }
+        },
+        "2024-12A": {
+          "ticker": "IPEKE",
+          "year": 2024,
+          "period": "12A",
+          "period_key": "2024-12A",
+          "accounting_standard": "TMS29",
+          "fx_functional": false,
+          "unit": "Milyon TL",
+          "source_unit_multiplier": 1e-06,
+          "disclosure_index": null,
+          "kap_url": "https://www.kap.org.tr/tr/sirket-bilgileri/ozet/TRENJ",
+          "annualize_factor": 1.0,
+          "extraction_confidence": 0.85,
+          "metrics_million_tl": {
+            "revenue": 12110.75,
+            "gross_profit": 3807.84,
+            "operating_income": -270.25,
+            "net_income": -1294.52,
+            "ebitda": -1678.2,
+            "total_assets": 46112.64,
+            "equity": 11609.34,
+            "total_liabilities": 4286.41,
+            "current_assets": 19579.55,
+            "current_liabilities": 2851.64,
+            "cash": 1326.68,
+            "total_debt": 29.88
+          },
+          "ratios": {
+            "roe_pct": -11.15,
+            "net_margin_pct": -10.69,
+            "current_ratio": 6.87,
+            "equity_multiplier": 3.97,
+            "asset_turnover": 0.26
+          }
+        }
+      }
     }
-  }
+  },
+  "company_count": 100
 }

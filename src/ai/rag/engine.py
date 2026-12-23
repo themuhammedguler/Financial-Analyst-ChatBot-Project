@@ -769,6 +769,61 @@ class FinancialRAGEngine:
                 val_bits.append(f"Doğrulanmış Canlı PD/DD: {val_resolved['pb_ratio']}x ({val_resolved.get('pb_source', 'Canlı')})")
             ctx_sections.append(f"--- [CANLI DEĞERLEME ÇARPANLARI ({sym})] ---\n• " + " | ".join(val_bits))
 
+        # 5.6 Sektör Medyan Kıyaslaması & 3 Dönem Kârlılık İvmesi (Sıfır Ek Ağ Çağrısı)
+        try:
+            import statistics
+            from src.domain.financials.kap_xbrl_extractor import load_master_financials as _lmf_peer
+
+            _m_all = _lmf_peer()
+            _comps_all = _m_all.get("companies") or {} if isinstance(_m_all, dict) else {}
+            _cur_comp = _comps_all.get(sym) or {}
+            _sec_name = _cur_comp.get("sector") or bundle.get("sector")
+            _enrich_lines = []
+
+            # 3 dönemlik net marj & hasılat yönü
+            _p_dict = _cur_comp.get("periods") or {}
+            _p_keys = sorted(_p_dict.keys())[-3:]
+            if len(_p_keys) >= 2:
+                _trend_bits = []
+                for _pk in _p_keys:
+                    _pm = (_p_dict[_pk].get("metrics_million_tl") or {})
+                    _pr = (_p_dict[_pk].get("ratios") or {})
+                    _rev_v = _pm.get("revenue")
+                    _nm_v = _pr.get("net_margin_pct")
+                    _bit = f"{_pk}:"
+                    if isinstance(_rev_v, (int, float)) and _rev_v > 0:
+                        _bit += f" Hasılat={_rev_v/1000:.1f} Mlr TL"
+                    if isinstance(_nm_v, (int, float)):
+                        _bit += f" NetMarj=%{_nm_v:.1f}"
+                    _trend_bits.append(_bit)
+                if _trend_bits:
+                    _enrich_lines.append("• Çok Dönemli İvme: " + " → ".join(_trend_bits))
+
+            # Sektör medyan ROE & Net Marj kıyaslaması (100 şirketlik master üzerinden)
+            if _sec_name:
+                _peer_roes, _peer_nms = [], []
+                for _psym, _pcomp in _comps_all.items():
+                    if _pcomp.get("sector") != _sec_name:
+                        continue
+                    _plp = _pcomp.get("latest_period")
+                    _pr = ((_pcomp.get("periods") or {}).get(_plp, {}) or {}).get("ratios") or {}
+                    if isinstance(_pr.get("roe_pct"), (int, float)):
+                        _peer_roes.append(float(_pr["roe_pct"]))
+                    if isinstance(_pr.get("net_margin_pct"), (int, float)):
+                        _peer_nms.append(float(_pr["net_margin_pct"]))
+                _sec_bits = []
+                if len(_peer_roes) >= 2:
+                    _sec_bits.append(f"Sektör Medyan ROE: %{statistics.median(_peer_roes):.1f} ({len(_peer_roes)} şirket)")
+                if len(_peer_nms) >= 2:
+                    _sec_bits.append(f"Sektör Medyan Net Marj: %{statistics.median(_peer_nms):.1f}")
+                if _sec_bits:
+                    _enrich_lines.append(f"• {_sec_name} Sektör Kıyaslaması: " + " | ".join(_sec_bits))
+
+            if _enrich_lines:
+                ctx_sections.append(f"--- [SEKTÖR MEDYANI & 3 DÖNEM İVME ({sym})] ---\n" + "\n".join(_enrich_lines))
+        except Exception as exc:
+            logger.debug(f"[RAGEngine] Sektör/trend zenginleştirme atlandı ({sym}): {exc}")
+
         # 6. Canlı TCMB / Makro Referans Özeti (Plan 05)
         try:
             from src.data_providers.macro_data import build_macro_context_for_rag, get_live_macro_snapshot
