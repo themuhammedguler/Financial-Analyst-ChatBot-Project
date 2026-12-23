@@ -47,6 +47,11 @@ Bu belge, **BIST Finansal Analist Asistanı & MG LLM** geliştirme sürecinde ka
 - **Kök Neden:** Aynı 4–5 Python f-string şablonunu 96 şirkete kopyalamak gerçek dil çeşitliliği üretmez; küçük `Qwen2.5-7B` BPE Türkçe ek parçacıkları bu tekdüze şablona aşırı uyumlanınca bozulur.
 - **Çözüm (MG LLM v3):** 1) **Öğretmen Model Damıtması (Knowledge Distillation):** Büyük Öğretmen Modeller (`gemini-2.5-flash` / `gemma-4`) ile her biri farklı doğal Türkçe üslupta, `%100` bağlama sadık (`0-ungrounded` filtresinden geçmiş) CFA + TMS 29 + TEFAS + Reddetme verisi (`scripts/training/distill_mg_llm_teacher_dataset.py`). 2) **Yeni Nesil Taban Model & Saf HF `peft`:** `Qwen/Qwen3-8B` (`bfloat16`) üzerinde Unsloth fused-kernel yerine saf HuggingFace `transformers + peft` (`notebooks/MG_LLM_v3_Qwen3_8B_Colab_Training.ipynb`).
 
+### 1.8 `Qwen/Qwen3-8B` `enable_thinking=True` Token Taşması & Non-Thinking Üretim Modu
+- **Sorun / Belirti:** `Qwen3-8B` v3 eğitiminde sayısal sadakat (`%100.0`), terim doğruluğu (`%100.0`) ve sızıntısızlık (`%100.0`) kusursuzlaşmasına rağmen `enable_thinking=True` açıkken model bazı vakalarda (`tms29_concept_check`, `refusal_thyao_2028`) `768` tokenın tamamını `<think>` içinde harcayıp `</think>` kapatamadığı için yanıt gövdesi boş kaldı.
+- **Kök Neden:** `Qwen3-8B` taban ağırlıkları `enable_thinking=True` modunda 500–1500 tokenlık uzun iç monologlar üretmeye programlıdır; canlı arayüz ise `<think>` bloğunu zaten gizlediği için bu yalnızca gereksiz gecikme ve kesilme riski üretir.
+- **Çözüm:** `Qwen3-8B` SFT/DPO ve çıkarımda resmi **`enable_thinking=False`** (non-thinking hızlı kurumsal yanıt) modunu kullan ve eğitim çıktılarından `<think>...</think>` bloklarını temizleyerek doğrudan ilk tokendan itibaren kurumsal Türkçe yanıt üretmesini sağla (hem 0 taşma hem ~3x daha hızlı Modal L4 yanıt süresi).
+
 ---
 
 ## 2. Python & Colab Notebook Sentaks Dersleri
