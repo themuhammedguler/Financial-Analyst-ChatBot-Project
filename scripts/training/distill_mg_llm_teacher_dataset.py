@@ -403,6 +403,8 @@ def _call_teacher_api(
     task: Dict[str, Any],
     api_key: str,
     models: Tuple[str, ...],
+    timeout_sec: int = 35,
+    max_attempts: int = 2,
 ) -> Tuple[Optional[str], str]:
     """Gemma 4 öğretmen zincirinden doğal Türkçe CFA yanıtı çeker (503/429 otomatik yedekli)."""
     cat_hint = ""
@@ -427,6 +429,7 @@ def _call_teacher_api(
         )
 
     user_prompt = f"Bağlam: {task['input']}\n\nSoru: {task['instruction']}{cat_hint}"
+    last_http = "err"
     for model_name in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         payload = {
@@ -434,22 +437,24 @@ def _call_teacher_api(
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {"temperature": 0.30, "maxOutputTokens": 2048},
         }
-        for attempt in range(2):
+        for attempt in range(max_attempts):
             try:
-                resp = requests.post(url, json=payload, timeout=35)
+                resp = requests.post(url, json=payload, timeout=timeout_sec)
+                last_http = f"http_{resp.status_code}"
                 if resp.status_code == 200:
                     parts = resp.json().get("candidates", [{}])[0].get("content", {}).get("parts", [])
                     text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
                     if text:
                         return _normalize_tr_decimals(_strip_think_tags(text)), model_name
                 elif resp.status_code in (429, 503):
-                    time.sleep(1.5 * (attempt + 1))
+                    time.sleep(min(25.0, 2.5 * (2 ** attempt)))
                     continue
                 else:
                     break
             except Exception:
-                time.sleep(1.0)
-    return None, ""
+                last_http = "timeout"
+                time.sleep(2.0 * (attempt + 1))
+    return None, last_http
 
 
 def validate_distilled_output(task: Dict[str, Any], output_text: str) -> Tuple[bool, str]:
@@ -491,6 +496,8 @@ def distill_and_package(
     max_workers: int = 6,
     refresh_categories: Optional[Tuple[str, ...]] = None,
     drop_non_gemma: bool = False,
+    patient: bool = False,
+    delay_sec: float = 0.0,
 ) -> Dict[str, Any]:
     load_dotenv(ROOT_DIR / ".env")
     api_key = os.getenv("GOOGLE_API_KEY", "").strip().strip('"').strip("'")
@@ -534,17 +541,29 @@ def distill_and_package(
         else:
             pending_tasks.append(task)
 
+    timeout_sec = 75 if patient else 35
+    max_attempts = 3 if patient else 2
+    effective_delay = delay_sec if delay_sec > 0 else (3.0 if patient else 0.0)
     print(
-        f"[Distill v3.1 Başlıyor] Toplam Görev: {len(tasks)} | Cache'ten: {len(accepted)} | Yeni: {len(pending_tasks)} | Workers: {max_workers} | Öğretmen: {models}",
+        f"[Distill v3.1 Başlıyor] Toplam Görev: {len(tasks)} | Cache'ten: {len(accepted)} | Yeni: {len(pending_tasks)} | "
+        f"Workers: {max_workers} | Patient: {patient} | Timeout: {timeout_sec}s | Delay: {effective_delay}s | Öğretmen: {models}",
         flush=True,
     )
 
     def _run_one(task_item: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
         out_txt, used_model, last_reason = None, "", "api_fail"
         for _regen in range(2):
-            cand_txt, cand_model = _call_teacher_api(task_item, api_key, models)
+            cand_txt, cand_model = _call_teacher_api(
+                task_item,
+                api_key,
+                models,
+                timeout_sec=timeout_sec,
+                max_attempts=max_attempts,
+            )
+            if effective_delay > 0:
+                time.sleep(effective_delay)
             if not cand_txt:
-                last_reason = "api_fail"
+                last_reason = f"api_fail_{cand_model}" if cand_model else "api_fail"
                 continue
             ok, reason = validate_distilled_output(task_item, cand_txt)
             if ok:
@@ -566,8 +585,57 @@ def distill_and_package(
         }, "ok"
 
     write_lock = threading.Lock()
-    done_cnt = 0
-    if pending_tasks:
+    if pending_tasks and patient:
+        # Sabırlı kuyruk modu: 503/timeout yiyen görev çöpe atılmaz, bekleyip tekrar denenir
+        queue_tasks = list(pending_tasks)
+        round_no = 0
+        while queue_tasks and round_no < 20:
+            round_no += 1
+            retry_next: List[Dict[str, Any]] = []
+            consec_api_fails = 0
+            print(f"\n[Sabırlı Tur #{round_no}] Kalan görev: {len(queue_tasks)} | Şu ana kadar kabul: {len(accepted)}/{len(tasks)}", flush=True)
+            with ThreadPoolExecutor(max_workers=max(1, min(max_workers, 2))) as pool:
+                fut_to_task = {pool.submit(_run_one, t): t for t in queue_tasks}
+                done_in_round = 0
+                for fut in as_completed(fut_to_task):
+                    t_item = fut_to_task[fut]
+                    done_in_round += 1
+                    rec, status = fut.result()
+                    with write_lock:
+                        if rec is None:
+                            rejected_stats[status] = rejected_stats.get(status, 0) + 1
+                            if status.startswith("api_fail"):
+                                retry_next.append(t_item)
+                                consec_api_fails += 1
+                            else:
+                                consec_api_fails = 0
+                        else:
+                            consec_api_fails = 0
+                            with open(cache_path, "a", encoding="utf-8") as cf:
+                                cf.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                            accepted.append(rec)
+                            t_mod = rec["teacher_model"]
+                            teacher_counts[t_mod] = teacher_counts.get(t_mod, 0) + 1
+                        if done_in_round % 10 == 0 or done_in_round == len(queue_tasks):
+                            print(
+                                f"[Tur #{round_no} · {done_in_round}/{len(queue_tasks)}] Toplam Kabul: {len(accepted)}/{len(tasks)} | "
+                                f"Tekrar Kuyruğu: {len(retry_next)} | Öğretmen: {teacher_counts}",
+                                flush=True,
+                            )
+                        if consec_api_fails >= 8:
+                            print(
+                                f"[Soğuma Molası] Ardışık {consec_api_fails} API yoğunluğu ({status}) -> 30 sn bekleniyor...",
+                                flush=True,
+                            )
+                            time.sleep(30.0)
+                            consec_api_fails = 0
+            queue_tasks = retry_next
+            if queue_tasks:
+                print(f"[Tur #{round_no} Bitti] {len(queue_tasks)} görev 20 sn sonra tekrar denenecek...", flush=True)
+                time.sleep(20.0)
+    elif pending_tasks:
+        done_cnt = 0
+        consec_api_fails = 0
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             futs = [pool.submit(_run_one, t) for t in pending_tasks]
             for fut in as_completed(futs):
@@ -576,7 +644,12 @@ def distill_and_package(
                 with write_lock:
                     if rec is None:
                         rejected_stats[status] = rejected_stats.get(status, 0) + 1
+                        if status.startswith("api_fail"):
+                            consec_api_fails += 1
+                        else:
+                            consec_api_fails = 0
                     else:
+                        consec_api_fails = 0
                         with open(cache_path, "a", encoding="utf-8") as cf:
                             cf.write(json.dumps(rec, ensure_ascii=False) + "\n")
                         accepted.append(rec)
@@ -587,6 +660,14 @@ def distill_and_package(
                             f"[Distill v3.1 {done_cnt}/{len(pending_tasks)}] Toplam Kabul: {len(accepted)} | Red: {rejected_stats} | Öğretmen: {teacher_counts}",
                             flush=True,
                         )
+                    if consec_api_fails >= 15:
+                        print(
+                            f"[DEVRE KESİCİ] Ardışık {consec_api_fails} API hatası ({status})! Gemma 4 yoğunluğu geçince kaldığı yerden ({len(accepted)}/{len(tasks)}) devam etmek üzere durduruluyor.",
+                            flush=True,
+                        )
+                        for rem in futs:
+                            rem.cancel()
+                        break
 
     # Leakage-free ticker bazlı %90 Train / %10 Val ayrımı
     rng = random.Random(2026)
@@ -653,6 +734,8 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=ROOT_DIR / "data" / "mg_llm_v3")
     parser.add_argument("--target-count", type=int, default=900)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--patient", action="store_true", help="Sabırlı mod: 503/timeout yiyen görevleri atmaz, bekleyip kuyrukta tekrar dener")
+    parser.add_argument("--delay", type=float, default=0.0, help="İstekler arası bekleme süresi (sn)")
     parser.add_argument("--refresh-categories", nargs="*", default=[])
     parser.add_argument("--drop-non-gemma", action="store_true", help="Cache'teki Gemma 4 dışı kayıtları silip yeniden damıt")
     parser.add_argument("--dry-run-plan", action="store_true")
@@ -672,6 +755,8 @@ def main() -> int:
         max_workers=args.workers,
         refresh_categories=tuple(args.refresh_categories or ()),
         drop_non_gemma=args.drop_non_gemma,
+        patient=args.patient,
+        delay_sec=args.delay,
     )
     print("MG LLM v3.1 Damıtma Tamamlandı:")
     print(json.dumps(manifest["counts"], ensure_ascii=False, indent=2))
