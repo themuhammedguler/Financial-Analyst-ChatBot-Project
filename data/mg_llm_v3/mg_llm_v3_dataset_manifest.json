@@ -1,24 +1,22 @@
 {
   "model_version": "mg-llm-v3-distilled",
-  "generated_at_utc": "2026-12-22T22:43:04.123784+00:00",
+  "generated_at_utc": "2026-12-23T00:58:05.250513+00:00",
   "teacher_models_used": {
-    "gemini-2.5-flash": 210,
-    "gemma-4-31b-it": 1
+    "gemini-2.5-flash": 134,
+    "gemma-4-31b-it": 81
   },
   "counts": {
-    "sft_total": 211,
-    "sft_train": 191,
+    "sft_total": 215,
+    "sft_train": 195,
     "sft_val": 20,
-    "dpo_surgical_total": 211,
+    "dpo_surgical_total": 215,
     "ungrounded_sft_rows": 0,
     "rejected_during_distill": {
-      "ungrounded": 6,
-      "missing_think": 1,
-      "api_fail": 1
+      "ungrounded": 4
     }
   },
   "categories": {
-    "distilled_cfa_analysis": 91,
+    "distilled_cfa_analysis": 95,
     "distilled_tms29_concept": 31,
     "distilled_strict_refusal": 45,
     "distilled_tr_glossary": 8,
@@ -27,16 +25,16 @@
   },
   "files": {
     "finetune_mg_llm_v3_sft_train.jsonl": {
-      "rows": 191,
-      "sha256": "e6d3c82ceaa83547d072d69750b82aeba25326b8a4775fe2bbf09dff4b6ff037"
+      "rows": 195,
+      "sha256": "fd70bef3051a19f1b5b7dde4e2635abf0d413d3e76c53c0664f2bbcd33dc3eeb"
     },
     "finetune_mg_llm_v3_sft_val.jsonl": {
       "rows": 20,
-      "sha256": "38ba3bce7a4c0b0b064a5f8a3982737eaefa2646a73f3730260780ac4c0d9ca1"
+      "sha256": "09b661094d48b9a1c133fdd9e39ba95d28c15cf45f1ea3eeb8fab37c3072fbb9"
     },
     "finetune_mg_llm_v3_dpo_surgical.jsonl": {
-      "rows": 211,
-      "sha256": "dc0cf1a73d25dd32d0fca855197f6391af10cea311fb902266755ed7ed6f7ed8"
+      "rows": 215,
+      "sha256": "965afaf35859ba82908fdbe4508e9011c3734e1c668b09233e314d9a12eabb8b"
     }
   }
 }

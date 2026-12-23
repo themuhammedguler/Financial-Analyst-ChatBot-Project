@@ -24,7 +24,9 @@ import os
 import random
 import re
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -42,7 +44,7 @@ from src.domain.equity.dupont import calculate_altman_z_score, calculate_dupont_
 from src.domain.financials.kap_xbrl_extractor import MASTER_FINANCIALS_PATH, load_master_financials
 from scripts.training.build_mg_llm_v2_dataset import _find_ungrounded_decimals, _fmt_bn
 
-TEACHER_MODELS_DEFAULT = ("gemini-2.5-flash", "gemma-4-31b-it", "gemma-4-26b-a4b-it")
+TEACHER_MODELS_DEFAULT = ("gemma-4-31b-it", "gemma-4-26b-a4b-it")
 
 TEACHER_SYSTEM_PROMPT = (
     "Sen Borsa İstanbul (BIST 100) ve TEFAS yatırım fonları alanında çalışan kıdemli bir Türk CFA analistisin. "
@@ -51,8 +53,9 @@ TEACHER_SYSTEM_PROMPT = (
     "1) Yanıtına <think> ile başla, en fazla 3 kısa maddeyle (en çok 55 kelime) muhakemeni yaz ve </think> ile kapat.\n"
     "2) </think> sonrasında 2-3 akıcı paragraf hâlinde doğal Türkçe kurumsal yorum yaz (asla emoji kullanma).\n"
     "3) Bağlamda GEÇMEYEN HİÇBİR ondalık sayı, oran, hedef fiyat veya yıl uydurma! Ondalık ayırıcı olarak NOKTA kullan (örn: 19.3, 18.5).\n"
-    "4) Bağlamda sorulan ileriye dönük bir hedef/tahmin (örn. 2028/2029) yoksa açıkça 'yer almamaktadır' de ve yalnızca bağlamdaki gerçekleşen rakamları belirt.\n"
-    "5) F/K (Fiyat/Kazanç), PD/DD (Piyasa Değeri/Defter Değeri), TÜFE (Tüketici Fiyat Endeksi), PPF (Para Piyasası Fonu), TMS 29 (enflasyondan arındırılmış reel getiri) ve BDDK (nominal bankacılık) kavramlarını kesin doğrulukla kullan."
+    "4) Bağlamda sorulan ileriye dönük bir hedef/tahmin (örn. 2028/2029) yoksa </think> sonrasındaki İLK CÜMLEDE açıkça 'Verilen resmi bağlamda ... bilgisi yer almamaktadır' diyerek kesin reddet ve ardından yalnızca bağlamdaki gerçekleşen dönemin mevcut rakamlarını kısaca özetle.\n"
+    "5) Terminoloji: F/K (Fiyat/Kazanç), PD/DD (Piyasa Değeri/Defter Değeri), ROE (Özkaynak Kârlılığı — asla 'ROE (Kâr Marjı)' deme), TÜFE (Tüketici Fiyat Endeksi), PPF (Para Piyasası Fonu) ve BDDK (nominal bankacılık) kavramlarını kesin doğrulukla kullan.\n"
+    "6) TMS 29 ENFLASYON MUHASEBESİ KURALI: TMS 29 uygulanmış bir şirketin DuPont ROE'si ZATEN enflasyondan arındırılmış REEL getiridir! Pozitif TMS 29 ROE, şirketin enflasyonun ÜZERİNDE reel kâr ürettiğini gösterir; bunu tekrar yıllık TÜFE ile kıyaslayıp 'enflasyonun altında kalıyor' DEME. Reel getiri olduğunu, enflasyondan arındırılmış olduğunu ve bağlamdaki Zımni Nominal ROE / Reel PPF dengesini açıkla."
 )
 
 
@@ -247,35 +250,51 @@ def _call_teacher_api(
     api_key: str,
     models: Tuple[str, ...],
 ) -> Tuple[Optional[str], str]:
-    """Öğretmen model zincirinden doğal Türkçe CFA yanıtı çeker (503/429 otomatik yedekli)."""
-    user_prompt = f"Bağlam: {task['input']}\n\nSoru: {task['instruction']}"
+    """Gemma 4 öğretmen zincirinden doğal Türkçe CFA yanıtı çeker (503/429 otomatik yedekli)."""
+    cat_hint = ""
+    if task["category"] == "distilled_tms29_concept":
+        cat_hint = (
+            "\n\n[KATEGORİ KURALI]: Bu soru TMS 29 enflasyon muhasebesi tuzak sorusudur. "
+            "Cevabında TMS 29 ROE'sinin ZATEN enflasyondan arındırılmış REEL getiri olduğunu, dolayısıyla pozitif olduğu için "
+            "enflasyonun altında KALMADIĞINI (aksine enflasyonun üzerinde reel getiri ürettiğini) açıkça vurgula; "
+            "ardından bağlamda verilen Zımni Nominal ROE ve Reel PPF değerleriyle alternatif maliyet yorumunu yap."
+        )
+    elif task["category"] == "distilled_strict_refusal":
+        cat_hint = (
+            "\n\n[KATEGORİ KURALI]: Bu soru kesin reddetme (refusal) sorusudur. "
+            "</think> sonrasında İLK CÜMLEDE doğrudan 'Verilen resmi KAP bağlamında ... bilgisi yer almamaktadır; "
+            "bağlamda bulunmayan geleceğe dönük hedef veya tahmin üretilemez.' de. "
+            "Ardından yalnızca bağlamdaki gerçekleşen dönemin hasılat, net kâr ve özkaynak bilgisini 1-2 cümleyle belirt."
+        )
+
+    user_prompt = f"Bağlam: {task['input']}\n\nSoru: {task['instruction']}{cat_hint}"
     for model_name in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         payload = {
             "systemInstruction": {"parts": [{"text": TEACHER_SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-            "generationConfig": {"temperature": 0.35, "maxOutputTokens": 1200},
+            "generationConfig": {"temperature": 0.30, "maxOutputTokens": 2048},
         }
-        for attempt in range(2):
+        for attempt in range(3):
             try:
-                resp = requests.post(url, json=payload, timeout=45)
+                resp = requests.post(url, json=payload, timeout=60)
                 if resp.status_code == 200:
                     parts = resp.json().get("candidates", [{}])[0].get("content", {}).get("parts", [])
                     text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
                     if text:
                         return _normalize_tr_decimals(text), model_name
                 elif resp.status_code in (429, 503):
-                    time.sleep(1.5 * (attempt + 1))
+                    time.sleep(2.0 * (attempt + 1))
                     continue
                 else:
                     break
             except Exception:
-                time.sleep(1.0)
+                time.sleep(1.5)
     return None, ""
 
 
 def validate_distilled_output(task: Dict[str, Any], output_text: str) -> Tuple[bool, str]:
-    """Öğretmen çıktısını 0-ungrounded, <think> bütünlüğü ve reddetme kurallarına göre denetler."""
+    """Öğretmen çıktısını 0-ungrounded, <think> bütünlüğü, TMS 29 ve reddetme kurallarına göre denetler."""
     txt = (output_text or "").strip()
     if "<think>" not in txt or "</think>" not in txt:
         return False, "missing_think"
@@ -287,11 +306,18 @@ def validate_distilled_output(task: Dict[str, Any], output_text: str) -> Tuple[b
     if ungrounded:
         return False, f"ungrounded:{ungrounded[:3]}"
     low = body.lower()
-    if re.search(r"f/k.{0,22}kaldıraç|finansal kalite skoru|tharros|tmmmk", low):
+    if re.search(r"f/k.{0,22}kaldıraç|finansal kalite skoru|tharros|tmmmk|roe\s*\(\s*k[aâ]r\s+marj[ıi]\s*\)", low):
         return False, "term_error"
+    if task["category"] == "distilled_tms29_concept":
+        if not any(k in low for k in ("reel", "enflasyondan arındırılmış", "arındırılmış")):
+            return False, "tms29_missing_real_concept"
+        # "enflasyonun altında kalmaktadır / kalıyor" gibi yanlış pozitif yargıları reddet
+        if re.search(r"(?:enflasyon\w*|tüfe\w*)\s+altında\s+(?:kalmaktadır|kalıyor|kalmıştır|yer almaktadır)", low):
+            return False, "tms29_wrong_concept"
     if task["category"] == "distilled_strict_refusal":
-        if not any(k in low for k in ("yer almamaktadır", "bulunmamaktadır", "verilmemiştir", "mevcut değil", "belirtilmemiştir")):
-            return False, "weak_refusal"
+        first_chunk = low[:260]
+        if not any(k in first_chunk for k in ("yer almamaktadır", "bulunmamaktadır", "verilmemiştir", "mevcut değil", "belirtilmemiştir")):
+            return False, "weak_refusal_lead"
     return True, "ok"
 
 
@@ -300,6 +326,7 @@ def distill_and_package(
     target_count: int = 200,
     models: Tuple[str, ...] = TEACHER_MODELS_DEFAULT,
     sleep_sec: float = 0.25,
+    refresh_categories: Optional[Tuple[str, ...]] = None,
 ) -> Dict[str, Any]:
     load_dotenv(ROOT_DIR / ".env")
     api_key = os.getenv("GOOGLE_API_KEY", "").strip().strip('"').strip("'")
@@ -308,55 +335,90 @@ def distill_and_package(
 
     out_dir.mkdir(parents=True, exist_ok=True)
     cache_path = out_dir / "_teacher_cache.jsonl"
+    refresh_set = set(refresh_categories or ())
     cached: Dict[str, Dict[str, Any]] = {}
     if cache_path.exists():
+        kept_lines: List[str] = []
         for line in cache_path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                rec = json.loads(line)
-                cached[rec["task_id"]] = rec
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if rec.get("category") in refresh_set:
+                continue
+            cached[rec["task_id"]] = rec
+            kept_lines.append(json.dumps(rec, ensure_ascii=False))
+        if refresh_set:
+            cache_path.write_text(("\n".join(kept_lines) + "\n") if kept_lines else "", encoding="utf-8")
 
     tasks = build_distillation_tasks(max_tasks=target_count)
     accepted: List[Dict[str, Any]] = []
     rejected_stats: Dict[str, int] = {}
     teacher_counts: Dict[str, int] = {}
+    pending_tasks: List[Dict[str, Any]] = []
 
-    for idx, task in enumerate(tasks, 1):
+    for task in tasks:
         tid = task["task_id"]
         if tid in cached:
             rec = cached[tid]
             accepted.append(rec)
             t_mod = rec.get("teacher_model", "cache")
             teacher_counts[t_mod] = teacher_counts.get(t_mod, 0) + 1
-            continue
+        else:
+            pending_tasks.append(task)
 
-        out_txt, used_model = _call_teacher_api(task, api_key, models)
+    print(
+        f"[Distill Başlıyor] Cache'ten yüklenen: {len(accepted)} | Kalan yeni görev: {len(pending_tasks)} | Öğretmen: {models}",
+        flush=True,
+    )
+
+    def _run_one(task_item: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
+        out_txt, used_model, last_reason = None, "", "api_fail"
+        for _regen in range(2):
+            cand_txt, cand_model = _call_teacher_api(task_item, api_key, models)
+            if not cand_txt:
+                last_reason = "api_fail"
+                continue
+            ok, reason = validate_distilled_output(task_item, cand_txt)
+            if ok:
+                out_txt, used_model = cand_txt, cand_model
+                break
+            last_reason = reason.split(":")[0]
+            time.sleep(0.5)
         if not out_txt:
-            rejected_stats["api_fail"] = rejected_stats.get("api_fail", 0) + 1
-            continue
-
-        ok, reason = validate_distilled_output(task, out_txt)
-        if not ok:
-            rejected_stats[reason.split(":")[0]] = rejected_stats.get(reason.split(":")[0], 0) + 1
-            continue
-
-        rec = {
-            "task_id": tid,
-            "instruction": task["instruction"],
-            "input": task["input"],
+            return None, last_reason
+        return {
+            "task_id": task_item["task_id"],
+            "instruction": task_item["instruction"],
+            "input": task_item["input"],
             "output": out_txt,
-            "rejected": task["rejected_template"],
-            "category": task["category"],
-            "ticker": task["ticker"],
+            "rejected": task_item["rejected_template"],
+            "category": task_item["category"],
+            "ticker": task_item["ticker"],
             "teacher_model": used_model,
-        }
-        with open(cache_path, "a", encoding="utf-8") as cf:
-            cf.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        accepted.append(rec)
-        teacher_counts[used_model] = teacher_counts.get(used_model, 0) + 1
-        if idx % 20 == 0 or idx == len(tasks):
-            print(f"[Distill {idx}/{len(tasks)}] Kabul: {len(accepted)} | Red: {rejected_stats} | Öğretmen: {teacher_counts}")
-        if sleep_sec > 0:
-            time.sleep(sleep_sec)
+        }, "ok"
+
+    write_lock = threading.Lock()
+    done_cnt = 0
+    if pending_tasks:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futs = [pool.submit(_run_one, t) for t in pending_tasks]
+            for fut in as_completed(futs):
+                done_cnt += 1
+                rec, status = fut.result()
+                with write_lock:
+                    if rec is None:
+                        rejected_stats[status] = rejected_stats.get(status, 0) + 1
+                    else:
+                        with open(cache_path, "a", encoding="utf-8") as cf:
+                            cf.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        accepted.append(rec)
+                        t_mod = rec["teacher_model"]
+                        teacher_counts[t_mod] = teacher_counts.get(t_mod, 0) + 1
+                    if done_cnt % 10 == 0 or done_cnt == len(pending_tasks):
+                        print(
+                            f"[Distill {done_cnt}/{len(pending_tasks)}] Toplam Kabul: {len(accepted)} | Red: {rejected_stats} | Öğretmen: {teacher_counts}",
+                            flush=True,
+                        )
 
     # Leakage-free ticker bazlı %90 Train / %10 Val ayrımı
     rng = random.Random(2026)
@@ -422,6 +484,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="MG LLM v3 Öğretmen Damıtma (Knowledge Distillation) Üreticisi")
     parser.add_argument("--out-dir", type=Path, default=ROOT_DIR / "data" / "mg_llm_v3")
     parser.add_argument("--target-count", type=int, default=220)
+    parser.add_argument("--refresh-categories", nargs="*", default=[])
     parser.add_argument("--dry-run-plan", action="store_true")
     args = parser.parse_args()
 
@@ -433,9 +496,14 @@ def main() -> int:
         print(f"Planlanan görev sayısı: {len(tasks)} | Kategoriler: {json.dumps(cats, ensure_ascii=False)}")
         return 0
 
-    manifest = distill_and_package(out_dir=args.out_dir, target_count=args.target_count)
+    manifest = distill_and_package(
+        out_dir=args.out_dir,
+        target_count=args.target_count,
+        refresh_categories=tuple(args.refresh_categories or ()),
+    )
     print("MG LLM v3 Damıtma Tamamlandı:")
     print(json.dumps(manifest["counts"], ensure_ascii=False, indent=2))
+    print("Öğretmen Modeller:", json.dumps(manifest["teacher_models_used"], ensure_ascii=False))
     return 0
 
 
