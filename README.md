@@ -36,10 +36,12 @@ Kendi açık kaynak Türk finansal analist modelimiz **MG LLM v3.1** (`Qwen/Qwen
 
 | Sürüm | Taban Model & Eğitim | Sınav Skoru | Terim Doğruluğu | Sızıntısızlık | Sayısal Sadakat | Reddetme (Refusal) | Val PPL |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `v2.0` | Qwen2.5-7B (Unsloth, şablon SFT+DPO) | %37.5 (3/8) | %100.0 | %100.0 | %37.5 | %0.0 | 1.12 *(overfit)* |
-| `v2.5` | Qwen2.5-7B (`bfloat16`, `0-ungrounded`) | %50.0 (4/8) | %100.0 | %100.0 | %75.0 | %0.0 | 2.42 |
-| `v3.0` | Qwen3-8B (Pure PEFT, 215 örnek, non-thinking) | %100.0 (8/8) | %100.0 | %100.0 | %100.0 | %100.0 | 2.05 |
-| **`v3.1 (Canlı)`** | **Qwen3-8B (`602` %100 Gemma 4 · 100/100 BIST)** | **%92.5 (37/40)** | **%100.0** | **%100.0** | **%95.0** | **%100.0** | **2.01** |
+| `v2.0` | Qwen2.5-7B (Unsloth, şablon SFT+DPO) | %37.5 *(3/8 çekirdek)* | %100.0 | %100.0 | %37.5 | %0.0 | 1.12 *(overfit)* |
+| `v2.5` | Qwen2.5-7B (`bfloat16`, `0-ungrounded`) | %50.0 *(4/8 çekirdek)* | %100.0 | %100.0 | %75.0 | %0.0 | 2.42 |
+| `v3.0` | Qwen3-8B (Pure PEFT, 215 örnek, non-thinking) | %100.0 *(8/8 çekirdek)* | %100.0 | %100.0 | %100.0 | %100.0 | 2.05 |
+| **`v3.1 (Canlı)`** | **Qwen3-8B (`602` %100 Gemma 4 · 100/100 BIST)** | **%92.5 *(37/40 CFA · Çekirdek 8/8 = %100)*** | **%100.0** | **%100.0** | **%95.0** | **%100.0** | **2.01** |
+
+> **Not:** `v3.1` aşamasında sınav **8 çekirdek vakadan 40 zorlu CFA vakasına** çıkarılmış ve **iç çelişki dedektörü** eklenmiştir. `v3.1`, eski 8 çekirdek sorunun tamamından yine **%100 (8/8)** alırken 32 yeni zorlu vakada (3 dönem trend, zarar/borç uç durumları, rakip kıyaslama, karma portföy) yüksek başarı gösterip `Val PPL` değerini `2.05 → 2.01`'e iyileştirmiştir.
 
 ---
 
