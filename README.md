@@ -6,13 +6,14 @@
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://financial-analyst-chatbot-project.streamlit.app/)
 [![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-38BDF8?logo=python&logoColor=white)](https://python.org)
-[![Models](https://img.shields.io/badge/LLM-MG%20LLM%20(Modal%20L4)%20%7C%20Gemini%203.5-BB7125)](deploy/modal_vllm_server.py)
-[![KAP XBRL](https://img.shields.io/badge/KAP%20XBRL-96%2F97%20High%20Confidence%20(2024--2026--9A)-7FA665)](data/kap_financials_master.json)
+[![Models](https://img.shields.io/badge/LLM-MG%20LLM%20v3.1%20(Qwen3--8B%20Modal%20L4)%20%7C%20Gemini-BB7125)](deploy/modal_vllm_server.py)
+[![KAP XBRL](https://img.shields.io/badge/KAP%20XBRL-100%2F100%20High%20Confidence%20(2024--2026--9A)-7FA665)](data/kap_financials_master.json)
+[![Eval Gate](https://img.shields.io/badge/CFA%20Blue%2FGreen%20Gate-37%2F40%20(92.5%25%20PASSED)-7FA665)](scripts/eval/eval_mg_llm_blue_green.py)
 [![Vector Store](https://img.shields.io/badge/FTS5%20%2B%20FAISS%20%2B%20BM25-Hybrid%20RAG-BCE4E5)](src/ai/rag/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20ControlCenter%20Contract-009688?logo=fastapi&logoColor=white)](src/services/api/server.py)
 [![CI](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-192%20Passing%20(incl.%20AppTest%20UI)-success?logo=pytest&logoColor=white)](tests/)
-[![Design](https://img.shields.io/badge/UI%20Palette-Sanzo%20Wada%20%23268-253122)](src/theme.py)
+[![Tests](https://img.shields.io/badge/Tests-201%2B%20Passing%20(incl.%20AppTest%20UI)-success?logo=pytest&logoColor=white)](tests/)
+[![Design](https://img.shields.io/badge/UI%20Palette-Sanzo%20Wada%20%23268-253122)](src/ui/theme.py)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 <br/>
@@ -21,7 +22,7 @@
 
 <br/>
 
-**BIST 100 resmi KAP finansal tablolarını (2024–2026-9A / TTM, TMS 29 / BDDK / Katılım / SEDDK ayrımlı) analiz eden; Modal Serverless L4 (MG LLM) + Gemini 3.5 Hibrit RAG, 24s Zero-Wakeup FinOps Önbelleği, Canlı BIST-Trend-Forecaster ML Ensemble Köprüsü, TEFAS Fon Terminali, 7/24 Telegram Alarm Botu ve ControlCenter Gözlemlenebilirlik Sözleşmesine sahip Kurumsal Finansal Zeka Platformu (v2.6).**
+**100/100 BIST 100 resmi KAP finansal tablolarını (2024–2026-9A / TTM, TMS 29 / BDDK / Katılım / SEDDK ayrımlı) ve canlı KAP Özel Durum Bildirimlerini analiz eden; kendi eğittiğimiz MG LLM v3.1 (`Qwen/Qwen3-8B` · %100 Gemma 4 Damıtması · Modal Serverless L4) + Gemini Hibrit RAG, AI Portföy Doktoru, KAP Olay Pinli Mum Grafiği, TEFAS Fon Terminali, 7/24 Akıllı Telegram Alarm Botu ve ControlCenter Gözlemlenebilirlik Sözleşmesine sahip Kurumsal Finansal Zeka Platformu (v4.0).**
 
 [Canlı Web Terminali](https://financial-analyst-chatbot-project.streamlit.app/) • [Hızlı Sağlık Görünümü (?mode=health)](https://financial-analyst-chatbot-project.streamlit.app/?mode=health) • [BIST-Trend-Forecaster](https://bist-trend-forecaster.streamlit.app/) • [ControlCenter](https://github.com/themuhammedguler/ControlCenter) • [API Dokümantasyonu](#-fastapi-rest-entegrasyon-servisi)
 
@@ -29,51 +30,58 @@
 
 ---
 
-## v2.6 Kurumsal Yetenekler ve Mimari Yenilikler
+## MG LLM v3.1 — Fine-Tuning & Blue/Green Terfi Karnesi
 
-| Katman | Detay |
-| :--- | :--- |
-| **MG LLM (Modal Serverless L4) + Gemini 3.5 & 24s FinOps Cache** | Sıfır boşta GPU maliyeti (`$0/ay` idle), Modal 404 otomatik devre kesici, 24 saatlik hisse-bazlı niteliksel önbellek (`SQLite WAL` + opsiyonel `Upstash Redis REST`) ve lazy-load ile **~1.8 sn** başlangıç süresi. |
-| **Deterministik KAP XBRL Master (96/97 Yüksek Güven · 280 Dönem)** | `data/kap_fulltext_fts.db` üzerinden 2024-12A, 2025-12A, 2026-9A ve `2026-TTM` finansalları; `TMS 29` (Enflasyon Muhasebesi), `BDDK` (Mevduat & Katılım Bankacılığı) ve `SEDDK` (Sigorta) ayrımıyla sıfır halüsinasyonlu bilanço röntgeni. |
-| **Canlı BIST-Trend-Forecaster ML Ensemble Köprüsü** | `BIST-Trend-Forecaster` reposunun her iş günü 18:30 TRT'de güncellediği `data/prediction_audit.json` (XGBoost/LightGBM/CatBoost) tahminlerini sıfır sunucu ayarıyla çeker; disiplinli **Çeyrek-Kelly** tahsisi ve tek gerçek kaynaklı Hibrit Karar Kartı + 4 Sayfalık Yatırım Komitesi PDF/HTML bülteni üretir. |
-| **ControlCenter Gözlemlenebilirlik & Self-Heal Sözleşmesi** | Zero-PII / Zero-GPU-Wakeup `GET /health`, `GET /api/v1/observability/summary`, `[http_, rag_, llm_, kap_]` Prometheus `/metrics`, günlük `reports/health_snapshot.json` (`github_json_artifact`), HMAC-SHA256 imzalı GitHub Actions push webhook'ları ve auth korumalı `/api/v1/control/{reset-breakers,clear-cache}` aksiyonları. |
-| **Sanzo Wada Combination #268 Arayüz & 7 Katmanlı Clean Mimari** | *A Dictionary of Color Combinations* #268 (`Deep Slate Olive #253122`, `Raw Sienna #BB7125`, `Nile Blue #BCE4E5`, `Light Brown Drab #B59392`), Head-to-Head Rakip Kıyaslama Masası, TEFAS Fon Terminali, TCMB EVDS3 Makro Reel Getiri & Birleşik Portföy Risk Masası, 7 katmanlı `src/` mimarisi (`core`, `data_providers`, `domain`, `ai`, `reporting`, `services`, `ui`) ve 11/11 ekran `AppTest` UI Smoke Testi. |
-| **7/24 Telegram KAP & Fiyat Alarm Botu + LLMOps DPO Flywheel** | Pzt–Cum 09:00–19:00 her 30 dk otomatik KAP/fiyat/RSI taraması, P50/P95/TTFT telemetri, Canlı Trace Gezgini ve Unsloth `DPOTrainer` uyumlu PII-maskeli JSONL (opsiyonel Upstash bulut yedekli) dışa aktarım. |
+Kendi açık kaynak Türk finansal analist modelimiz **MG LLM v3.1** (`Qwen/Qwen3-8B` + Saf HuggingFace `peft` `bfloat16` + `602` örneklik **%100 Gemma 4** `0-ungrounded` damıtması + `enable_thinking=False`) 40 vakalık sert CFA zorluk sınavını geçerek Modal Serverless L4 üzerinde canlıya alınmıştır:
+
+| Sürüm | Taban Model & Eğitim | Sınav Skoru | Terim Doğruluğu | Sızıntısızlık | Sayısal Sadakat | Reddetme (Refusal) | Val PPL |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `v2.0` | Qwen2.5-7B (Unsloth, şablon SFT+DPO) | %37.5 (3/8) | %100.0 | %100.0 | %37.5 | %0.0 | 1.12 *(overfit)* |
+| `v2.5` | Qwen2.5-7B (`bfloat16`, `0-ungrounded`) | %50.0 (4/8) | %100.0 | %100.0 | %75.0 | %0.0 | 2.42 |
+| `v3.0` | Qwen3-8B (Pure PEFT, 215 örnek, non-thinking) | %100.0 (8/8) | %100.0 | %100.0 | %100.0 | %100.0 | 2.05 |
+| **`v3.1 (Canlı)`** | **Qwen3-8B (`602` %100 Gemma 4 · 100/100 BIST)** | **%92.5 (37/40)** | **%100.0** | **%100.0** | **%95.0** | **%100.0** | **2.01** |
 
 ---
 
-## 🏗️ Sistem Mimarisi
+## v4.0 Kurumsal Yetenekler ve Mimari Yenilikler
+
+| Katman | Detay |
+| :--- | :--- |
+| **MG LLM v3.1 (Modal Serverless L4 · `Qwen/Qwen3-8B`)** | `vllm>=0.8.5`, `--enable-prefix-caching`, `enable_thinking=False` ve opsiyonel `FP8` desteği; sıfır boşta GPU maliyeti (`$0/ay` idle), Modal 404 devre kesici ve 24 saatlik FinOps önbelleği. |
+| **100/100 BIST KAP XBRL Master & Canlı KAP ODA Akışı** | `KOZAL (TRALT)`, `KOZAA (TRMET)`, `IPEKE (TRENJ)` ve `AGESA` dahil **100/100 yüksek güven** 2024–2026-9A bilançoları + canlı `kap.org.tr` Özel Durum Açıklamaları (`summary` içerikli) + 3 dönem trend ve sektör medyanı zenginleştirmesi. |
+| **AI Portföy Doktoru & Sıfır-Taşmalı KAP Pinli Mum Grafiği** | Portföyünüzdeki ağırlık, sektör yoğunlaşması, ROE, Altman Z ve PPF fırsat maliyetine göre tek tıkla MG LLM reçetesi + mum grafiği üzerinde yalnızca zarif elmas pin ve hover kartıyla açılan KAP olay takibi. |
+| **SPK Uyumlu Tarama & 40 Vakalık CFA Değerlendirme Kapısı** | Açık uçlu hisse/fon sorularında pozitif (en yüksek Reel ROE / Sharpe) ve negatif/riskli (zarar/marj baskısı) ayrımı; `eval_mg_llm_blue_green.py` ile 40 vaka + iç çelişki dedektörü + opsiyonel Gemma 4 LLM-as-a-Judge. |
+| **Canlı BIST-Trend-Forecaster ML Ensemble Köprüsü** | XGBoost/LightGBM/CatBoost tahminleri, disiplinli **Çeyrek-Kelly** tahsisi, Hibrit Karar Kartı ve 4 Sayfalık Yatırım Komitesi PDF/HTML bülteni. |
+| **ControlCenter Sözleşmesi & 7/24 Akıllı Telegram Alarm Botu** | Zero-PII / Zero-GPU-Wakeup `/health` & `/metrics`, akıllı 3 maddelik KAP etki özetli Telegram bildirimleri ve kapalı döngü **DPO Flywheel** (`export_live_dpo_flywheel.py`). |
+
+---
+
+## Sistem Mimarisi
 
 ```mermaid
 flowchart TD
-    subgraph DataIngestion ["1. Veri Hazırlığı & İndeksleme"]
-        A["📄 KAP Raporları (Faaliyet Raporu & Dipnotlar PDF)"] --> B["⚡ pypdfium2 Dijital Metin Ekstraksiyonu"]
-        B --> C["✂️ Akıllı Chunking (1400 Karakter, 200 Overlap)"]
-        C --> D["🏷️ Metadata Zenginleştirme (Şirket, Yıl, Rapor Türü, Sayfa)"]
-        D --> E["🧠 Gemini Embeddings (768-Boyut)"]
-        D --> F["🔤 BM25 Sparse İndeksi"]
-        E --> G["🗄️ FAISS Vektör Veritabanı"]
+    subgraph DataLayer ["1. 100/100 Canlı Veri & KAP Arşivi"]
+        A["100/100 BIST KAP XBRL (2024-2026-9A)"] --> D["Hybrid Context Builder (3 Dönem Trend + Sektör Medyanı)"]
+        B["Canlı Yahoo Finance (KOZAL->TRALT Alias) + TCMB EVDS3"] --> D
+        C["Canlı KAP Özel Durum Bildirimleri + TEFAS 30+ Fon"] --> D
+        E["KAP FTS5 (182 MB) + FAISS + BM25"] --> D
     end
 
-    subgraph UserQuery ["2. Akıllı Sorgu Boru Hattı"]
-        H["👤 Kullanıcı Finansal Sorusu"] --> I["🔄 Query Rewriter (Çok Turlu Sohbet Bağlamı)"]
-        I --> J{"🏢 Şirket & Yıl Filtre Tespiti"}
-        J -->|Tek Şirket| K["🎯 Tekil Şirket RAG Araması"]
-        J -->|İki Şirket| L["⚖️ Çift Şirket Dengeli Karşılaştırma"]
-        K & L --> M["🔀 Hibrit Arama & RRF Birleştirme (FAISS + BM25)"]
+    subgraph RoutingAI ["2. Akıllı Yönlendirme & MG LLM v3.1"]
+        U["Yatırımcı Sorusu"] --> R{"RAG Router"}
+        R -->|Genel Hisse Yorumu| H["Hibrit Kurumsal Bülten + CFA Karar Sentezi"]
+        R -->|Özel Durum / Refusal / TMS 29 / Rakip| M["MG LLM v3.1 (Qwen3-8B · Modal L4 · enable_thinking=False)"]
+        R -->|Açık Uçlu Tarama| S["SPK Uyumlu Pozitif / Riskli 5'li Objektif Tablo"]
+        D --> H
+        D --> M
+        M --> G["Hallucination & Terminoloji Bekçisi (F/K, PD/DD, BDDK, TMS 29)"]
     end
 
-    subgraph LLMEngine ["3. Muhakeme & Doğrulama Motoru"]
-        M --> N["📑 İlgili Kanıt Belgeleri (Context)"]
-        N --> O["⚡ Google Gemini 3.1 Flash Lite (Streaming)"]
-        O --> P["🛡️ Hallucination Guard (Sayısal İddia Doğrulama)"]
-    end
-
-    subgraph Outputs ["4. Çıktı & Çift Yönlü Entegrasyon"]
-        P --> Q["💼 Streamlit Web Terminali (Canlı Canlı Yanıt + Kaynak Kartları)"]
-        P --> R["📈 Plotly 5 Boyutlu Finansal Sağlık Radarı"]
-        P --> S["🤖 BIST-Trend-Forecaster Köprüsü (Kelly & Karar Rozeti)"]
-        P --> T["🚀 FastAPI REST Servisi (JSON API)"]
+    subgraph ProductOps ["3. Kurumsal Terminal, DPO Flywheel & Gözlemlenebilirlik"]
+        H & G & S --> UI["Streamlit Tam Genişlik Terminal + AI Portföy Doktoru + KAP Pinli Grafik"]
+        UI --> DPO["Kapalı Döngü DPO Flywheel (SQLite WAL -> v3.2)"]
+        UI --> TG["7/24 Akıllı Telegram KAP/Fiyat Alarm Botu"]
+        UI --> CC["FastAPI & ControlCenter Zero-Wakeup Sağlık Sözleşmesi"]
     end
 ```
 

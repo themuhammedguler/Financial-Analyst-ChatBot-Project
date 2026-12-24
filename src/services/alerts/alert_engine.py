@@ -227,7 +227,8 @@ def summarize_alert_impact(
     """
     sym = ticker.upper().strip()
     t_low = f"{title} {detail}".lower()
-    b1 = f"Gelişme: {title[:140]}"
+    full_headline = f"{title} — {detail}" if (detail and detail.strip().lower() != title.strip().lower()) else title
+    b1 = f"Gelişme: {full_headline[:170]}"
 
     if kind == "KAP":
         if any(k in t_low for k in ("yeni iş", "ihale", "sözleşme")):
@@ -240,8 +241,12 @@ def summarize_alert_impact(
             b2 = "Bilanço Etkisi: Yeni dönem finansal tabloları açıklandı — Hasılat, Net Marj ve DuPont ROE değişimi incelenmeli."
         elif "sermaye" in t_low or "bedelsiz" in t_low:
             b2 = "Bilanço Etkisi: Özkaynak içi sermaye yapısı güncelleniyor; likidite ve pay bölünme takvimi izlenmeli."
+        elif any(k in t_low for k in ("turquality", "marka destek", "teşvik", "ruhsat")):
+            b2 = "Stratejik Etki: Devlet/marka desteği veya yeni ruhsatlama ihracat rekabetçiliğini ve marj potansiyelini orta vadede destekler."
+        elif any(k in t_low for k in ("ihraç", "tahvil", "bono", "kredi")):
+            b2 = "Bilanço Etkisi: Borçlanma/ihraç tavanı adımı finansman yapısı ve faiz yükü açısından yakından izlenmelidir."
         else:
-            b2 = f"Özet: {(detail or 'Resmi KAP özel durum bildirimi yayımlandı.')[:140]}"
+            b2 = f"Özet: {(detail or 'Resmi KAP özel durum bildirimi yayımlandı.')[:150]}"
     else:
         b2 = f"Teknik Sinyal: {(detail or 'Belirlenen fiyat/RSI alarm eşiği kırıldı.')[:140]}"
 

@@ -2102,7 +2102,25 @@ elif active_module == "Fiyat & Mum Grafiği":
         if chart_currency == "USD ($)":
             plot_df = convert_ohlcv_to_usd(df_hist, fallback_spot_usdtry=macro_snap["usd_try"])
             plot_title_suffix = " (USD Bazlı $)"
-        fig_candle = create_candlestick_chart(plot_df, f"{chart_ticker}{plot_title_suffix}", chart_comp_name)
+        show_kap_pins = st.toggle(
+            "KAP Olay Pinlerini Göster (Üzerine gelince detay açılır)",
+            value=True,
+            key=f"toggle_kap_pins_{chart_ticker}",
+        )
+        chart_kap_events = None
+        if show_kap_pins:
+            try:
+                from src.data_providers.kap_feed import get_recent_kap_disclosures as _get_chart_kaps
+
+                chart_kap_events = _get_chart_kaps(ticker_filter=chart_ticker, limit=12) or []
+            except Exception:
+                chart_kap_events = []
+        fig_candle = create_candlestick_chart(
+            plot_df,
+            f"{chart_ticker}{plot_title_suffix}",
+            chart_comp_name,
+            kap_events=chart_kap_events,
+        )
         render_clean_plotly_chart(fig_candle, allow_zoom=True)
     else:
         st.warning(f"{chart_ticker} için canlı fiyat verisi alınamadı veya piyasa kapalı. Lütfen daha sonra tekrar deneyiniz.")
@@ -2799,6 +2817,60 @@ elif active_module == "Portföy Risk Simülatörü":
                         <b>Analist Strateji Notu:</b> Portföyünüz {sec_cnt} farklı sektöre dağılmış olup genel temel sağlık skoru 100 üzerinden <b>{comp_score:.1f}</b> seviyesindedir. Ağırlıklı piyasa duygu derecesi <b>{res_port.get('port_sentiment_label', 'Dengeli')}</b> ({res_port['weighted_sentiment']:+.2f}) olarak ölçülmüştür. Kelly optimizasyonuna göre yüksek sağlık puanına sahip hisselere sermaye kaydırılması riski minimize eder.
                     </div>
                     """, unsafe_allow_html=True)
+
+                    st.markdown("##### AI Portföy Doktoru (MG LLM Reçetesi)")
+                    if st.button(
+                        "AI Portföy Doktoru — Reçete Oluştur",
+                        key="btn_ai_portfolio_doctor",
+                        type="primary",
+                        help="Portföyünüzdeki ağırlık, sektör yoğunlaşması, ROE, Altman Z ve PPF fırsat maliyetini aktif LLM ile yorumlar",
+                    ):
+                        with st.spinner("AI Portföy Doktoru portföyünüzü inceliyor..."):
+                            try:
+                                from src.data_providers.macro_data import get_live_macro_snapshot as _get_doc_macro
+
+                                _doc_macro = _get_doc_macro()
+                                _doc_lines = [
+                                    f"Portföy Genel Sağlık Skoru: {comp_score:.1f}/100 | Sektör Sayısı: {sec_cnt} | Ağırlıklı Duygu: {res_port['weighted_sentiment']:+.2f}",
+                                    f"Canlı Makro Referans: Yıllık TÜFE=%{_doc_macro.get('cpi_annual_pct', 30.6):.1f} | Risksiz PPF=%{_doc_macro.get('ppf_annual_pct', 46.1):.1f}",
+                                    "Varlıklar:",
+                                ]
+                                for _h in res_port.get("holdings", res_port.get("holdings_breakdown", [])):
+                                    _t = _h["ticker"]
+                                    _w = _h.get("weight_pct", _h.get("current_weight", 0.0))
+                                    _sc = _h.get("stock_avg_score", _h.get("fundamental_score", 0.0))
+                                    _dup = calculate_dupont_model(_t) or {}
+                                    _alt = calculate_altman_z_score(_t, _dup) or {}
+                                    _doc_lines.append(
+                                        f"- {_t} ({_h['sector']}): Ağırlık=%{_w:.1f} | Sağlık={_sc:.1f}/100 | "
+                                        f"ROE=%{_dup.get('roe_pct', 0.0):.1f} | Altman Z={_alt.get('z_score', 0.0):.2f} ({_alt.get('zone', '-')}) | "
+                                        f"Kelly Önerisi: {reb_map.get(_t, {}).get('action', 'KORU')}"
+                                    )
+                                _doc_prompt = (
+                                    "Aşağıdaki doğrulanmış portföy özetine göre yatırımcıya 4 kısa başlıkta kurumsal Portföy Doktoru reçetesi yaz: "
+                                    "(1) Genel Sağlık & PPF Fırsat Maliyeti, (2) Sektör Yoğunlaşması & Risk, "
+                                    "(3) En Zayıf Halka (Bilanço/Altman Z), (4) Dengeleme Stratejisi (SPK YTD). "
+                                    "Bağlamda olmayan hiçbir sayı uydurma.\n\n" + "\n".join(_doc_lines)
+                                )
+                                _doc_engine = get_rag_engine(
+                                    provider=provider_choice,
+                                    model_name=active_model_name,
+                                    base_url=custom_base_url or LLMProviderHub.resolve_mg_llm_endpoint(),
+                                )
+                                _doc_answer = ""
+                                for _ev in _doc_engine.ask_stream(_doc_prompt):
+                                    if _ev.get("type") == "content":
+                                        _doc_answer += str(_ev.get("content") or "")
+                                st.session_state["ai_portfolio_doctor_report"] = _doc_answer.strip()
+                            except Exception as _doc_exc:
+                                st.error(f"AI Portföy Doktoru yanıt üretemedi: {_doc_exc}")
+                    if st.session_state.get("ai_portfolio_doctor_report"):
+                        st.markdown(
+                            f"""<div style="background:#161C15; border:1px solid #2D392A; border-left:4px solid #7FA665; border-radius:10px; padding:16px 18px; margin-top:8px;">
+                            {st.session_state["ai_portfolio_doctor_report"]}
+                            </div>""",
+                            unsafe_allow_html=True,
+                        )
             else:
                 st.info("Portföy simülatörünü çalıştırmak için lütfen sol menüden en az bir hisse ekleyiniz.")
 

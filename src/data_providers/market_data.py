@@ -228,10 +228,12 @@ def fetch_ticker_market_data(
 def create_candlestick_chart(
     df: pd.DataFrame,
     ticker: str,
-    company_name: str
+    company_name: str,
+    kap_events: Optional[list] = None,
 ) -> go.Figure:
     """
-    Fiyat mumları, hareketli ortalamalar ve işlem hacmini içeren interaktif Plotly grafiği üretir.
+    Fiyat mumları, hareketli ortalamalar, işlem hacmi ve isteğe bağlı sıfır-taşmalı
+    hover-only KAP olay pinlerini içeren interaktif Plotly grafiği üretir.
     """
     fig = make_subplots(
         rows=2,
@@ -287,6 +289,69 @@ def create_candlestick_chart(
             ),
             row=1, col=1
         )
+
+    # 2.5 Sıfır-Taşmalı KAP Olay Pinleri (Yalnızca zarif elmas işaretçi + hover kartı, metin etiketi YOK)
+    has_kap_pins = False
+    if kap_events and not df.empty and "High" in df.columns and "Close" in df.columns:
+        idx_naive = df.index.tz_localize(None) if getattr(df.index, "tz", None) is not None else df.index
+        close_pct = df["Close"].pct_change() * 100.0
+        pin_x, pin_y, pin_colors, pin_hovers = [], [], [], []
+        seen_days: Dict[Any, int] = {}
+
+        for ev in kap_events[:15]:
+            raw_dt = str(ev.get("time_str") or ev.get("Tarih") or ev.get("publish_date") or "").strip()
+            if not raw_dt:
+                continue
+            ev_dt = pd.to_datetime(raw_dt, dayfirst=True, errors="coerce")
+            if pd.isna(ev_dt):
+                continue
+            ev_day = ev_dt.normalize()
+            if ev_day < idx_naive.min().normalize() or ev_day > idx_naive.max().normalize():
+                continue
+            pos = int(np.argmin(np.abs((idx_naive.normalize() - ev_day).days)))
+            matched_x = df.index[pos]
+            stack_i = seen_days.get(matched_x, 0)
+            seen_days[matched_x] = stack_i + 1
+            base_high = float(df["High"].iloc[pos])
+            y_pin = base_high * (1.018 + 0.016 * stack_i)
+
+            sent = str(ev.get("sentiment") or ev.get("Etki") or "Nötr").lower()
+            p_col = "#7FA665" if "pozitif" in sent else ("#D96B52" if "negatif" in sent else "#D68C45")
+            cat_s = str(ev.get("category") or ev.get("Kategori") or "KAP")
+            sum_s = str(ev.get("summary") or ev.get("Başlık") or ev.get("title") or "KAP Bildirimi").strip()
+            if len(sum_s) > 95:
+                sum_s = sum_s[:92].rstrip() + "..."
+            day_ret = close_pct.iloc[pos]
+            ret_s = f"%{float(day_ret):+.2f}" if pd.notna(day_ret) else "—"
+
+            pin_x.append(matched_x)
+            pin_y.append(y_pin)
+            pin_colors.append(p_col)
+            pin_hovers.append(
+                f"<b>KAP · {cat_s}</b> ({raw_dt[:10]})<br>"
+                f"{sum_s}<br>"
+                f"Günlük Hisse Tepkisi: <b>{ret_s}</b>"
+            )
+
+        if pin_x:
+            has_kap_pins = True
+            fig.add_trace(
+                go.Scatter(
+                    x=pin_x,
+                    y=pin_y,
+                    mode="markers",
+                    name="KAP Olayları",
+                    marker=dict(
+                        symbol="diamond",
+                        size=9,
+                        color=pin_colors,
+                        line=dict(color="#F2EFE9", width=1.1),
+                    ),
+                    text=pin_hovers,
+                    hovertemplate="%{text}<extra></extra>",
+                ),
+                row=1, col=1,
+            )
 
     # 3. İşlem Hacmi (Volume)
     colors = [
@@ -369,5 +434,11 @@ def create_candlestick_chart(
             side="right"
         ),
     )
+
+    if has_kap_pins and not df.empty:
+        y_min = float(df["Low"].min())
+        y_max = float(df["High"].max())
+        pad_low = (y_max - y_min) * 0.04 if y_max > y_min else y_min * 0.02
+        fig.update_yaxes(range=[max(0.0, y_min - pad_low), y_max * 1.07], row=1, col=1)
 
     return fig
