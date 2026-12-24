@@ -653,7 +653,7 @@ def _query_openai_endpoint(base_url: str, model: str, api_key: str, cases: List[
     for c in cases:
         payload = {
             "model": model,
-            "temperature": 0.0,
+            "temperature": 0.1,
             "max_tokens": 600,
             "messages": [
                 {"role": "system", "content": sys_prompt},
