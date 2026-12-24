@@ -1274,7 +1274,7 @@ class FinancialRAGEngine:
         detected_funds = detect_fund_codes_from_text(question)
         q_norm_route = self._norm_tr(question)
 
-        # 0. Genel Açık Uçlu "Hangi hisseye / Hangi fona yatırım yapmalıyım / 5 tavsiye ver" SPK + Objektif Tarama Dalı
+        # 0. Genel Açık Uçlu "Hangi hisseye/fona yatırım yapmalıyım" & "Hangi hisseleri almamalıyım" SPK + Objektif Tarama Dalı
         is_open_recommendation = (
             not detected_tickers
             and not detected_funds
@@ -1283,11 +1283,16 @@ class FinancialRAGEngine:
                 for k in (
                     "hangi hisse", "hangi fon", "tavsiye ver", "öneriyorsun",
                     "yükselişe geçecek", "yatırım yapmalıyım", "ne almalıyım",
+                    "almamalı", "uzak dur", "en riskli", "en kötü", "zarar eden",
                 )
             )
         )
         if is_open_recommendation:
             wants_fund = "fon" in q_norm_route or "tefas" in q_norm_route
+            wants_avoid = any(
+                k in q_norm_route
+                for k in ("almamalı", "uzak dur", "en riskli", "en kötü", "zarar eden", "düşecek", "satmalı", "kaçınmalı")
+            )
             if wants_fund:
                 from src.ai.agents.fund_agent import FundQuantAgent
                 from src.data_providers.fund_data import TEFAS_FUND_CATALOG
@@ -1299,14 +1304,25 @@ class FinancialRAGEngine:
                         rows_f.append(pf)
                     except Exception:
                         continue
-                top_f = sorted(rows_f, key=lambda x: float(x.get("sharpe_ratio") or -99), reverse=True)[:5]
+                if wants_avoid:
+                    picked_f = sorted(rows_f, key=lambda x: float(x.get("sharpe_ratio") or 99))[:5]
+                    intro_f = (
+                        "SPK mevzuatı gereği kişisel 'alma/sat' tavsiyesi verilemez. "
+                        "Ancak canlı TEFAS veri setimizde **en düşük risk-ayarlı verimlilik (Sharpe Oranı)** ve **yüksek oynaklık/düşüş riski** nedeniyle "
+                        "temkinli yaklaşılması gereken 5 fonun objektif verisi aşağıdadır (YTD):\n"
+                    )
+                else:
+                    picked_f = sorted(rows_f, key=lambda x: float(x.get("sharpe_ratio") or -99), reverse=True)[:5]
+                    intro_f = (
+                        "SPK mevzuatı gereği kişisel yatırım tavsiyesi veya gelecekte yükselecek fon garantisi verilemez. "
+                        "Ancak canlı TEFAS veri setimizde **risk-ayarlı verimlilik (Sharpe Oranı)** ve **stopaj sonrası net getiri** açısından öne çıkan 5 fonun objektif özeti aşağıdadır (YTD):\n"
+                    )
                 tbl = [
-                    "SPK mevzuatı gereği kişisel yatırım tavsiyesi veya gelecekte yükselecek fon garantisi verilemez. "
-                    "Ancak canlı TEFAS veri setimizde **risk-ayarlı verimlilik (Sharpe Oranı)** ve **stopaj sonrası net getiri** açısından öne çıkan 5 fonun objektif özeti aşağıdadır (YTD):\n",
+                    intro_f,
                     "| Fon | Kategori | Stopaj | 1Y Net Getiri | Volatilite | Sharpe |",
                     "| :--- | :--- | :---: | :---: | :---: | :---: |",
                 ]
-                for pf in top_f:
+                for pf in picked_f:
                     tbl.append(
                         f"| **{pf['code']}** | {pf['category']} | %{pf['stopaj_pct']:.0f} | "
                         f"%{pf['net_after_stopaj_1y_pct']:.1f} | %{pf['volatility_pct']:.1f} | {pf['sharpe_ratio']:.2f} |"
@@ -1326,20 +1342,34 @@ class FinancialRAGEngine:
                     r_o = p_o.get("ratios") or {}
                     roe_o = r_o.get("roe_pct")
                     nm_o = r_o.get("net_margin_pct")
-                    if isinstance(roe_o, (int, float)) and 5.0 <= roe_o <= 80.0 and str(comp_o.get("accounting_standard", "")).upper() == "TMS29":
-                        rows_eq.append((sym_o, comp_o.get("company_name", sym_o), comp_o.get("sector", "-"), lp_o, float(roe_o), nm_o))
-                top_eq = sorted(rows_eq, key=lambda x: x[4], reverse=True)[:5]
+                    if isinstance(roe_o, (int, float)) and str(comp_o.get("accounting_standard", "")).upper() == "TMS29":
+                        if wants_avoid and -100.0 <= roe_o <= 5.0:
+                            rows_eq.append((sym_o, comp_o.get("company_name", sym_o), comp_o.get("sector", "-"), lp_o, float(roe_o), nm_o))
+                        elif not wants_avoid and 5.0 <= roe_o <= 80.0:
+                            rows_eq.append((sym_o, comp_o.get("company_name", sym_o), comp_o.get("sector", "-"), lp_o, float(roe_o), nm_o))
+                if wants_avoid:
+                    picked_eq = sorted(rows_eq, key=lambda x: x[4])[:5]
+                    intro_eq = (
+                        "SPK mevzuatı gereği kişisel 'alma/sat' tavsiyesi verilemez. "
+                        "Ancak **100/100 BIST 100 resmi KAP (TMS 29)** veri setimizde **negatif veya en zayıf reel özkaynak kârlılığı (ROE)** ve **marj baskısı** "
+                        "nedeniyle yüksek bilanço riski taşıyan 5 şirketin objektif verisi aşağıdadır (YTD):\n"
+                    )
+                else:
+                    picked_eq = sorted(rows_eq, key=lambda x: x[4], reverse=True)[:5]
+                    intro_eq = (
+                        "SPK mevzuatı gereği kişisel yatırım tavsiyesi veya gelecekte yükselecek hisse garantisi verilemez. "
+                        "Ancak **100/100 BIST 100 resmi KAP (TMS 29 enflasyondan arındırılmış)** veri setimizde **reel özkaynak kârlılığı (ROE)** ile öne çıkan 5 şirketin objektif verisi aşağıdadır (YTD):\n"
+                    )
                 tbl = [
-                    "SPK mevzuatı gereği kişisel yatırım tavsiyesi veya gelecekte yükselecek hisse garantisi verilemez. "
-                    "Ancak **100/100 BIST 100 resmi KAP (TMS 29 enflasyondan arındırılmış)** veri setimizde **reel özkaynak kârlılığı (ROE)** ile öne çıkan 5 şirketin objektif verisi aşağıdadır (YTD):\n",
+                    intro_eq,
                     "| Hisse | Şirket | Sektör | Dönem | TMS 29 Reel ROE | Net Marj |",
                     "| :--- | :--- | :--- | :---: | :---: | :---: |",
                 ]
-                for sym_o, cn_o, sec_o, lp_o, roe_o, nm_o in top_eq:
+                for sym_o, cn_o, sec_o, lp_o, roe_o, nm_o in picked_eq:
                     nm_str = f"%{float(nm_o):.1f}" if isinstance(nm_o, (int, float)) else "—"
                     tbl.append(f"| **{sym_o}** | {cn_o} | {sec_o} | {lp_o} | **%{roe_o:.1f}** | {nm_str} |")
                 tbl.append(
-                    "\nHerhangi bir hissenin canlı değerleme (F/K, PD/DD), 3 dönem trend ve pozisyon stratejisini görmek için doğrudan hisse adını sorabilir (ör. `ASELS hissesi hakkında yorum yap`) veya soldaki **BIST Tarayıcı (Screener)** ekranını kullanabilirsiniz."
+                    "\nHerhangi bir hissenin canlı değerleme (F/K, PD/DD), 3 dönem trend ve risk profilini görmek için doğrudan hisse adını sorabilir (ör. `PETKM şirketinin bilanço risk profilini değerlendir`) veya soldaki **BIST Tarayıcı (Screener)** ekranını kullanabilirsiniz."
                 )
                 ans_open = "\n".join(tbl)
             yield {"type": "content", "content": ans_open}
