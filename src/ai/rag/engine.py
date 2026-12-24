@@ -1818,6 +1818,7 @@ class FinancialRAGEngine:
         cleaned = re.sub(r"F/K\s*\([^)]{0,45}(?:Kuvvet|Kalite|Kaldıraç)[^)]{0,20}\)", "F/K (Fiyat/Kazanç)", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"PD/DD\s*\([^)]{0,55}(?:Para|Değişim|Duyarlıl)[^)]{0,20}\)", "PD/DD (Piyasa Değeri/Defter Değeri)", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"ROE\s*\(\s*K[aâ]r\s+Marj[ıi]\s*\)", "ROE (Özkaynak Kârlılığı)", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"BDDK\s*\([^)]{0,60}(?:Bilgisayar|Elektronik|Sanayi)[^)]{0,25}\)", "BDDK (Bankacılık Düzenleme ve Denetleme Kurumu)", cleaned, flags=re.IGNORECASE)
 
         # 1. Stop tokenlarından sonrasını kes
         for stop_tok in ("<|im_end|>", "<|endoftext|>", "<|im_start|>"):

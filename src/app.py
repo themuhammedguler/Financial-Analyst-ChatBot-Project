@@ -618,6 +618,32 @@ st.markdown("""
         padding-left: 1.5rem !important;
         padding-right: 1.5rem !important;
     }
+
+    /* DPO Geri Bildirim Butonları: Faydalı (Yeşil) & Eksik (Kırmızı) */
+    [class*="st-key-btn_fb_up_"] button {
+        background: rgba(127, 166, 101, 0.16) !important;
+        border: 1px solid #7FA665 !important;
+        color: #A8D08D !important;
+        font-weight: 600 !important;
+        border-radius: 10px !important;
+    }
+    [class*="st-key-btn_fb_up_"] button:hover:not(:disabled) {
+        background: rgba(127, 166, 101, 0.28) !important;
+        border-color: #9CC77E !important;
+        color: #F2EFE9 !important;
+    }
+    [class*="st-key-btn_fb_down_"] button {
+        background: rgba(217, 107, 82, 0.16) !important;
+        border: 1px solid #D96B52 !important;
+        color: #F29B87 !important;
+        font-weight: 600 !important;
+        border-radius: 10px !important;
+    }
+    [class*="st-key-btn_fb_down_"] button:hover:not(:disabled) {
+        background: rgba(217, 107, 82, 0.28) !important;
+        border-color: #E8826B !important;
+        color: #F2EFE9 !important;
+    }
     [data-testid="stBottom"] [data-testid="stRadio"] > div {
         background: #161C15 !important;
         border: 1px solid #2D392A !important;
@@ -1673,26 +1699,15 @@ if active_module == "AI Analist Terminali":
                                 </div>""",
                                 unsafe_allow_html=True
                             )
-                # Asistan mesajı için 'Notlarıma Kaydet've / DPO Geri Bildirim butonları
-                if msg.get("role") == "assistant":
+                # Asistan mesajı için sağa yaslı DPO Geri Bildirim butonları (yanıt üretilirken kilitli)
+                if msg.get("role") == "assistant" and not prompt_to_process:
                     msg_trace_id = msg.get("trace_id") or f"hist-{m_idx}"
-                    msg_ticker = msg.get("ticker") or (active_ticker if active_ticker != "BIST" else "BIST")
                     prev_user_q = (
                         st.session_state.messages[m_idx - 1]["content"]
                         if m_idx > 0 and st.session_state.messages[m_idx - 1].get("role") == "user"
                         else ""
                     )
-                    note_save_col1, fb_up_col, fb_down_col, _ = st.columns([1.4, 0.55, 0.55, 2.5])
-                    with note_save_col1:
-                        if st.button("Notlarıma Kaydet", key=f"btn_save_note_{m_idx}", help="Bu analizi kalıcı not defterinize ekler"):
-                            _, clean_note_text = parse_cot_response(msg["content"])
-                            add_saved_note(
-                                ticker=msg_ticker,
-                                title=f"{msg_ticker} Analist Değerlendirmesi",
-                                content=clean_note_text or msg["content"]
-                            )
-                            st.toast(f"{msg_ticker} analist değerlendirmesi kalıcı not defterinize kaydedildi!")
-                            st.rerun()
+                    _, fb_up_col, fb_down_col = st.columns([7.4, 1.3, 1.3])
                     voted_state = msg.get("feedback_vote")
                     with fb_up_col:
                         up_label = "Faydalı (Kaydedildi)" if voted_state == 1 else "Faydalı"
@@ -1700,6 +1715,7 @@ if active_module == "AI Analist Terminali":
                             up_label,
                             key=f"btn_fb_up_{m_idx}",
                             disabled=voted_state is not None,
+                            use_container_width=True,
                             help="Yanıt faydalıydı (DPO eğitim havuzuna pozitif sinyal ekler)",
                         ):
                             record_user_feedback(
@@ -1719,6 +1735,7 @@ if active_module == "AI Analist Terminali":
                             down_label,
                             key=f"btn_fb_down_{m_idx}",
                             disabled=voted_state is not None,
+                            use_container_width=True,
                             help="Yanıtta eksiklik/hata var (DPO iyileştirme havuzuna kaydeder)",
                         ):
                             record_user_feedback(
