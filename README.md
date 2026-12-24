@@ -221,57 +221,29 @@ python -m uvicorn src.services.api.server:app --host 0.0.0.0 --port 8000
 
 ---
 
-## 🧠 Kendi Modelimiz & Yerel ve Colab Pro LLM Mimarisi
+## Kendi Modelimiz & Hibrit LLM Mimarisi (MG LLM v3.1)
 
-Sadece harici bir API sağlayıcısına (Google Gemini vb.) bağımlı kalmak yerine, projeyi **kendi açık kaynaklı yapay zeka modelini eğitebilen, yerel sunucularda (Ollama) sıfır API maliyeti ve KVKK uyumluluğuyla çalıştırabilen veya Google Colab Pro GPU'ları üzerinde fine-tune edip canlı FastAPI/vLLM uç noktası olarak bağlayabilen** kurumsal bir mimariye yükselttik.
+Sadece harici bir API sağlayıcısına bağımlı kalmak yerine, projeyi **kendi açık kaynaklı finansal modelini (MG LLM v3.1) Colab Pro L4 üzerinde eğiten, 40 vakalık CFA Blue/Green terfi kapısından geçiren ve Modal Serverless L4 (vLLM) üzerinde sıfır bekleme maliyetiyle canlı sunan** kurumsal bir mimariye yükselttik. Tüm sağlayıcılar `src/core/llm_provider.py` (`LLMProviderHub`) üzerinden tek bir arayüzle yönetilir.
 
-```mermaid
-flowchart LR
-    subgraph DatasetPrep ["1. Finansal Veri Seti"]
-        D1["📊 BIST 100 KAP & Bilanço"] --> D2["⚙️ scripts/training/generate_bist_finetune_dataset.py"]
-        D2 --> D3["📄 data/finetune_bist_dataset.jsonl (500 Çift)"]
-        D2 --> D4["📄 data/finetune_bist_sharegpt.jsonl"]
-    end
-
-    subgraph ColabFineTune ["2. Colab Pro QLoRA Fine-Tuning"]
-        D3 --> C1["🚀 notebooks/BIST_Finans_LLM_Colab_FineTuning.ipynb"]
-        C1 --> C2["🦙 Qwen 2.5 7B / Llama 3.1 8B + Unsloth (4-bit)"]
-        C2 --> C3["💾 LoRA Ağırlıkları / GGUF Export"]
-        C2 --> C4["🌐 FastAPI + ngrok Canlı İnferans Sunucusu"]
-    end
-
-    subgraph InferenceHub ["3. LLM Hub & Hibrit RAG"]
-        M1["☁️ Google Gemini 3.5 Flash"]
-        M2["💻 Yerel Ollama (localhost:11434)"]
-        C4 --> M3["🚀 Colab Pro GPU / vLLM (ngrok)"]
-        M1 & M2 & M3 --> HUB["src/llm_provider.py (LLMProviderHub)"]
-        HUB --> APP["💼 Streamlit Arayüzü & RAG Motoru"]
-    end
-```
+<p align="center">
+  <img src="assets/mg_llm_v3_architecture.png" alt="MG LLM v3.1 Fine-Tuning ve Modal Serverless L4 Mimarisi" width="100%" />
+</p>
 
 ### 3 Farklı Çalıştırma Modu
 
-| Çalıştırma Modu | Sağlayıcı | Altyapı | Avantajları & Kullanım Alanı |
-| :--- | :---: | :---: | :--- |
-| **☁️ Bulut Gemini (Varsayılan)** | `gemini` | Google AI Studio | Hızlı kurulum, sıfır donanım ihtiyacı, streaming hız rekoru. |
-| **💻 Yerel Ollama (On-Premise)** | `ollama` | `localhost:11434` | **Sıfır API maliyeti**, şirket içi gizlilik (KVKK/GDPR uyumlu), internetsiz hava boşluklu (air-gapped) çalışma. |
-| **🚀 Colab Pro GPU (Fine-Tuned)** | `colab` | Google Colab Pro (A100/L4/T4) + ngrok / vLLM | BIST finansal jargonu ve KAP dipnotlarına özel 500 talimatla eğitilmiş **kendi modelimiz**, canlı OpenAI uyumlu REST uç noktası. |
+| Çalıştırma Modu | Sağlayıcı | Altyapı | Avantajları ve Kullanım Alanı |
+| :--- | :---: | :--- | :--- |
+| **MG LLM v3.1 Bulut (Varsayılan)** | `mg_llm` | Modal Serverless L4 (`vLLM` + LoRA) | 100/100 BIST KAP ve 602 Gemma 4 örneğiyle eğitilmiş kendi modelimiz; boştayken `$0` maliyet, Prefix Caching ve OpenAI uyumlu API. |
+| **Bulut Gemini (Yedek / Hızlı)** | `gemini` | Google AI Studio | Sıfır soğuk başlatma süresi, yüksek streaming hızı ve ikincil yedekleme hattı. |
+| **Yerel Ollama (On-Premise)** | `ollama` | `localhost:11434` | Sıfır API maliyeti, kurum içi veri gizliliği (KVKK uyumlu) ve çevrimdışı (air-gapped) çalışma. |
 
-### 🚀 Google Colab Pro Fine-Tuning Nasıl Çalıştırılır?
+### MG LLM v3.1 Eğitim ve Canlıya Alma Akışı
 
-1. **Jupyter Notebook'u Açın:** `notebooks/BIST_Finans_LLM_Colab_FineTuning.ipynb` dosyasını [Google Colab](https://colab.research.google.com)'a yükleyin.
-2. **GPU Seçin:** Çalışma Zamanı > Çalışma zamanı türünü değiştir > **T4, L4 veya A100 GPU** seçin.
-3. **Veri Kümesini Yükleyin:** `data/finetune_bist_dataset.jsonl` dosyasını Colab sol panelindeki dosya alanına yükleyin.
-4. **Hücreleri Sırasıyla Çalıştırın:**
-   - Unsloth ve bağımlılıkların kurulumu (~1 dk).
-   - Qwen 2.5 7B (veya Llama 3.1 8B) 4-bit modelinin yüklenmesi.
-   - QLoRA (Rank=16, Alpha=16) ile ~8 dakikalık eğitim.
-   - Önce/sonra finansal muhakeme testi.
-   - Son hücredeki **FastAPI + ngrok** canlı inferans sunucusunu başlatın.
-5. **ChatBot Terminaline Bağlayın:**
-   - ngrok çıktısındaki genel URL'yi kopyalayın (örn: `https://xyz-123.ngrok-free.app/v1`).
-   - ChatBot web arayüzünde kenar çubuğundaki **🚀 Colab Pro GPU** sekmesini seçin.
-   - ngrok URL'sini yapıştırıp **"📡 Sunucu Bağlantısını Test Et"** butonuna tıklayın. Tebrikler, RAG motorunuz artık kendi eğittiğiniz modelle çalışıyor!
+1. **Veri Damıtma (Teacher Distillation):** `scripts/training/distill_mg_llm_teacher_dataset.py` ile 100/100 BIST KAP bilançosundan `0-ungrounded` filtreli 602 eğitim örneği (`540` Train / `62` Val / `602` DPO) üretilir.
+2. **Colab Pro L4 Eğitimi:** `notebooks/MG_LLM_v3_Qwen3_8B_Colab_Training.ipynb` defteri Google Colab L4 GPU üzerinde `Qwen/Qwen3-8B` (`bfloat16`, Saf HF PEFT LoRA, `enable_thinking=False`) ile çalıştırılır.
+3. **Blue/Green Terfi Kapısı:** `scripts/eval/eval_mg_llm_blue_green.py` ile 40 vakalık kurumsal CFA sınavı (sayısal sadakat, çelişki denetimi, reddetme ve şirket sızıntısı) otomatik doğrulanır.
+4. **Modal Serverless L4 Dağıtımı:** `scripts/training/upload_lora_to_modal.py --deploy` komutu LoRA ağırlıklarını `mg-llm-weights` Volume'üne yükler ve `deploy/modal_vllm_server.py` vLLM sunucusunu canlıya alır.
+5. **Canlı DPO Flywheel (v3.2):** Arayüzdeki tek seferlik `Faydalı` / `Eksik` geri bildirimleri `scripts/training/export_live_dpo_flywheel.py` ile bir sonraki nesil eğitim verisine dönüştürülür.
 
 ---
 
