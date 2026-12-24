@@ -1628,17 +1628,21 @@ if active_module == "AI Analist Terminali":
                 help="Sohbet geçmişini temizler ve yeni bir analiz başlatır",
             ):
                 st.session_state.messages = []
+                st.session_state["pending_chat_prompt"] = None
                 st.rerun()
 
-    prompt_to_process = selected_quick_prompt if selected_quick_prompt else user_input
+    incoming_prompt = selected_quick_prompt if selected_quick_prompt else user_input
 
-    # Yeni soru gönderildiği anda beklemeden doğrudan listeye ekle
-    if prompt_to_process:
+    # Yeni soru gönderildiği anda kalıcı pending kuyruğuna al (ara buton tıklamalarında asla kaybolmaz)
+    if incoming_prompt:
+        st.session_state["pending_chat_prompt"] = incoming_prompt
         st.session_state.messages.append({
             "role": "user",
-            "content": prompt_to_process,
+            "content": incoming_prompt,
             "model_label": active_chat_model_label,
         })
+
+    prompt_to_process = st.session_state.get("pending_chat_prompt")
 
     # --- GEÇMİŞ VE YENİ MESAJLARI KONTEYNER İÇİNDE RENDER ET ---
     with chat_container:
@@ -1942,6 +1946,7 @@ if active_module == "AI Analist Terminali":
                     "model_label": active_chat_model_label,
                     "trace_id": live_trace_id,
                 })
+                st.session_state["pending_chat_prompt"] = None
 
             st.rerun()
 
