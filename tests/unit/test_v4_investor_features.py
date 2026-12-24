@@ -142,3 +142,34 @@ def test_triple_peer_duel_scoreboard_chart_and_llm_prompt():
     assert "BIMAS vs MGROS vs SOKM" in prompt
     assert "SPK YTD" in prompt
     assert "19.4" in prompt
+
+
+def test_one_page_equity_research_pdf_is_valid_single_page():
+    """1-Sayfalık Equity Research PDF geçerli %PDF-1.4, tek sayfa (/Count 1) ve okunabilir olmalıdır."""
+    import io
+
+    from pypdf import PdfReader
+
+    from src.reporting.committee_pdf import generate_one_page_research_pdf_bytes
+
+    pdf_bytes = generate_one_page_research_pdf_bytes(
+        ticker="ASELS",
+        company_name="Aselsan Elektronik Sanayi ve Ticaret A.Ş.",
+        market_data={"current_price": 349.0, "change_pct": 1.85, "market_cap_str": "1.59 Trilyon TL", "pe_ratio": 18.5, "pb_ratio": 2.65, "rsi_14": 58.2},
+        kap_events=[
+            {
+                "time_str": "20.12.2026 18:10",
+                "category": "Özel Durum Açıklaması",
+                "summary": "Yeni Savunma Elektronikleri Sözleşmesi İmzalanması",
+            }
+        ],
+        analyst_summary="ASELS TMS 29 enflasyon muhasebesi altında güçlü ihracat ve marj genişlemesi sergilemektedir.",
+    )
+    assert pdf_bytes.startswith(b"%PDF-1.4")
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    assert len(reader.pages) == 1
+    extracted = reader.pages[0].extract_text() or ""
+    assert "ASELS" in extracted
+    assert "DUPONT" in extracted.upper()
+    assert "Savunma Elektronikleri" in extracted
+    assert "SPK Uyarisi" in extracted

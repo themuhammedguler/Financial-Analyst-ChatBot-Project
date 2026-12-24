@@ -381,3 +381,162 @@ def generate_committee_html_bulletin(
   </section>
 </body>
 </html>"""
+
+
+def generate_one_page_research_pdf_bytes(
+    ticker: str,
+    company_name: str,
+    market_data: Optional[Dict[str, Any]] = None,
+    kap_events: Optional[List[Dict[str, Any]]] = None,
+    analyst_summary: Optional[str] = None,
+    report: Optional[FundamentalReport] = None,
+    pe_override: Optional[float] = None,
+    pb_override: Optional[float] = None,
+) -> bytes:
+    """Seçili hisse için tek sayfalık (A4, /Count 1) aracı kurum formatında Equity Research PDF'i üretir.
+
+    İçerik:
+    - Fiyat & Değerleme Çarpanları (Fiyat, Değişim, Piyasa Değeri, F/K, PD/DD, RSI)
+    - 3 Dönem Resmi KAP Trendi (2024–2026, TMS 29 / BDDK)
+    - DuPont 3-Aşamalı ROE & Altman Z-Skoru + Canlı Makro Referans
+    - Son Canlı KAP Özel Durum Bildirimleri (en güncel 3 başlık)
+    - MG LLM v3.1 Analist Özeti & SPK YTD Yasal Uyarısı
+    """
+    sym = (ticker or "BIST").upper().replace(".IS", "").strip()
+    cname = company_name or (report.company_name if report else sym)
+    mkt = market_data or {}
+    dup = calculate_dupont_model(sym) or {}
+    alt = calculate_altman_z_score(sym, dup) or {}
+    xray = build_multi_period_xray(sym) or {}
+    macro = get_live_macro_snapshot() or {}
+    acct_std = str(xray.get("accounting_standard") or dup.get("accounting_standard") or "TMS29").upper()
+    now_str = datetime.now().strftime("%d.%m.%Y %H:%M")
+
+    price = mkt.get("current_price")
+    chg = mkt.get("change_pct")
+    mcap = mkt.get("market_cap_str") or "N/A"
+    pe_val = mkt.get("pe_ratio") or pe_override
+    pb_val = mkt.get("pb_ratio") or pb_override
+    rsi_val = mkt.get("rsi_14")
+
+    price_s = f"{float(price):.2f} TL ({float(chg):+.2f}%)" if isinstance(price, (int, float)) and isinstance(chg, (int, float)) else (f"{float(price):.2f} TL" if isinstance(price, (int, float)) else "N/A")
+    pe_s = f"{float(pe_val):.2f}x" if isinstance(pe_val, (int, float)) else "N/A"
+    pb_s = f"{float(pb_val):.2f}x" if isinstance(pb_val, (int, float)) else "N/A"
+    rsi_s = f"{float(rsi_val):.1f}" if isinstance(rsi_val, (int, float)) else "N/A"
+
+    lines: List[str] = [
+        f"## 1. PIYASA & DEGERLEME OZETI ({sym} - {cname})",
+        f"Son Fiyat: {price_s}  |  Piyasa Degeri: {mcap}  |  Muhasebe: {acct_std}",
+        f"F/K: {pe_s}  |  PD/DD: {pb_s}  |  RSI(14): {rsi_s}  |  Makro: TUFE %{macro.get('cpi_annual_pct', 28.0):.1f} / PPF %{macro.get('ppf_annual_yield_pct', 46.1):.1f}",
+        "---",
+        "## 2. 3 DONEM RESMI KAP TRENDI (2024 - 2026)",
+    ]
+
+    periods = (xray.get("periods") or [])[-3:]
+    if periods:
+        for p in periods:
+            pk = p.get("period_key", "-")
+            rev = p.get("revenue_mlr")
+            ni = p.get("net_income_mlr")
+            nm = p.get("net_margin_pct")
+            eq = p.get("equity_mlr")
+            rev_s = f"{float(rev):.1f} Mlr TL" if isinstance(rev, (int, float)) else "-"
+            ni_s = f"{float(ni):.1f} Mlr TL" if isinstance(ni, (int, float)) else "-"
+            nm_s = f"%{float(nm):.1f}" if isinstance(nm, (int, float)) else "-"
+            eq_s = f"{float(eq):.1f} Mlr TL" if isinstance(eq, (int, float)) else "-"
+            lines.append(f"* {pk}: Hasilat {rev_s} | Net Kar {ni_s} | Net Marj {nm_s} | Ozkaynak {eq_s}")
+    else:
+        lines.append("* Cok donemli KAP XBRL verisi bu hisse icin arsivleniyor.")
+
+    lines.extend([
+        "---",
+        "## 3. DUPONT 3-ASAMALI ROE & ALTMAN Z-SKORU",
+        f"DuPont ROE ({acct_std}): %{float(dup.get('roe_pct', 0.0)):.1f}  =  Net Marj %{float(dup.get('net_profit_margin_pct', 0.0)):.1f} x Aktif Devir {float(dup.get('asset_turnover', 0.0)):.2f}x x Kaldirac {float(dup.get('equity_multiplier', 1.0)):.2f}x",
+        f"Altman Z-Skoru: {float(alt.get('z_score', 0.0)):.2f} ({alt.get('zone', '-')})  |  Ana Surucu: {dup.get('driver', '-')}",
+        "---",
+        "## 4. SON CANLI KAP OZEL DURUM BILDIRIMLERI",
+    ])
+
+    valid_kap = [e for e in (kap_events or []) if isinstance(e, dict)][:3]
+    if valid_kap:
+        for ev in valid_kap:
+            t_str = str(ev.get("time_str") or ev.get("date") or "-")[:16]
+            cat = str(ev.get("category") or "KAP")
+            summ = str(ev.get("summary") or ev.get("title") or cat).strip()
+            lines.append(f"* [{t_str}] {cat}: {summ[:125]}")
+    else:
+        lines.append("* Son donemde one cikan ozel durum bildirimi kaydi bulunamadi.")
+
+    lines.extend([
+        "---",
+        "## 5. MG LLM v3.1 ANALIST OZETI & YATIRIM TEZI",
+    ])
+
+    summary_text = (analyst_summary or "").strip()
+    if not summary_text and report is not None:
+        summary_text = (report.fundamental_summary or "").strip()
+    if not summary_text:
+        summary_text = (
+            f"{sym} ({cname}), {acct_std} muhasebe standardi kapsaminda %{float(dup.get('roe_pct', 0.0)):.1f} DuPont ROE "
+            f"ve {float(alt.get('z_score', 0.0)):.2f} Altman Z-Skoru ({alt.get('zone', '-')}) ile izlenmektedir."
+        )
+    # Tek sayfaya temiz sığması için özeti ~520 karakterle sınırla
+    if len(summary_text) > 520:
+        summary_text = summary_text[:517].rsplit(" ", 1)[0] + "..."
+    lines.append(summary_text)
+
+    # Tek sayfalık Sanzo Wada #268 antetli %PDF-1.4 binary üretimi
+    stream_ops: List[str] = [
+        "0.09 0.13 0.09 rg",
+        "0 778 595 64 re f",
+        "0.73 0.44 0.15 rg",
+        "0 775 595 3 re f",
+        "1 1 1 rg",
+        f"BT /F2 13 Tf 38 814 Td (MG BIST EQUITY RESEARCH | 1-SAYFA ARASTIRMA RAPORU) Tj ET",
+        f"BT /F1 9 Tf 38 792 Td ({_pdf_safe(sym + ' - ' + cname + '  |  ' + acct_std + '  |  ' + now_str)}) Tj ET",
+        "0.12 0.16 0.20 rg",
+    ]
+    y = 754.0
+    for raw_ln in lines:
+        if y < 50:
+            break
+        if raw_ln.startswith("## "):
+            stream_ops.append("0.68 0.39 0.12 rg")
+            stream_ops.append(f"BT /F2 10.5 Tf 38 {y:.1f} Td ({_pdf_safe(raw_ln[3:])}) Tj ET")
+            stream_ops.append("0.12 0.16 0.20 rg")
+            y -= 16.5
+        elif raw_ln.startswith("---"):
+            stream_ops.append(f"0.84 0.86 0.84 RG 0.5 w 38 {y + 5:.1f} m 557 {y + 5:.1f} l S")
+            y -= 10.0
+        else:
+            for sub in _wrap_lines(raw_ln, max_chars=92):
+                if y < 50:
+                    break
+                stream_ops.append(f"BT /F1 9 Tf 38 {y:.1f} Td ({_pdf_safe(sub)}) Tj ET")
+                y -= 12.8
+
+    stream_ops.append("0.42 0.46 0.44 rg")
+    stream_ops.append("BT /F1 7.5 Tf 38 26 Td (SPK Uyarisi: Bu rapor bilgilendirme amaclidir; yatirim tavsiyesi degildir (YTD). Kaynak: KAP XBRL & MG LLM v3.1) Tj ET")
+    stream_bytes = ("\n".join(stream_ops) + "\n").encode("ascii", errors="replace")
+
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [5 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n",
+        b"5 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>\nendobj\n",
+        f"6 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii") + stream_bytes + b"endstream\nendobj\n",
+    ]
+
+    header = b"%PDF-1.4\n"
+    body = bytearray(header)
+    offsets = [0]
+    for obj in objects:
+        offsets.append(len(body))
+        body.extend(obj)
+    xref_pos = len(body)
+    body.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode("ascii"))
+    for off in offsets[1:]:
+        body.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    body.extend(f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii"))
+    return bytes(body)

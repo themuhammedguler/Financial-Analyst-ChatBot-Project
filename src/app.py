@@ -127,7 +127,11 @@ _sync_hot_reloaded_modules()
 from src.data_providers.kap_downloader import BIST_100_COMPANIES
 from src.services.api.schemas import FundamentalReport
 from src.data_providers.market_data import fetch_ticker_market_data, create_candlestick_chart
-from src.reporting.committee_pdf import generate_committee_pdf_bytes, generate_committee_html_bulletin
+from src.reporting.committee_pdf import (
+    generate_committee_html_bulletin,
+    generate_committee_pdf_bytes,
+    generate_one_page_research_pdf_bytes,
+)
 from src.services.api.forecaster_bridge import get_bidirectional_forecaster_signal
 from src.core.auth import (
     authenticate_user,
@@ -2056,11 +2060,74 @@ elif active_module == "Fiyat & Mum Grafiği":
         ch_pct = m_info.get("change_pct") or 0.0
         delta_str = f"{ch_val:+.2f} TL ({ch_pct:+.2f}%)"
 
+        fb_pe, fb_pb = _resolve_multiples_lazy(chart_ticker)
+
+        # --- 1-SAYFALIK KURUMSAL ARAŞTIRMA RAPORU (PDF) AKSİYON ŞERİDİ ---
+        _comp_meta = BIST_100_COMPANIES.get(chart_ticker, {})
+        _comp_name = _comp_meta.get("name", chart_ticker)
+        _comp_sector = _comp_meta.get("sector", "BIST 100")
+        _kap_ev_for_pdf = []
+        try:
+            _kap_ev_for_pdf = get_cached_kap_disclosures(ticker_filter=chart_ticker, limit=5) or []
+        except Exception:
+            _kap_ev_for_pdf = []
+        _latest_llm_note = ""
+        for _msg in reversed(st.session_state.get("messages", [])):
+            if _msg.get("role") == "assistant" and chart_ticker in str(_msg.get("content", "")).upper():
+                _latest_llm_note = str(_msg.get("content", "")).strip()
+                break
+        _rep_for_pdf = None
+        _rf_pdf = REPORTS_DIR / f"{chart_ticker}_latest.json"
+        if _rf_pdf.exists():
+            try:
+                _rep_for_pdf = FundamentalReport(**json.loads(_rf_pdf.read_text(encoding="utf-8")))
+            except Exception:
+                _rep_for_pdf = None
+        _one_page_pdf_bytes = generate_one_page_research_pdf_bytes(
+            ticker=chart_ticker,
+            company_name=_comp_name,
+            market_data=m_info,
+            kap_events=_kap_ev_for_pdf,
+            analyst_summary=_latest_llm_note or None,
+            report=_rep_for_pdf,
+            pe_override=fb_pe,
+            pb_override=fb_pb,
+        )
+
+        bar_left, bar_right = st.columns([3.2, 1.35])
+        with bar_left:
+            st.markdown(
+                f"""
+                <div style="background:#161C15; border:1px solid #2D392A; border-left:4px solid #D68C45;
+                    border-radius:10px; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                    <div>
+                        <span style="font-size:1.05rem; font-weight:800; color:#F2EFE9;">{chart_ticker}</span>
+                        <span style="font-size:0.86rem; color:#CFCAC0; margin-left:8px;">{_comp_name}</span>
+                    </div>
+                    <span style="font-size:0.74rem; font-weight:700; color:#D68C45; background:rgba(187,113,37,0.16);
+                        border:1px solid rgba(187,113,37,0.45); padding:2px 10px; border-radius:999px; white-space:nowrap;">
+                        {_comp_sector}
+                    </span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        with bar_right:
+            st.download_button(
+                label=f"{chart_ticker} 1-Sayfa PDF Raporu",
+                data=_one_page_pdf_bytes,
+                file_name=f"MG_Equity_Research_{chart_ticker}_{datetime.now().strftime('%Y%m%d')}.pdf",
+                mime="application/pdf",
+                key=f"btn_dl_one_page_research_pdf_{chart_ticker}",
+                type="primary",
+                use_container_width=True,
+                help="Fiyat, F/K-PD/DD, 3 dönem KAP trendi, DuPont, Altman Z, son KAP bildirimleri ve MG LLM özeti — tek sayfa A4 PDF",
+            )
+
         m_col1, m_col2, m_col3, m_col4 = st.columns(4)
         m_col1.metric("Son Kapanış Fiyatı", f"{m_info.get('current_price', 0.0):.2f} TL", delta=delta_str)
         m_col2.metric("Piyasa Değeri", m_info.get("market_cap_str", "N/A"), help="Şirketin güncel BIST piyasa değeri")
 
-        fb_pe, fb_pb = _resolve_multiples_lazy(chart_ticker)
         pe_v = f"{m_info['pe_ratio']:.2f}x" if m_info.get("pe_ratio") else f"{fb_pe:.2f}x"
         pb_v = f"{m_info['pb_ratio']:.2f}x" if m_info.get("pb_ratio") else f"{fb_pb:.2f}x"
         m_col3.metric("F/K & PD/DD", f"{pe_v} / {pb_v}", help="Fiyat/Kazanç ve Piyasa Değeri/Defter Değeri rasyoları")
