@@ -12,7 +12,7 @@
 [![Vector Store](https://img.shields.io/badge/FTS5%20%2B%20FAISS%20%2B%20BM25-Hybrid%20RAG-BCE4E5)](src/ai/rag/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20ControlCenter%20Contract-009688?logo=fastapi&logoColor=white)](src/services/api/server.py)
 [![CI](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-201%2B%20Passing%20(incl.%20AppTest%20UI)-success?logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-204%20Passing%20(incl.%20AppTest%20UI)-success?logo=pytest&logoColor=white)](tests/)
 [![Design](https://img.shields.io/badge/UI%20Palette-Sanzo%20Wada%20%23268-253122)](src/ui/theme.py)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -97,9 +97,9 @@ flowchart TD
 ```text
 Financial-Analyst-ChatBot-Project/
 ├── app.py                                # Kök giriş noktası (HF Spaces / yerel çalıştırma)
-├── assets/                               # Tüm statik medya (hero.svg, chatbot_avatar.png)
-├── data/                                 # KAP XBRL Master, PDF arşiv & SFT/DPO veri setleri
-├── reports/                              # 97+ BIST 100 *_latest.json raporu & health_snapshot.json
+├── assets/                               # Statik medya (bist_analyst_hero.svg, chatbot_avatar.png, mg_llm_v3_architecture.png)
+├── data/                                 # 100/100 KAP XBRL Master, PDF arşiv & 602 örneklik MG LLM v3.1 SFT/DPO veri seti
+├── reports/                              # 100/100 BIST 100 *_latest.json raporu, mg_llm_v3_1_live_benchmark.json & health_snapshot.json
 ├── vectorstore/                          # FAISS & FTS5 hibrit indeksleri
 ├── deploy/                               # Modal Serverless L4 vLLM sunucu & GPU Dockerfile
 ├── src/
@@ -262,37 +262,33 @@ https://financial-analyst-chatbot-project.streamlit.app/?ticker=AKBNK
 
 ---
 
-## 🛡️ RAG Kalite ve Halüsinasyon Benchmark Karnesi
+## Kalite, Halüsinasyon Savunması ve Canlı Benchmark Karnesi
 
-Sistem, **Ragas** ve **TruLens** endüstriyel metrikleri baz alınarak tuzak sorular, yanıltıcı dipnotlar ve karmaşık bilançolar üzerinde test edilmiştir:
+Sistem hem Colab Pro L4 üzerinde offline **Blue/Green Terfi Kapısı** hem de canlı **Modal Serverless L4** üretim uç noktası üzerinde 40 vakalık kurumsal CFA sınavı (`scripts/eval/eval_mg_llm_blue_green.py`) ile doğrulanmıştır:
 
 | Metrik | Skor | Açıklama |
 | :--- | :---: | :--- |
-| **Sadakat (Faithfulness)** | **%85.1** | Cevaplardaki iddiaların KAP kaynaklarında bulunma doğruluğu |
-| **Tuzak Soru Savunması** | **%100.0** | Olmayan verilerde (*"THY uzay turizmi kârı"* vb.) halüsinasyonu engelleme |
-| **Bağlam İsabeti (Context Relevance)** | **%88.5** | Getirilen dipnotların soruyla doğrudan örtüşme yüzdesi |
-| **Birim Test Başarısı** | **25 / 25 (%100)** | Deep-linking, şemalar, API uç noktaları ve filtreleme testleri |
+| **CFA Blue/Green Terfi Kapısı (40 Vaka)** | **%92.5 (37/40)** | 100/100 BIST bilançoları, 3 dönem trend, rakip kıyaslama ve TMS 29 testleri |
+| **Canlı Modal L4 Üretim Benchmarkı** | **%90.0 (36/40)** | Uçtan uca canlı vLLM sunucusu (`reports/mg_llm_v3_1_live_benchmark.json`) |
+| **Tuzak Soru & Reddetme Savunması** | **%100.0** | Olmayan yıl/hedef sorularında uydurma rakam üretimini kesin reddetme |
+| **Şirket Sızıntısız & Çelişkisiz Yanıt** | **%100.0** | Farklı hisse verisi karıştırmama ve TMS 29 / nominal iç tutarlılık |
+| **Otomatik Test Paketi** | **204 / 204 (%100)** | `tests/unit/`, `tests/integration/` ve 11/11 ekran `AppTest` UI testleri |
 
 ---
 
-## 🧪 Testleri Çalıştırma
+## Testleri Çalıştırma
 
-Tüm entegrasyon, Pydantic şema doğrulaması, canlı piyasa grafikleri, portföy simülatörü ve DuPont/Altman testlerini çalıştırmak için:
+Tüm birim, entegrasyon, FastAPI/ControlCenter sözleşme, grafik pin ve Streamlit `AppTest` UI testlerini çalıştırmak için:
 
 ```bash
 pytest tests/ -v
 ```
 
-```
-collected 75 items
-tests/test_dividends_macro_storage.py .......... [ 14%]
-tests/test_features.py ......................... [ 26%]
-tests/test_heatmap_screener_surprise.py ........ [ 34%]
-tests/test_integration.py ...................... [ 70%]
-tests/test_llm_provider_and_dataset.py ......... [ 81%]
-tests/test_parser_and_ingestion.py ............. [ 89%]
-tests/test_portfolio_dupont.py ................ [100%]
-======================= 75 passed, 1 warning in 101s =======================
+```text
+tests/unit/         -> Saf finansal motor, KAP XBRL, DuPont, RAG & v4 yatırımcı özellikleri
+tests/integration/  -> FastAPI REST, ControlCenter sağlık sözleşmesi, MLOps & veri hattı
+tests/ui/           -> 11/11 ekran Streamlit AppTest & sıfır-taşmalı Plotly grafik testleri
+======================= 204 tests collected (CI 4/4 Green) =======================
 ```
 
 ---

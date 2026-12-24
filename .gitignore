@@ -212,9 +212,13 @@ vectorstore/*backup*/
 # Per-client private model & server URL settings and local SQLite WAL databases
 user_data/client_model_prefs.json
 user_data/model_settings.json
+user_data/watchlist.json
 user_data/*.db
 user_data/*.db-wal
 user_data/*.db-shm
+
+# Teacher distillation local resume cache
+data/mg_llm_v3/_teacher_cache.jsonl
 
 # KAP raw PDF cold archive cache and SQLite FTS5 artifacts (distributed via GitHub Releases)
 data/kap_cache/
