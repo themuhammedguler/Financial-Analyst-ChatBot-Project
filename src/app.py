@@ -1693,8 +1693,15 @@ if active_module == "AI Analist Terminali":
                             )
                             st.toast(f"{msg_ticker} analist değerlendirmesi kalıcı not defterinize kaydedildi!")
                             st.rerun()
+                    voted_state = msg.get("feedback_vote")
                     with fb_up_col:
-                        if st.button("Faydalı", key=f"btn_fb_up_{m_idx}", help="Yanıt faydalıydı (DPO eğitim havuzuna pozitif sinyal ekler)"):
+                        up_label = "Faydalı (Kaydedildi)" if voted_state == 1 else "Faydalı"
+                        if st.button(
+                            up_label,
+                            key=f"btn_fb_up_{m_idx}",
+                            disabled=voted_state is not None,
+                            help="Yanıt faydalıydı (DPO eğitim havuzuna pozitif sinyal ekler)",
+                        ):
                             record_user_feedback(
                                 trace_id=msg_trace_id,
                                 rating=1,
@@ -1703,9 +1710,17 @@ if active_module == "AI Analist Terminali":
                                 provider=msg.get("model_label", active_chat_model_label),
                                 model=msg.get("model_label", active_chat_model_label),
                             )
+                            msg["feedback_vote"] = 1
                             st.toast("Teşekkürler! Pozitif geri bildirim MLOps değerlendirme havuzuna kaydedildi.")
+                            st.rerun()
                     with fb_down_col:
-                        if st.button("Eksik", key=f"btn_fb_down_{m_idx}", help="Yanıtta eksiklik/hata var (DPO iyileştirme havuzuna kaydeder)"):
+                        down_label = "Eksik (Kaydedildi)" if voted_state == -1 else "Eksik"
+                        if st.button(
+                            down_label,
+                            key=f"btn_fb_down_{m_idx}",
+                            disabled=voted_state is not None,
+                            help="Yanıtta eksiklik/hata var (DPO iyileştirme havuzuna kaydeder)",
+                        ):
                             record_user_feedback(
                                 trace_id=msg_trace_id,
                                 rating=-1,
@@ -1714,7 +1729,9 @@ if active_module == "AI Analist Terminali":
                                 provider=msg.get("model_label", active_chat_model_label),
                                 model=msg.get("model_label", active_chat_model_label),
                             )
+                            msg["feedback_vote"] = -1
                             st.toast("Geri bildiriminiz model iyileştirme (DPO) kuyruğuna kaydedildi.")
+                            st.rerun()
 
         # Eğer yeni bir soru işleniyorsa, asistan cevabını canlı streaming ile üret
         if prompt_to_process:
