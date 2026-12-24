@@ -24,10 +24,10 @@ Bu belge, **BIST Finansal Analist Asistanı & MG LLM** geliştirme sürecinde ka
 - **Çözüm:** v1 replay tavanını **`~240` çeşitli örnekle** sınırla (`peer_comparison < %5`), veri setinin **`>= %65`** ağırlığını gerçek 2026 KAP + Derin CFA + TMS 29 + Reddetme + TEFAS verisine ver.
 - **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` içinde `peer_ratio < 0.05` ve `v2_ratio >= 0.65` otomatik CI denetimi.
 
-### 1.4 `transformers v5+` `warmup_ratio` & `trl` `DPOConfig(max_prompt_length)` Kaldırılması
-- **Sorun / Belirti:** Yeni `transformers` sürümlerinde `warmup_ratio` kaldırıldı; yeni `trl` sürümlerinde (`trl>=0.20+`) `DPOConfig.__init__()` içinde `max_prompt_length` parametresi kaldırıldığı için `TypeError` veriyor; ayrıca `do_sample=False` iken `temperature` verilmesi uyarı üretiyor.
-- **Kök Neden:** Kütüphane API değişiklikleri (`trl` artık yalnızca `max_length` kullanıyor).
-- **Çözüm:** Her zaman dinamik tam sayı **`warmup_steps = max(1, round(total_steps * oran))`** hesapla; `DPOConfig` için `inspect.signature(DPOConfig.__init__).parameters` kontrolü ile yalnızca desteklenen parametreleri geçir (veya sadece `max_length` kullan); deterministik üretimde (`do_sample=False`) `temperature` geçme.
+### 1.4 `transformers v5+/v6` `warmup_ratio`, `gradient_checkpointing_enable` & `trl` `DPOConfig(max_prompt_length)` Değişiklikleri
+- **Sorun / Belirti:** Yeni `transformers` sürümlerinde `warmup_ratio` kaldırıldı ve `gradient_checkpointing_enable()` v6'da kaldırılmak üzere `activation_checkpointing_enable()` lehine deprecated edildi; yeni `trl` sürümlerinde (`trl>=0.20+`) `DPOConfig.__init__()` içinde `max_prompt_length` kaldırıldığı için `TypeError` veriyor; ayrıca `do_sample=False` iken `temperature` verilmesi uyarı üretiyor.
+- **Kök Neden:** Kütüphane API değişiklikleri (`trl` artık yalnızca `max_length` kullanıyor, `transformers v6` checkpointing adını `activation_checkpointing_enable` olarak değiştiriyor).
+- **Çözüm:** Her zaman dinamik tam sayı **`warmup_steps = max(1, round(total_steps * oran))`** hesapla; `DPOConfig` için `inspect.signature(DPOConfig.__init__).parameters` kontrolü yap; checkpointing için **`hasattr(model, "activation_checkpointing_enable")`** fallback kalıbını kullan; deterministik üretimde (`do_sample=False`) `temperature` geçme.
 - **Otomatik Koruma:** `tests/unit/test_mg_llm_v2_dataset.py` defterlerde `"warmup_ratio"` geçerse CI'da FAIL eder ve her hücreyi `ast.parse()` ile doğrular.
 
 ### 1.5 `repetition_penalty > 1.0` Rakam Bozulması (`2026 → 2206`, `2029 → 2209`) & `<think>` Kesilmesi
