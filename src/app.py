@@ -1521,10 +1521,12 @@ if active_module != "AI Analist Terminali":
 # --- SAYFA VE MODÜL YÖNETİMİ ---
 if active_module == "AI Analist Terminali":
     selected_quick_prompt = None
-    is_empty_chat = (len(st.session_state.messages) == 0)
+    is_empty_chat = (len(st.session_state.messages) == 0 and not st.session_state.get("pending_chat_prompt"))
+    hero_slot = st.empty()
 
     # 1. CLAUDE & CHATGPT TARZI MERKEZİ KARŞILAMA EKRANI (HENÜZ MESAJ YOKKEN)
     if is_empty_chat:
+      with hero_slot.container():
         hero_avatar_html = (
             f'<img src="data:image/png;base64,{LOGO_B64}" class="claude-hero-logo">'
             if LOGO_B64
@@ -1633,7 +1635,7 @@ if active_module == "AI Analist Terminali":
 
     incoming_prompt = selected_quick_prompt if selected_quick_prompt else user_input
 
-    # Yeni soru gönderildiği anda kalıcı pending kuyruğuna al (ara buton tıklamalarında asla kaybolmaz)
+    # Yeni soru gönderildiği anda kalıcı pending kuyruğuna al, karşılama ekranını ANINDA sil ve temiz rerun ile yanıtı başlat
     if incoming_prompt:
         st.session_state["pending_chat_prompt"] = incoming_prompt
         st.session_state.messages.append({
@@ -1641,6 +1643,8 @@ if active_module == "AI Analist Terminali":
             "content": incoming_prompt,
             "model_label": active_chat_model_label,
         })
+        hero_slot.empty()
+        st.rerun()
 
     prompt_to_process = st.session_state.get("pending_chat_prompt")
 
