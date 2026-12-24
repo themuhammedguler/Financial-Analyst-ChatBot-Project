@@ -1,40 +1,47 @@
 {
-  "model_version": "mg-llm-v3-distilled",
-  "generated_at_utc": "2026-12-23T00:58:05.250513+00:00",
+  "model_version": "mg-llm-v3.1-gemma4-distilled",
+  "generated_at_utc": "2026-12-24T08:22:40.562277+00:00",
   "teacher_models_used": {
-    "gemini-2.5-flash": 134,
-    "gemma-4-31b-it": 81
+    "gemma-4-31b-it": 201,
+    "gemma-4-26b-a4b-it": 401
   },
   "counts": {
-    "sft_total": 215,
-    "sft_train": 195,
-    "sft_val": 20,
-    "dpo_surgical_total": 215,
+    "sft_total": 602,
+    "sft_train": 540,
+    "sft_val": 62,
+    "dpo_surgical_total": 602,
     "ungrounded_sft_rows": 0,
     "rejected_during_distill": {
-      "ungrounded": 4
+      "api_fail_http_503": 51,
+      "api_fail_timeout": 13,
+      "ungrounded": 6
     }
   },
   "categories": {
-    "distilled_cfa_analysis": 95,
-    "distilled_tms29_concept": 31,
-    "distilled_strict_refusal": 45,
-    "distilled_tr_glossary": 8,
-    "distilled_tefas_single": 24,
-    "distilled_tefas_pair": 12
+    "distilled_strict_refusal": 96,
+    "distilled_cfa_analysis": 99,
+    "distilled_tefas_single": 30,
+    "distilled_position_strategy": 100,
+    "distilled_edge_case": 55,
+    "distilled_multi_period_trend": 96,
+    "distilled_tms29_concept": 64,
+    "distilled_tefas_pair": 15,
+    "distilled_peer_comparison": 27,
+    "distilled_tr_glossary": 12,
+    "distilled_portfolio_mix": 8
   },
   "files": {
     "finetune_mg_llm_v3_sft_train.jsonl": {
-      "rows": 195,
-      "sha256": "fd70bef3051a19f1b5b7dde4e2635abf0d413d3e76c53c0664f2bbcd33dc3eeb"
+      "rows": 540,
+      "sha256": "6536b2ca64aab78a933629369cb79d8636c4fda6bf4b2ccfcd52d36975b9ce9b"
     },
     "finetune_mg_llm_v3_sft_val.jsonl": {
-      "rows": 20,
-      "sha256": "09b661094d48b9a1c133fdd9e39ba95d28c15cf45f1ea3eeb8fab37c3072fbb9"
+      "rows": 62,
+      "sha256": "9ed9914e1202007fd2c0041bcea50e0cbbbeb4259e063aaca6489f26ab4f004a"
     },
     "finetune_mg_llm_v3_dpo_surgical.jsonl": {
-      "rows": 215,
-      "sha256": "965afaf35859ba82908fdbe4508e9011c3734e1c668b09233e314d9a12eabb8b"
+      "rows": 602,
+      "sha256": "39e0a733474172596bcc86f31fe90bcf866941f389b7d79f5648bf4248f996ce"
     }
   }
 }
