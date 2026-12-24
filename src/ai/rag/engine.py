@@ -1456,29 +1456,44 @@ class FinancialRAGEngine:
                     pg = doc.metadata.get("page", "")
                     char_limit = 1400 if idx == 0 else 600
                     compact_snippets.append(f"[{comp} {yr} Resmi Raporu - Sayfa {pg}]:\n{doc.page_content[:char_limit].strip()}")
-            if live_bundle and live_bundle.get("kap_disclosures") and any(
-                k in self._norm_tr(question) for k in ("özel durum", "kap bildirimi", "kap açıklaması", "son kap", "kap haberi")
-            ):
-                kap_front = [f"--- [GÜNCEL CANLI KAP BİLDİRİMLERİ ({detected_tickers[0]})] ---"]
-                for k_d in live_bundle["kap_disclosures"][:3]:
-                    kap_front.append(f"• [{k_d.get('Tarih', '')}] ({k_d.get('Kategori', 'KAP')} | {k_d.get('Etki', 'Nötr')}) {k_d.get('Başlık', '')} | Link: {k_d.get('Link', '')}")
-                compact_snippets.insert(0, "\n".join(kap_front))
-            compact_ctx = "\n\n".join(compact_snippets)[:2500]
-
             q_norm_local = self._norm_tr(question)
+            is_kap_disclosure_q = bool(
+                live_bundle
+                and live_bundle.get("kap_disclosures")
+                and any(k in q_norm_local for k in ("özel durum", "kap bildirimi", "kap açıklaması", "son kap", "kap haberi"))
+            )
+            if is_kap_disclosure_q:
+                kap_front = [f"--- [GÜNCEL CANLI KAP BİLDİRİMLERİ ({detected_tickers[0]} — {live_bundle.get('company_name', detected_tickers[0])})] ---"]
+                for k_d in live_bundle["kap_disclosures"][:5]:
+                    kap_front.append(
+                        f"• Tarih: {k_d.get('Tarih', '')} | Kategori: {k_d.get('Kategori', 'KAP')} | Etki: {k_d.get('Etki', 'Nötr')} | "
+                        f"Konu: {k_d.get('Başlık', '')} | Resmi Link: {k_d.get('Link', '')}"
+                    )
+                compact_ctx = "\n".join(kap_front)
+            else:
+                compact_ctx = "\n\n".join(compact_snippets)[:2500]
+
             is_conceptual_no_compare = (
                 "neden" in q_norm_local
                 and any(k in q_norm_local for k in ("kıyaslanmaz", "karşılaştırılmaz", "farkı nedir", "doğrudan"))
             )
             is_peer_q = (
                 not is_conceptual_no_compare
+                and not is_kap_disclosure_q
                 and len(self._extract_detected_tickers(question)) >= 2
                 and any(k in q_norm_local for k in ("kıyas", "karşılaştır", "vs", "hangisi", "matris", "fark"))
             )
-            is_macro_q = any(
+            is_macro_q = not is_kap_disclosure_q and any(
                 k in q_norm_local for k in ("makro", "şok", "döviz", "kur", "faiz", "petrol", "duyarlılık")
             )
-            if is_peer_q:
+            if is_kap_disclosure_q:
+                fmt_instruction = (
+                    "Kullanıcı doğrudan şirketin güncel KAP Özel Durum Açıklamasını sordu. "
+                    "İlk cümlede mutlaka yukarıdaki '[GÜNCEL CANLI KAP BİLDİRİMLERİ]' bloğundaki tarih, bildirim konusu "
+                    "ve içeriğini eksiksiz aktar; ardından bu gelişmenin şirket açısından stratejik anlamını 1-2 cümleyle yorumla. "
+                    "Bilanço/ROE/Altman Z özetine sapma ve bağlamda olmayan hiçbir rakam ekleme."
+                )
+            elif is_peer_q:
                 fmt_instruction = (
                     "Sen Borsa İstanbul kıdemli araştırma analistisin. İki şirketi kıyaslarken YALNIZCA yukarıdaki "
                     "'DETERMİNİSTİK EŞLER ARASI KIYASLAMA' bloğundaki güncel 2026 rakamlarını kullan — eski/uydurma rakam yazma. "
