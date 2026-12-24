@@ -2395,9 +2395,21 @@ elif active_module == "Fiyat & Mum Grafiği":
         """, unsafe_allow_html=True)
 
 
-# --- 3. SEKME: ÇİFT ŞİRKET KIYASLAMA (HEAD-TO-HEAD RAKİP ANALİZ MASASI — SANZO WADA #268) ---
+# --- 3. SEKME: ÇİFT / ÜÇLÜ ŞİRKET KIYASLAMA (YAN YANA HİSSE DÜELLOSU — SANZO WADA #268) ---
 elif active_module == "Çift Şirket Kıyaslama":
     from src.ui.views.comparison_view import render_peer_comparison_view
+
+    def _generate_peer_duel_summary(prompt_text: str) -> str:
+        _duel_engine = load_rag_engine(
+            model_choice=model_option,
+            provider=provider_choice,
+            base_url=custom_base_url or LLMProviderHub.resolve_mg_llm_endpoint(),
+        )
+        _out = ""
+        for _ev in _duel_engine.ask_stream(prompt_text):
+            if _ev.get("type") == "content":
+                _out += str(_ev.get("content") or "")
+        return _out.strip()
 
     render_peer_comparison_view(
         active_ticker=active_ticker,
@@ -2405,6 +2417,7 @@ elif active_module == "Çift Şirket Kıyaslama":
         get_cached_market_data_fn=get_cached_ticker_market_data,
         resolve_multiples_fn=_resolve_multiples_lazy,
         render_chart_fn=render_clean_plotly_chart,
+        llm_summarize_fn=_generate_peer_duel_summary,
     )
 
 

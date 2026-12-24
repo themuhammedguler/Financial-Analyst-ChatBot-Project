@@ -86,3 +86,59 @@ def test_eval_allows_standard_cfa_thresholds_but_still_catches_fabricated_math()
     )
     assert tefas_bad["passed"] is False
     assert "39.2" in tefas_bad["unverified_decimals"]
+
+
+def test_triple_peer_duel_scoreboard_chart_and_llm_prompt():
+    """3'lü Hisse Düellosu: normalize getiri grafiği, 3'lü skor tablosu ve sıfır-halüsinasyon MG LLM promptu."""
+    from src.domain.equity.comparison import (
+        build_head_to_head_scoreboard,
+        build_peer_duel_llm_prompt,
+        create_dupont_comparison_bar_chart,
+        create_multi_relative_performance_chart,
+    )
+
+    idx = pd.date_range("2026-10-01", periods=5, freq="B")
+    df_a = pd.DataFrame({"Close": [100.0, 105.0, 110.0, 112.0, 120.0]}, index=idx)
+    df_b = pd.DataFrame({"Close": [50.0, 51.0, 52.0, 53.0, 55.0]}, index=idx)
+    df_c = pd.DataFrame({"Close": [20.0, 20.0, 19.0, 19.5, 19.0]}, index=idx)
+
+    fig_rel, ret_map = create_multi_relative_performance_chart([("BIMAS", df_a), ("MGROS", df_b), ("SOKM", df_c)])
+    assert len(fig_rel.data) == 3
+    assert ret_map["BIMAS"] == 20.0
+    assert ret_map["MGROS"] == 10.0
+    assert ret_map["SOKM"] == -5.0
+
+    snap_a = {
+        "ticker": "BIMAS", "company_name": "BİM", "accounting_standard": "TMS29", "latest_period": "2026-9A",
+        "pe_ratio": 13.5, "pb_ratio": 2.1, "roe_pct": 14.0, "net_margin_pct": 4.5, "ebitda_margin_pct": 7.2,
+        "yoy_rev_pct": 12.0, "yoy_ni_pct": 15.0, "net_debt_to_ebitda": 0.4, "z_score": 3.4, "z_zone": "Güvenli Bölge",
+        "asset_turnover": 2.4, "equity_multiplier": 1.3,
+    }
+    snap_b = {
+        "ticker": "MGROS", "company_name": "Migros", "accounting_standard": "TMS29", "latest_period": "2026-9A",
+        "pe_ratio": 14.2, "pb_ratio": 2.8, "roe_pct": 19.4, "net_margin_pct": 2.8, "ebitda_margin_pct": 6.1,
+        "yoy_rev_pct": 10.0, "yoy_ni_pct": 11.0, "net_debt_to_ebitda": 0.9, "z_score": 3.0, "z_zone": "Güvenli Bölge",
+        "asset_turnover": 2.35, "equity_multiplier": 2.95,
+    }
+    snap_c = {
+        "ticker": "SOKM", "company_name": "Şok Marketler", "accounting_standard": "TMS29", "latest_period": "2026-9A",
+        "pe_ratio": 18.0, "pb_ratio": 2.4, "roe_pct": 8.5, "net_margin_pct": 1.9, "ebitda_margin_pct": 4.8,
+        "yoy_rev_pct": 6.0, "yoy_ni_pct": 2.0, "net_debt_to_ebitda": 1.2, "z_score": 2.2, "z_zone": "Gri Bölge",
+        "asset_turnover": 2.1, "equity_multiplier": 2.1,
+    }
+
+    h2h = build_head_to_head_scoreboard(
+        snap_a, snap_b, ret_6m_a=ret_map["BIMAS"], ret_6m_b=ret_map["MGROS"],
+        snap_c=snap_c, ret_6m_c=ret_map["SOKM"],
+    )
+    assert h2h["overall_winner"] == "BIMAS"
+    assert h2h["wins_a"] > h2h["wins_b"]
+    assert "SOKM" in h2h["rows"][0]
+
+    fig_dup = create_dupont_comparison_bar_chart(snap_a, snap_b, "BIMAS", "MGROS", snap_c=snap_c, ticker_c="SOKM")
+    assert len(fig_dup.data) == 3
+
+    prompt = build_peer_duel_llm_prompt([snap_a, snap_b, snap_c], ret_map, h2h)
+    assert "BIMAS vs MGROS vs SOKM" in prompt
+    assert "SPK YTD" in prompt
+    assert "19.4" in prompt
