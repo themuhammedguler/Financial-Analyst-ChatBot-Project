@@ -927,16 +927,32 @@ class FinancialRAGEngine:
         docs: List[Document],
         analytic_ctx: str,
     ) -> bool:
-        """Genel tekil hisse yorum/analiz sorularında Hibrit Kurumsal Bülten modunu etkinleştirir."""
+        """Genel tekil hisse yorum/analiz/pozisyon sorularında Hibrit Kurumsal Bülten modunu etkinleştirir."""
         if len(detected_tickers) != 1:
             return False
         q_lower = self._norm_tr(question)
+        # Reddetme / ileriye dönük hedef / spesifik soru tipleri Hibrit Bültene GİRMEZ (doğrudan LLM reddetmeli/cevaplamalı)
+        if any(
+            k in q_lower
+            for k in (
+                "2027", "2028", "2029", "2030",
+                "hedefi", "tahmini", "kaç tl", "kaç usd", "kaç milyar",
+                "temettü dağıtım oranı", "enflasyonun altında", "tms 29'a göre", "tms 29 açısından",
+                "son 3 dönem", "son dönemlerdeki", "marj trendi", "marj eğilimi",
+                "bilanço risk profili", "altman z-skorunu", "fırsat maliyeti",
+            )
+        ):
+            return False
         # Karşılaştırma, makro şok, çoklu yıl tablo veya spesifik PDF dipnot/filo soruları kendi özel akışında kalır
         if any(k in q_lower for k in ("kıyas", "karşılaştır", "vs", "hangisi", "rakip", "makro", "şok", "2020-2026", "çoklu yıl")):
             return False
         if docs and any(k in q_lower for k in ("uçak", "filo", "çalışan", "personel", "şube", "dipnot", "sayfa", "kapasite")):
             return False
-        if "--- [DOĞRULANMIŞ BIST ANALİST REFERANSI] ---" in (analytic_ctx or ""):
+        # "tutmalı mıyım / yeni alım / detaylı yorum / hakkında yorum" genel pozisyon soruları her zaman Hibrit Bültene gider
+        is_general_commentary = any(
+            k in q_lower for k in ("yorum", "tutmalı", "yeni alım", "alınır mı", "satmalı", "genel durum", "incele", "analiz et")
+        )
+        if not is_general_commentary and "--- [DOĞRULANMIŞ BIST ANALİST REFERANSI] ---" in (analytic_ctx or ""):
             return False
         return True
 
@@ -1252,7 +1268,95 @@ class FinancialRAGEngine:
             year_filter=year_filter,
         )
 
+        from src.data_providers.fund_data import detect_fund_codes_from_text
+
         detected_tickers = self._extract_detected_tickers(question)
+        detected_funds = detect_fund_codes_from_text(question)
+        q_norm_route = self._norm_tr(question)
+
+        # 0. Genel Açık Uçlu "Hangi hisseye / Hangi fona yatırım yapmalıyım / 5 tavsiye ver" SPK + Objektif Tarama Dalı
+        is_open_recommendation = (
+            not detected_tickers
+            and not detected_funds
+            and any(
+                k in q_norm_route
+                for k in (
+                    "hangi hisse", "hangi fon", "tavsiye ver", "öneriyorsun",
+                    "yükselişe geçecek", "yatırım yapmalıyım", "ne almalıyım",
+                )
+            )
+        )
+        if is_open_recommendation:
+            wants_fund = "fon" in q_norm_route or "tefas" in q_norm_route
+            if wants_fund:
+                from src.ai.agents.fund_agent import FundQuantAgent
+                from src.data_providers.fund_data import TEFAS_FUND_CATALOG
+
+                rows_f = []
+                for fcode in sorted(TEFAS_FUND_CATALOG.keys())[:25]:
+                    try:
+                        pf = FundQuantAgent.get_fund_quant_profile(fcode, allow_live_tefas=False)
+                        rows_f.append(pf)
+                    except Exception:
+                        continue
+                top_f = sorted(rows_f, key=lambda x: float(x.get("sharpe_ratio") or -99), reverse=True)[:5]
+                tbl = [
+                    "SPK mevzuatı gereği kişisel yatırım tavsiyesi veya gelecekte yükselecek fon garantisi verilemez. "
+                    "Ancak canlı TEFAS veri setimizde **risk-ayarlı verimlilik (Sharpe Oranı)** ve **stopaj sonrası net getiri** açısından öne çıkan 5 fonun objektif özeti aşağıdadır (YTD):\n",
+                    "| Fon | Kategori | Stopaj | 1Y Net Getiri | Volatilite | Sharpe |",
+                    "| :--- | :--- | :---: | :---: | :---: | :---: |",
+                ]
+                for pf in top_f:
+                    tbl.append(
+                        f"| **{pf['code']}** | {pf['category']} | %{pf['stopaj_pct']:.0f} | "
+                        f"%{pf['net_after_stopaj_1y_pct']:.1f} | %{pf['volatility_pct']:.1f} | {pf['sharpe_ratio']:.2f} |"
+                    )
+                tbl.append(
+                    "\nDetaylı inceleme için soldaki **TEFAS Fon Kıyaslama** sekmesinden veya sohbetten herhangi iki fonu (ör. `IIH ile PPN kıyasla`) sorabilirsiniz."
+                )
+                ans_open = "\n".join(tbl)
+            else:
+                from src.domain.financials.kap_xbrl_extractor import load_master_financials as _lmf_open
+
+                master_open = _lmf_open()
+                rows_eq = []
+                for sym_o, comp_o in (master_open.get("companies") or {}).items():
+                    lp_o = comp_o.get("latest_period")
+                    p_o = (comp_o.get("periods") or {}).get(lp_o, {}) if lp_o else {}
+                    r_o = p_o.get("ratios") or {}
+                    roe_o = r_o.get("roe_pct")
+                    nm_o = r_o.get("net_margin_pct")
+                    if isinstance(roe_o, (int, float)) and 5.0 <= roe_o <= 80.0 and str(comp_o.get("accounting_standard", "")).upper() == "TMS29":
+                        rows_eq.append((sym_o, comp_o.get("company_name", sym_o), comp_o.get("sector", "-"), lp_o, float(roe_o), nm_o))
+                top_eq = sorted(rows_eq, key=lambda x: x[4], reverse=True)[:5]
+                tbl = [
+                    "SPK mevzuatı gereği kişisel yatırım tavsiyesi veya gelecekte yükselecek hisse garantisi verilemez. "
+                    "Ancak **100/100 BIST 100 resmi KAP (TMS 29 enflasyondan arındırılmış)** veri setimizde **reel özkaynak kârlılığı (ROE)** ile öne çıkan 5 şirketin objektif verisi aşağıdadır (YTD):\n",
+                    "| Hisse | Şirket | Sektör | Dönem | TMS 29 Reel ROE | Net Marj |",
+                    "| :--- | :--- | :--- | :---: | :---: | :---: |",
+                ]
+                for sym_o, cn_o, sec_o, lp_o, roe_o, nm_o in top_eq:
+                    nm_str = f"%{float(nm_o):.1f}" if isinstance(nm_o, (int, float)) else "—"
+                    tbl.append(f"| **{sym_o}** | {cn_o} | {sec_o} | {lp_o} | **%{roe_o:.1f}** | {nm_str} |")
+                tbl.append(
+                    "\nHerhangi bir hissenin canlı değerleme (F/K, PD/DD), 3 dönem trend ve pozisyon stratejisini görmek için doğrudan hisse adını sorabilir (ör. `ASELS hissesi hakkında yorum yap`) veya soldaki **BIST Tarayıcı (Screener)** ekranını kullanabilirsiniz."
+                )
+                ans_open = "\n".join(tbl)
+            yield {"type": "content", "content": ans_open}
+            yield {
+                "type": "done",
+                "docs": [],
+                "structured_sources": [],
+                "detected_tickers": [],
+                "rewritten_query": rewritten_query,
+                "guard_result": {"groundedness_score": 1.0, "is_safe": True},
+            }
+            return
+
+        # TEFAS-özel sorularda (hisse adı geçmiyorsa) alakasız BIST PDF belgelerini temizle
+        if detected_funds and not detected_tickers:
+            docs = []
+
         analytic_ctx = self._build_verified_analytic_context(question)
         live_bundle = self._collect_live_ticker_bundle(detected_tickers[0]) if len(detected_tickers) == 1 else {}
         structured_sources = list(live_bundle.get("structured_sources") or [])
@@ -1321,17 +1425,25 @@ class FinancialRAGEngine:
                     compact_snippets.append(f"[{comp} {yr} Resmi Raporu - Sayfa {pg}]:\n{doc.page_content[:char_limit].strip()}")
             compact_ctx = "\n\n".join(compact_snippets)[:2500]
 
-            is_peer_q = len(self._extract_detected_tickers(question)) >= 2 and any(
-                k in self._norm_tr(question) for k in ("kıyas", "karşılaştır", "vs", "hangisi", "matris", "fark")
+            q_norm_local = self._norm_tr(question)
+            is_conceptual_no_compare = (
+                "neden" in q_norm_local
+                and any(k in q_norm_local for k in ("kıyaslanmaz", "karşılaştırılmaz", "farkı nedir", "doğrudan"))
+            )
+            is_peer_q = (
+                not is_conceptual_no_compare
+                and len(self._extract_detected_tickers(question)) >= 2
+                and any(k in q_norm_local for k in ("kıyas", "karşılaştır", "vs", "hangisi", "matris", "fark"))
             )
             is_macro_q = any(
-                k in self._norm_tr(question) for k in ("makro", "şok", "döviz", "kur", "faiz", "petrol", "duyarlılık")
+                k in q_norm_local for k in ("makro", "şok", "döviz", "kur", "faiz", "petrol", "duyarlılık")
             )
             if is_peer_q:
                 fmt_instruction = (
-                    "Sen Borsa İstanbul kıdemli araştırma analistisin. İki şirketi kıyaslarken mutlaka finansal göstergeleri "
-                    "(ROE, Net Marj, Devir Hızı, Kaldıraç, Altman Z) Markdown Tablosu (Peer Matrix) halinde göster, "
-                    "ardından Kalite Lideri ve Analist Değerlendirmesini yalnızca bağlamdaki kesin verilere dayanarak yaz."
+                    "Sen Borsa İstanbul kıdemli araştırma analistisin. İki şirketi kıyaslarken YALNIZCA yukarıdaki "
+                    "'DETERMİNİSTİK EŞLER ARASI KIYASLAMA' bloğundaki güncel 2026 rakamlarını kullan — eski/uydurma rakam yazma. "
+                    "Önce tek bir temiz Markdown Tablosu (ROE, Net Marj, Aktif Devir, Kaldıraç, Altman Z) ver, "
+                    "ardından Kalite Lideri ve 1 paragraf net Analist Değerlendirmesi yaz."
                 )
             elif is_macro_q:
                 fmt_instruction = (

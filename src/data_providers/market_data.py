@@ -92,6 +92,14 @@ def calculate_rsi(series: pd.Series, period: int = 14) -> pd.Series:
     return 100 - (100 / (1 + rs))
 
 
+# Borsa kodu değişen BIST 100 hisseleri için canlı Yahoo Finance sembol yönlendirmesi
+BIST_YAHOO_ALIASES: Dict[str, str] = {
+    "KOZAL": "TRALT",
+    "KOZAA": "TRMET",
+    "IPEKE": "TRENJ",
+}
+
+
 def fetch_ticker_market_data(
     ticker: str,
     period: str = "1y"
@@ -103,7 +111,8 @@ def fetch_ticker_market_data(
     import yfinance as yf
 
     clean_sym = ticker.upper().replace(".IS", "").strip()
-    norm_sym = f"{clean_sym}.IS"
+    yahoo_sym = BIST_YAHOO_ALIASES.get(clean_sym, clean_sym)
+    norm_sym = f"{yahoo_sym}.IS"
 
     metrics: Dict[str, Any] = {
         "ticker": clean_sym,

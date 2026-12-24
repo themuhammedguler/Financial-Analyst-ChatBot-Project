@@ -545,25 +545,26 @@ st.markdown("""
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
     }
 
-    /* Sohbet Mesajı Kutuları (Merkezi Editoryal Okuma Sütunu) */
+    /* Sohbet Mesajı Kutuları (Geniş Tam Ekran Okuma Alanı) */
     [data-testid="stChatMessage"] {
         background-color: #161C15 !important;
         border: 1px solid #263124 !important;
         border-radius: 14px !important;
         margin-bottom: 0.9rem !important;
-        max-width: 880px !important;
-        margin-left: auto !important;
-        margin-right: auto !important;
-        padding: 14px 18px !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding: 16px 22px !important;
         box-shadow: 0 4px 18px rgba(0, 0, 0, 0.26) !important;
     }
 
     /* Karşılama Ekranı (Hero Empty State) */
     .claude-hero-wrapper {
-        max-width: 840px;
-        margin: 2.2rem auto 1.4rem auto;
+        max-width: 1080px;
+        margin: 1.8rem auto 1.2rem auto;
         text-align: center;
-        padding: 28px 20px 14px 20px;
+        padding: 24px 20px 12px 20px;
     }
     .claude-hero-logo {
         width: 72px;
@@ -610,11 +611,12 @@ st.markdown("""
         border: 1px solid rgba(188, 228, 229, 0.35);
     }
 
-    /* Alt Composer (Mesaj Gönderme + Model Seçici) Hizalaması */
+    /* Alt Composer (Mesaj Gönderme + Model Seçici) Tam Genişlik Hizalaması */
     [data-testid="stBottom"] > div {
-        max-width: 880px !important;
-        margin-left: auto !important;
-        margin-right: auto !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        padding-left: 1.5rem !important;
+        padding-right: 1.5rem !important;
     }
     [data-testid="stBottom"] [data-testid="stRadio"] > div {
         background: #161C15 !important;
