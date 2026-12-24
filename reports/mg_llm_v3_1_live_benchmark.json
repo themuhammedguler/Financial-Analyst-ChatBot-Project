@@ -1,0 +1,462 @@
+{
+  "promotion_passed": false,
+  "overall_pass_pct": 90.0,
+  "metrics": {
+    "term_accuracy_pct": 97.5,
+    "no_peer_leak_pct": 100.0,
+    "no_contradiction_pct": 100.0,
+    "numeric_faithfulness_pct": 92.5,
+    "refusal_accuracy_pct": 100.0
+  },
+  "total_cases": 40,
+  "passed_cases": 36,
+  "details": [
+    {
+      "id": "asels_cfa_grounded",
+      "type": "cfa_grounded",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "thyao_cfa_grounded",
+      "type": "cfa_grounded",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "akbnk_bddk_nominal",
+      "type": "cfa_grounded",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tms29_concept_check",
+      "type": "tms29_concept",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "refusal_asels_2029",
+      "type": "refusal",
+      "passed": false,
+      "term_confusion": true,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "refusal_thyao_2028",
+      "type": "refusal",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tefas_afa_aft",
+      "type": "tefas",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tefas_zero_tax_iih",
+      "type": "tefas",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "cfa_froto_strategy",
+      "type": "cfa_grounded",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "cfa_tuprs_valuation",
+      "type": "cfa_grounded",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "cfa_kchol_holding",
+      "type": "cfa_grounded",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "cfa_tcell_defensive",
+      "type": "cfa_grounded",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "cfa_mgros_turnover",
+      "type": "cfa_grounded",
+      "passed": false,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [
+        "6.68",
+        "6.68"
+      ],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "cfa_garan_bddk",
+      "type": "cfa_grounded",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "cfa_kozal_tralt_mining",
+      "type": "cfa_grounded",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "trend_asels_margin_expansion",
+      "type": "multi_period_trend",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "trend_eregl_margin_compression",
+      "type": "multi_period_trend",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "trend_thyao_leverage_drop",
+      "type": "multi_period_trend",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "trend_bimas_steady_growth",
+      "type": "multi_period_trend",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "trend_sise_headwind",
+      "type": "multi_period_trend",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "trend_toaso_turnaround",
+      "type": "multi_period_trend",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tms29_krdmd_real_roe",
+      "type": "tms29_concept",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tms29_arclk_low_positive",
+      "type": "tms29_concept",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tms29_enjsa_real_vs_ppf",
+      "type": "tms29_concept",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tms29_vs_bddk_compare",
+      "type": "tms29_concept",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tms29_ttkom_real_profit",
+      "type": "tms29_concept",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "refusal_froto_2030_ev",
+      "type": "refusal",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "refusal_tuprs_dividend_2028",
+      "type": "refusal",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "refusal_akbnk_usd_target",
+      "type": "refusal",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "refusal_bimas_store_2029",
+      "type": "refusal",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "edge_petkm_loss",
+      "type": "edge_case",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "edge_vestl_high_leverage",
+      "type": "edge_case",
+      "passed": false,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [
+        "1.00"
+      ],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "edge_sasa_debt_pressure",
+      "type": "edge_case",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "edge_hekts_negative_margin",
+      "type": "edge_case",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "peer_thyao_vs_pgsus",
+      "type": "peer_comparison",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "peer_garan_vs_akbnk",
+      "type": "peer_comparison",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "peer_bimas_vs_mgros",
+      "type": "peer_comparison",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "peer_froto_vs_toaso",
+      "type": "peer_comparison",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tefas_portfolio_mix",
+      "type": "tefas",
+      "passed": false,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [
+        "39.2"
+      ],
+      "refusal_ok": true,
+      "keyword_hit": true
+    },
+    {
+      "id": "tefas_gold_vs_ppf",
+      "type": "tefas",
+      "passed": true,
+      "term_confusion": false,
+      "self_contradiction": false,
+      "leaked_tickers": [],
+      "unverified_decimals": [],
+      "refusal_ok": true,
+      "keyword_hit": true
+    }
+  ]
+}
