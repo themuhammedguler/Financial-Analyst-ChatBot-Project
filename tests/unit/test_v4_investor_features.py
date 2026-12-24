@@ -58,3 +58,31 @@ def test_smart_telegram_kap_summary_includes_turquality_detail():
     assert "TURQUALITY" in bullets[0]
     assert "ihracat" in bullets[1].lower() or "marka" in bullets[1].lower()
     assert "1.47 TL" in bullets[2]
+
+
+def test_eval_allows_standard_cfa_thresholds_but_still_catches_fabricated_math():
+    """Standart CFA eşikleri (1.00, 1.81, 2.99) geçerli sayılmalı; uydurma/hatalı ara çarpımlar (6.68, 39.2) yakalanmalıdır."""
+    from scripts.eval.eval_mg_llm_blue_green import get_golden_blue_green_cases, score_single_response
+
+    cases = {c["id"]: c for c in get_golden_blue_green_cases(suite="full")}
+
+    vestl_ok = score_single_response(
+        cases["edge_vestl_high_leverage"],
+        "VESTL cari oranı 0.84x ile 1.00 kritik eşiğinin altındadır; 5.80x kaldıraç ve 1.15 Altman Z (1.81 altı stres) yüksek likidite riski gösterir.",
+    )
+    assert vestl_ok["passed"] is True
+    assert vestl_ok["unverified_decimals"] == []
+
+    mgros_bad = score_single_response(
+        cases["cfa_mgros_turnover"],
+        "MGROS net marjı %2.8 ve aktif devir hızı 2.35x ile %6.68 ROA ve %19.4 ROE üretmektedir.",
+    )
+    assert mgros_bad["passed"] is False
+    assert "6.68" in mgros_bad["unverified_decimals"]
+
+    tefas_bad = score_single_response(
+        cases["tefas_portfolio_mix"],
+        "PPN 1Y net %46.1 getirisi stopaj sonrası %39.2 olur; THYAO ve IIH ile dengelenir.",
+    )
+    assert tefas_bad["passed"] is False
+    assert "39.2" in tefas_bad["unverified_decimals"]

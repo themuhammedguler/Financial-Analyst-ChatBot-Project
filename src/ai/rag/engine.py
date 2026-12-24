@@ -1519,6 +1519,8 @@ class FinancialRAGEngine:
                 fmt_instruction = (
                     "Yalnızca sorulan şirkete/konuya ve bağlamdaki doğrulanmış rakamlara odaklan; "
                     "bağlamda olmayan hiçbir sayı, hedef veya başka şirket verisi ekleme. "
+                    "Bağlamda verilmeyen ara çarpım/bölüm sonuçlarını kafadan hesaplayıp yeni ondalık sayı üretme; "
+                    "'Net' olarak verilen fon getirisi zaten stopaj sonrasıdır, tekrar stopaj düşüp yeni yüzde hesaplama. "
                     "F/K (Fiyat/Kazanç), PD/DD (Piyasa Değeri/Defter Değeri), ROE (Özkaynak Kârlılığı), TÜFE (Tüketici Fiyat Endeksi), "
                     "PPF (Para Piyasası Fonu), TMS 29 (enflasyondan arındırılmış reel getiri) ve BDDK (nominal bankacılık) kavramlarını kesin doğrulukla kullan. "
                     "TMS 29 uygulanmış bir şirketin pozitif ROE'si zaten enflasyondan arındırılmış REEL getiridir; asla 'enflasyonun altında kalmaktadır' deme ve kendinle çelişme. "
@@ -1537,6 +1539,7 @@ class FinancialRAGEngine:
                     content=(
                         "Sen Borsa İstanbul (BIST 100) ve TEFAS yatırım fonları konusunda uzman kıdemli bir Türk CFA analistsin. "
                         "Yalnızca verilen doğrulanmış bağlamdaki rakamları kullan; bağlamda olmayan rakam, hedef veya başka şirket verisi asla uydurma. "
+                        "Bağlamda verilmeyen ara çarpım/bölüm sonuçlarını kafadan hesaplayıp yeni ondalık sayı üretme; 'Net' fon getirisinden tekrar stopaj düşme. "
                         "F/K (Fiyat/Kazanç), PD/DD (Piyasa Değeri/Defter Değeri), ROE (Özkaynak Kârlılığı), TÜFE (Tüketici Fiyat Endeksi), PPF (Para Piyasası Fonu), "
                         "TMS 29 (enflasyondan arındırılmış reel getiri) ve BDDK (nominal bankacılık) kavramlarını kesin doğrulukla kullan. "
                         "Bağlamda sorulan ileriye dönük bir hedef/tahmin yoksa ilk cümlede açıkça 'yer almamaktadır' diyerek reddet. "

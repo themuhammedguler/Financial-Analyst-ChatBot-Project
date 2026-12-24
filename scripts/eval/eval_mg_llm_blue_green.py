@@ -474,6 +474,8 @@ def score_single_response(case: Dict[str, Any], response_text: str) -> Dict[str,
     leaked = [tk for tk in case.get("forbidden_tickers", []) if re.search(rf"\b{re.escape(tk)}\b", body)]
 
     # 3. Sayısal sadakat: yanıttaki ondalık sayıların bağlamda geçmesi (8.20 == 8.2 sayısal eşdeğerlik dahil)
+    # Standart CFA finansal eşikleri (Cari Oran 1.00, Altman Z 1.81 / 2.99) halüsinasyon değildir.
+    standard_cfa_thresholds = {1.0, 1.81, 2.99}
     ctx_floats = set()
     for cd in re.findall(r"\d+(?:\.\d+)?", ctx):
         try:
@@ -485,6 +487,7 @@ def score_single_response(case: Dict[str, Any], response_text: str) -> Dict[str,
         d for d in resp_decimals
         if d not in ctx
         and round(float(d), 4) not in ctx_floats
+        and round(float(d), 4) not in standard_cfa_thresholds
         and case.get("type") != "tms29_concept"
     ]
 
@@ -641,14 +644,16 @@ def _query_openai_endpoint(base_url: str, model: str, api_key: str, cases: List[
 
     sys_prompt = (
         "Sen Borsa İstanbul (BIST 100) ve TEFAS konusunda uzman kıdemli bir Türk CFA analistsin. "
-        "Yalnızca verilen doğrulanmış bağlamdaki rakamları kullan; bağlamda olmayan sayı, hedef veya başka şirket verisi uydurma. "
+        "Yalnızca verilen doğrulanmış bağlamdaki rakamları kullan; bağlamda olmayan sayı, hedef veya başka şirket verisi asla uydurma. "
+        "Bağlamda verilmeyen ara çarpım/bölüm sonuçlarını (ör. ROA veya portföy ağırlıklı getirisi) kafadan hesaplayıp yeni ondalık sayı üretme. "
+        "'1Y Net' olarak verilen fon getirisi zaten stopaj sonrasıdır; tekrar stopaj düşüp yeni bir yüzde hesaplama. "
         "TMS 29 ROE'nin zaten enflasyondan arındırılmış reel getiri olduğunu gözet; bağlamda olmayan ileriye dönük hedefleri ilk cümlede kesin reddet."
     )
     out: Dict[str, str] = {}
     for c in cases:
         payload = {
             "model": model,
-            "temperature": 0.1,
+            "temperature": 0.0,
             "max_tokens": 600,
             "messages": [
                 {"role": "system", "content": sys_prompt},
