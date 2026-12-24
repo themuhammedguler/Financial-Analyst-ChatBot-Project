@@ -638,7 +638,9 @@ class FinancialRAGEngine:
                 for k_item in kap_list[:3]:
                     dt = k_item.get("time_str") or k_item.get("Tarih") or ""
                     cat = k_item.get("category") or k_item.get("Kategori") or "KAP"
-                    title = k_item.get("title") or k_item.get("Başlık") or ""
+                    raw_title = (k_item.get("title") or k_item.get("Başlık") or "").strip()
+                    summary = (k_item.get("summary") or k_item.get("Özet") or "").strip()
+                    title = f"{raw_title} — {summary}" if (summary and summary.lower() != raw_title.lower()) else (summary or raw_title)
                     imp = k_item.get("sentiment") or k_item.get("Etki") or "Nötr"
                     link = k_item.get("kap_url") or k_item.get("Link") or ""
                     if title:
@@ -940,6 +942,7 @@ class FinancialRAGEngine:
                 "temettü dağıtım oranı", "enflasyonun altında", "tms 29'a göre", "tms 29 açısından",
                 "son 3 dönem", "son dönemlerdeki", "marj trendi", "marj eğilimi",
                 "bilanço risk profili", "altman z-skorunu", "fırsat maliyeti",
+                "özel durum", "kap bildirimi", "kap açıklaması", "son kap", "kap haberi",
             )
         ):
             return False
@@ -1453,6 +1456,13 @@ class FinancialRAGEngine:
                     pg = doc.metadata.get("page", "")
                     char_limit = 1400 if idx == 0 else 600
                     compact_snippets.append(f"[{comp} {yr} Resmi Raporu - Sayfa {pg}]:\n{doc.page_content[:char_limit].strip()}")
+            if live_bundle and live_bundle.get("kap_disclosures") and any(
+                k in self._norm_tr(question) for k in ("özel durum", "kap bildirimi", "kap açıklaması", "son kap", "kap haberi")
+            ):
+                kap_front = [f"--- [GÜNCEL CANLI KAP BİLDİRİMLERİ ({detected_tickers[0]})] ---"]
+                for k_d in live_bundle["kap_disclosures"][:3]:
+                    kap_front.append(f"• [{k_d.get('Tarih', '')}] ({k_d.get('Kategori', 'KAP')} | {k_d.get('Etki', 'Nötr')}) {k_d.get('Başlık', '')} | Link: {k_d.get('Link', '')}")
+                compact_snippets.insert(0, "\n".join(kap_front))
             compact_ctx = "\n\n".join(compact_snippets)[:2500]
 
             q_norm_local = self._norm_tr(question)
