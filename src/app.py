@@ -2852,9 +2852,9 @@ elif active_module == "Portföy Risk Simülatörü":
                                     "(3) En Zayıf Halka (Bilanço/Altman Z), (4) Dengeleme Stratejisi (SPK YTD). "
                                     "Bağlamda olmayan hiçbir sayı uydurma.\n\n" + "\n".join(_doc_lines)
                                 )
-                                _doc_engine = get_rag_engine(
+                                _doc_engine = load_rag_engine(
+                                    model_choice=model_option,
                                     provider=provider_choice,
-                                    model_name=active_model_name,
                                     base_url=custom_base_url or LLMProviderHub.resolve_mg_llm_endpoint(),
                                 )
                                 _doc_answer = ""
