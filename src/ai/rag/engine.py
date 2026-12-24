@@ -1350,20 +1350,32 @@ class FinancialRAGEngine:
                 )
             else:
                 fmt_instruction = (
-                    "Sen Borsa İstanbul kıdemli araştırma analistisin. Yalnızca sorulan tek şirket hakkında analiz yaz; "
-                    "soruda istenmeyen başka bir şirketle kıyaslama (Peer Matrix) veya bağlamda olmayan rakam ekleme. "
-                    "Bağlamdaki kesin verileri (F/K, PD/DD, DuPont ROE, Altman Z-Skoru, kârlılık trendi, katalizörler, riskler ve KAP gelişmeleri) "
-                    "kullanarak Yönetici Özeti, Temel Göstergeler ve Risk/Fırsat değerlendirmesi başlıklarıyla akıcı Türkçe yanıt ver."
+                    "Yalnızca sorulan şirkete/konuya ve bağlamdaki doğrulanmış rakamlara odaklan; "
+                    "bağlamda olmayan hiçbir sayı, hedef veya başka şirket verisi ekleme. "
+                    "F/K (Fiyat/Kazanç), PD/DD (Piyasa Değeri/Defter Değeri), ROE (Özkaynak Kârlılığı), TÜFE (Tüketici Fiyat Endeksi), "
+                    "PPF (Para Piyasası Fonu), TMS 29 (enflasyondan arındırılmış reel getiri) ve BDDK (nominal bankacılık) kavramlarını kesin doğrulukla kullan. "
+                    "TMS 29 uygulanmış bir şirketin pozitif ROE'si zaten enflasyondan arındırılmış REEL getiridir; asla 'enflasyonun altında kalmaktadır' deme ve kendinle çelişme. "
+                    "Soruda bağlamda olmayan ileriye dönük bir hedef/tahmin (örn. 2028/2029) soruluyorsa ilk cümlede açıkça 'yer almamaktadır' diyerek kesin reddet. "
+                    "Yapay şablon başlıkları zorlamadan doğrudan 2-3 akıcı kurumsal Türkçe paragraf halinde yanıt ver."
                 )
 
             user_msg_text = (
-                f"Resmi Finansal Bağlam ve Hesaplamalar:\n{compact_ctx}\n\n"
+                f"Bağlam:\n{compact_ctx}\n\n"
                 f"Soru: {question.strip()}\n\n"
                 f"Talimat:\n{fmt_instruction}"
             )
 
             colab_messages = [
-                SystemMessage(content="Sen Borsa İstanbul (BIST) uzmanı, finansal raporları, bilançoları, rasyoları ve makro duyarlılıkları derinlemesine analiz eden kıdemli bir araştırma analistisin."),
+                SystemMessage(
+                    content=(
+                        "Sen Borsa İstanbul (BIST 100) ve TEFAS yatırım fonları konusunda uzman kıdemli bir Türk CFA analistsin. "
+                        "Yalnızca verilen doğrulanmış bağlamdaki rakamları kullan; bağlamda olmayan rakam, hedef veya başka şirket verisi asla uydurma. "
+                        "F/K (Fiyat/Kazanç), PD/DD (Piyasa Değeri/Defter Değeri), ROE (Özkaynak Kârlılığı), TÜFE (Tüketici Fiyat Endeksi), PPF (Para Piyasası Fonu), "
+                        "TMS 29 (enflasyondan arındırılmış reel getiri) ve BDDK (nominal bankacılık) kavramlarını kesin doğrulukla kullan. "
+                        "Bağlamda sorulan ileriye dönük bir hedef/tahmin yoksa ilk cümlede açıkça 'yer almamaktadır' diyerek reddet. "
+                        "Doğrudan, akıcı ve kurumsal Türkçe analist yanıtı yaz."
+                    )
+                ),
                 HumanMessage(content=user_msg_text),
             ]
 
@@ -1689,6 +1701,11 @@ class FinancialRAGEngine:
             return ""
 
         cleaned = text.replace("</think**", "</think>").replace("</think*", "</think>")
+
+        # 0. Terim açılımı halüsinasyon bekçisi (v3.1 savunma katmanı)
+        cleaned = re.sub(r"F/K\s*\([^)]{0,45}(?:Kuvvet|Kalite|Kaldıraç)[^)]{0,20}\)", "F/K (Fiyat/Kazanç)", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"PD/DD\s*\([^)]{0,55}(?:Para|Değişim|Duyarlıl)[^)]{0,20}\)", "PD/DD (Piyasa Değeri/Defter Değeri)", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"ROE\s*\(\s*K[aâ]r\s+Marj[ıi]\s*\)", "ROE (Özkaynak Kârlılığı)", cleaned, flags=re.IGNORECASE)
 
         # 1. Stop tokenlarından sonrasını kes
         for stop_tok in ("<|im_end|>", "<|endoftext|>", "<|im_start|>"):
