@@ -203,7 +203,7 @@ def generate_committee_pdf_bytes(
         "",
         "## BIRLESIK TEMEL x TEKNIK (FORECASTER) KARARI",
         f"Teknik Trend Sinyali: {fc.get('trend_label', 'Dengeli')} (Guven: %{fc.get('confidence_pct', 60):.0f} | Kaynak: {fc.get('source', 'Yerel Teknik Motor')})",
-        f"Birlesik Komite Karari: {fc.get('combined_decision', 'TUT / IZLE')}  |  Onerilen Kelly Payi: %{fc.get('kelly_pct', 8.0):.1f}",
+        f"Analitik Model Derecesi: {fc.get('combined_decision', 'IZLEME')}  |  Teorik Kelly Model Katsayisi (YTD): %{fc.get('kelly_pct', 8.0):.1f}",
         "",
         "## 5 BOYUTLU SKOR KARTI",
     ] + [f"* {k}: {v:.1f} / 100" for k, v in ctx["scores_5d"].items()] + [

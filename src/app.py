@@ -269,7 +269,7 @@ st.set_page_config(
     page_title="BIST Finansal Analist Asistanı",
     page_icon=PAGE_FAVICON,
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
 )
 
 # --- DEEP-LINKING (URL QUERY PARAMS DESTEĞİ - 1. ADIM) ---
@@ -784,7 +784,7 @@ st.markdown("""
     [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"],
     [data-testid="stSidebar"] button[kind="secondary"] {
         background: #121711 !important;
-        color: #8E8A82 !important;
+        color: #B8B4AC !important;
         border: 1px solid #20291E !important;
         border-radius: 9px !important;
         padding: 9px 14px !important;
@@ -794,12 +794,12 @@ st.markdown("""
         text-align: left !important;
         width: 100% !important;
         box-shadow: none !important;
-        opacity: 0.78 !important;
+        opacity: 1 !important;
         transition: all 0.18s ease-in-out !important;
     }
     [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] p,
     [data-testid="stSidebar"] button[kind="secondary"] p {
-        color: #8E8A82 !important;
+        color: #B8B4AC !important;
         font-weight: 500 !important;
         font-size: 0.87rem !important;
         margin: 0 !important;
@@ -1301,8 +1301,13 @@ def render_analyst_response(content: str, msg_key: str = "live"):
 
 
 # --- KENAR ÇUBUĞU (SIDEBAR) ---
+try:
+    import streamlit.components.v1 as _st_comp
+    _st_comp.html("<script>try{window.parent.document.documentElement.lang='tr';}catch(e){}</script>", height=0)
+except Exception:
+    pass
 with st.sidebar:
-    sidebar_brand_icon = f'<img src="data:image/png;base64,{LOGO_B64}"style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(187, 113, 37, 0.45); box-shadow: 0 0 10px rgba(187, 113, 37, 0.2);">' if LOGO_B64 else '<span style="font-size: 1.5rem;"></span>'
+    sidebar_brand_icon = f'<img src="data:image/png;base64,{LOGO_B64}" alt="BIST Finansal Analist Asistanı Logosu" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(187, 113, 37, 0.45); box-shadow: 0 0 10px rgba(187, 113, 37, 0.2);">' if LOGO_B64 else '<span style="font-size: 1.5rem;"></span>'
     st.markdown(f"""
     <div style="padding: 12px 14px; margin-bottom: 12px; background: linear-gradient(135deg, #1A2219, #2D392A); border: 1px solid #2D392A; border-radius: 10px; display: flex; align-items: center; gap: 12px;">
         {sidebar_brand_icon}
@@ -1511,13 +1516,13 @@ if (
 
 # Diğer sekmelerde (Sohbet dışındaki modüllerde) üst kurumsal başlığı göster
 if active_module != "AI Analist Terminali":
-    main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}"style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid rgba(187, 113, 37, 0.45); box-shadow: 0 0 12px rgba(187, 113, 37, 0.25);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;"></span>'
+    main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}" alt="BIST Finansal Analist Asistanı Logosu" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid rgba(187, 113, 37, 0.45); box-shadow: 0 0 12px rgba(187, 113, 37, 0.25);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;"></span>'
     st.markdown(f"""
     <div class="main-header" style="display: flex; align-items: center;">
         {main_header_icon}
         <div>
             <span>BIST <span class="brand-highlight">Finansal Analist</span> Terminali</span>
-            <span class="version-tag">v2.5 Institutional</span>
+            <span class="version-tag">v4.0 Institutional</span>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -1532,7 +1537,7 @@ if active_module == "AI Analist Terminali":
     if is_empty_chat:
       with hero_slot.container():
         hero_avatar_html = (
-            f'<img src="data:image/png;base64,{LOGO_B64}" class="claude-hero-logo">'
+            f'<img src="data:image/png;base64,{LOGO_B64}" alt="BIST Finansal Analist Asistanı Logosu" class="claude-hero-logo">'
             if LOGO_B64
             else '<div style="font-size: 3.2rem; margin-bottom: 10px;"></div>'
         )
@@ -1722,7 +1727,7 @@ if active_module == "AI Analist Terminali":
                     _, fb_up_col, fb_down_col = st.columns([7.4, 1.3, 1.3])
                     voted_state = msg.get("feedback_vote")
                     with fb_up_col:
-                        up_label = "Faydalı (Kaydedildi)" if voted_state == 1 else "Faydalı"
+                        up_label = "Kaydedildi" if voted_state == 1 else "Faydalı"
                         if st.button(
                             up_label,
                             key=f"btn_fb_up_{m_idx}",
@@ -1742,7 +1747,7 @@ if active_module == "AI Analist Terminali":
                             st.toast("Teşekkürler! Pozitif geri bildirim MLOps değerlendirme havuzuna kaydedildi.")
                             st.rerun()
                     with fb_down_col:
-                        down_label = "Eksik (Kaydedildi)" if voted_state == -1 else "Eksik"
+                        down_label = "Kaydedildi" if voted_state == -1 else "Eksik"
                         if st.button(
                             down_label,
                             key=f"btn_fb_down_{m_idx}",
@@ -2124,13 +2129,65 @@ elif active_module == "Fiyat & Mum Grafiği":
                 help="Fiyat, F/K-PD/DD, 3 dönem KAP trendi, DuPont, Altman Z, son KAP bildirimleri ve MG LLM özeti — tek sayfa A4 PDF",
             )
 
-        m_col1, m_col2, m_col3, m_col4 = st.columns(4)
-        m_col1.metric("Son Kapanış Fiyatı", f"{m_info.get('current_price', 0.0):.2f} TL", delta=delta_str)
-        m_col2.metric("Piyasa Değeri", m_info.get("market_cap_str", "N/A"), help="Şirketin güncel BIST piyasa değeri")
+        # C1 & M1: Tek doğruluk kaynağı F/K-PD/DD (Canlı Piyasa Değeri / KAP Master) ve USD/TL uyumlu kesilmesiz kartlar
+        _usd_rate = float(macro_snap.get("usd_try") or 0.0)
+        _is_usd_mode = (chart_currency == "USD ($)") and (_usd_rate > 0.0)
+        _raw_px = float(m_info.get("current_price") or 0.0)
+        _raw_mcap_tl = m_info.get("market_cap")
 
-        pe_v = f"{m_info['pe_ratio']:.2f}x" if m_info.get("pe_ratio") else f"{fb_pe:.2f}x"
-        pb_v = f"{m_info['pb_ratio']:.2f}x" if m_info.get("pb_ratio") else f"{fb_pb:.2f}x"
-        m_col3.metric("F/K & PD/DD", f"{pe_v} / {pb_v}", help="Fiyat/Kazanç ve Piyasa Değeri/Defter Değeri rasyoları")
+        if _is_usd_mode:
+            _px_disp = f"${_raw_px / _usd_rate:.2f}"
+            _delta_disp = f"{(ch_val / _usd_rate):+.2f} $ ({ch_pct:+.2f}%)"
+            if isinstance(_raw_mcap_tl, (int, float)) and _raw_mcap_tl > 0:
+                _mcap_usd_b = (float(_raw_mcap_tl) / _usd_rate) / 1e9
+                _mcap_disp = f"${_mcap_usd_b:.2f} Mr" if _mcap_usd_b >= 1.0 else f"${_mcap_usd_b * 1000:.0f} Mn"
+            else:
+                _mcap_disp = "N/A"
+        else:
+            _px_disp = f"{_raw_px:.2f} TL"
+            _delta_disp = delta_str
+            if isinstance(_raw_mcap_tl, (int, float)) and _raw_mcap_tl > 0:
+                _mcap_tl_b = float(_raw_mcap_tl) / 1e9
+                _mcap_disp = f"{_mcap_tl_b / 1000:.2f} Trl TL" if _mcap_tl_b >= 1000.0 else f"{_mcap_tl_b:.1f} Mr TL"
+            else:
+                _mcap_disp = m_info.get("market_cap_str", "N/A")
+
+        # Canlı Piyasa Değeri ÷ KAP Master TTM/Özkaynak (Çift Şirket Kıyaslama & MG LLM ile %100 aynı tek kaynak)
+        _ssot_pe, _ssot_pb = None, None
+        try:
+            from src.domain.financials.kap_xbrl_extractor import load_master_financials as _lmf_ssot
+            _m_ssot = (_lmf_ssot().get("companies") or {}).get(chart_ticker)
+            if _m_ssot and isinstance(_raw_mcap_tl, (int, float)) and _raw_mcap_tl > 0:
+                _mcap_m = float(_raw_mcap_tl) / 1e6
+                _lp_k = _m_ssot.get("latest_period")
+                _lp_d = (_m_ssot.get("periods") or {}).get(_lp_k, {}) if _lp_k else {}
+                _lm_d = _lp_d.get("metrics_million_tl") or {}
+                _ttm_ni = (_m_ssot.get("ttm") or {}).get("net_income_million_tl")
+                if not (isinstance(_ttm_ni, (int, float)) and _ttm_ni > 0):
+                    _r_ni = _lm_d.get("net_income")
+                    if isinstance(_r_ni, (int, float)) and _r_ni > 0:
+                        _ttm_ni = float(_r_ni) * float(_lp_d.get("annualize_factor") or 1.0)
+                if isinstance(_ttm_ni, (int, float)) and _ttm_ni > 0:
+                    _c_pe = _mcap_m / float(_ttm_ni)
+                    if 0.5 <= _c_pe <= 250.0:
+                        _ssot_pe = round(_c_pe, 2)
+                _eq_m = _lm_d.get("equity") or _lm_d.get("equity_total")
+                if isinstance(_eq_m, (int, float)) and _eq_m > 0:
+                    _c_pb = _mcap_m / float(_eq_m)
+                    if 0.1 <= _c_pb <= 50.0:
+                        _ssot_pb = round(_c_pb, 2)
+        except Exception:
+            pass
+
+        m_col1, m_col2, m_col3, m_col4 = st.columns(4)
+        m_col1.metric("Son Kapanış Fiyatı" + (" ($)" if _is_usd_mode else ""), _px_disp, delta=_delta_disp)
+        m_col2.metric("Piyasa Değeri" + (" ($)" if _is_usd_mode else ""), _mcap_disp, help="Şirketin güncel BIST piyasa değeri")
+
+        _pe_final = _ssot_pe or m_info.get("pe_ratio") or fb_pe
+        _pb_final = _ssot_pb or m_info.get("pb_ratio") or fb_pb
+        pe_v = f"{float(_pe_final):.2f}x" if isinstance(_pe_final, (int, float)) else "N/A"
+        pb_v = f"{float(_pb_final):.2f}x" if isinstance(_pb_final, (int, float)) else "N/A"
+        m_col3.metric("F/K & PD/DD", f"{pe_v} / {pb_v}", help="Canlı piyasa değeri / Resmi KAP TTM & Özkaynak (Tek Doğruluk Kaynağı)")
 
         rsi_v = f"{m_info['rsi_14']:.1f}" if m_info.get("rsi_14") else "N/A"
         m_col4.metric("14 Günlük RSI", rsi_v, help="30 altı aşırı satım, 70 üzeri aşırı alım bölgesi")
@@ -3063,7 +3120,7 @@ elif active_module == "İzleme Listesi & Not Defteri":
                         st.toast("Not silindi.")
                         st.rerun()
             else:
-                st.info("Kayıtlı not bulunmuyor. Sohbet ekranındaki 'Notlarıma Kaydet'butonuyla veya yukarıdaki form ile notlarınızı ekleyebilirsiniz.")
+                st.info("Kayıtlı not bulunmuyor. Yukarıdaki form ile yeni bir analiz notu ekleyebilirsiniz.")
 
     with wl_tab_alerts:
         tg_tok, tg_cid = get_telegram_credentials()
@@ -3147,23 +3204,28 @@ elif active_module == "İzleme Listesi & Not Defteri":
                     st.toast(f"{al_sym} alarm kuralı kaydedildi!")
                     st.rerun()
 
-            if st.button("Telegram Test Mesajı Gönder", use_container_width=True, key="btn_tg_test_msg"):
-                sample_html = format_alert_telegram_html({
-                    "ticker": "ASELS",
-                    "kind": "TEST",
-                    "severity_badge": "BAĞLANTI TESTİ",
-                    "title": "BIST Analist 7/24 Alarm Botu Aktif!",
-                    "summary_bullets": [
-                        "Gelişme: Telegram bot bağlantınız başarıyla doğrulandı.",
-                        "Kapsam: Kritik KAP bildirimleri + Fiyat/RSI eşikleri 7/24 izleniyor.",
-                        "Anti-Spam: Aynı KAP asla 2 kez gelmez, fiyat alarmları 4 saat cooldown korumalıdır.",
-                    ],
-                })
-                ok_tg, msg_tg = send_telegram_message(sample_html)
-                if ok_tg:
-                    st.success(f"{msg_tg}")
-                else:
-                    st.warning(f"{msg_tg}")
+            _tg_user = st.session_state.get("auth_user") or {}
+            _tg_is_admin = (not _tg_user.get("is_guest", True)) and str(_tg_user.get("role", "")).lower() == "admin"
+            if _tg_is_admin:
+                if st.button("Telegram Test Mesajı Gönder", use_container_width=True, key="btn_tg_test_msg"):
+                    sample_html = format_alert_telegram_html({
+                        "ticker": "ASELS",
+                        "kind": "TEST",
+                        "severity_badge": "BAĞLANTI TESTİ",
+                        "title": "BIST Analist 7/24 Alarm Botu Aktif!",
+                        "summary_bullets": [
+                            "Gelişme: Telegram bot bağlantınız başarıyla doğrulandı.",
+                            "Kapsam: Kritik KAP bildirimleri + Fiyat/RSI eşikleri 7/24 izleniyor.",
+                            "Anti-Spam: Aynı KAP asla 2 kez gelmez, fiyat alarmları 4 saat cooldown korumalıdır.",
+                        ],
+                    })
+                    ok_tg, msg_tg = send_telegram_message(sample_html)
+                    if ok_tg:
+                        st.success(f"{msg_tg}")
+                    else:
+                        st.warning(f"{msg_tg}")
+            else:
+                st.caption("Telegram test bildirimi gönderimi güvenlik gereği yalnızca Admin oturumunda aktiftir.")
 
         with al_c2:
             st.markdown("##### Aktif Alarm Kuralları")

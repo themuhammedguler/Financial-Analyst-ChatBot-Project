@@ -102,13 +102,15 @@ def render_llmops_dpo_view(render_chart_fn: Callable) -> None:
     )
     st.markdown(banner_html, unsafe_allow_html=True)
 
-    ok1, ok2, ok3, ok4, ok5, ok6 = st.columns(6)
-    ok1.metric("Toplam Sorgu", f"{kpis['total_requests']}", delta=f"Hata: {kpis['error_requests']} (%{kpis['error_rate_pct']:.1f})", delta_color="inverse")
-    ok2.metric("P95 Yanıt Süresi", _fmt_lat(kpis["p95_latency_ms"]), delta=f"P50: {_fmt_lat(kpis['p50_latency_ms'])}", delta_color="off")
-    ok3.metric("Ortalama TTFT", _fmt_lat(kpis["avg_ttft_ms"]), delta="İlk Token Hızı", delta_color="off")
-    ok4.metric("Önbellek (Cache)", f"%{kpis['cache_hit_rate_pct']:.1f}", delta="0 ms isabet", delta_color="off")
-    ok5.metric("Guard Doğrulama", f"%{kpis['guard_pass_rate_pct']:.1f}", delta=f"{kpis['guard_checked']} denetim", delta_color="off")
-    ok6.metric("Memnuniyet", f"%{kpis['satisfaction_rate_pct']:.1f}", delta=f"{kpis['feedback_positive']} Olumlu / {kpis['feedback_negative']} Olumsuz", delta_color="off")
+    ok_r1 = st.columns(3)
+    ok_r1[0].metric("Toplam Sorgu", f"{kpis['total_requests']}", delta=f"Hata: {kpis['error_requests']} (%{kpis['error_rate_pct']:.1f})", delta_color="inverse")
+    ok_r1[1].metric("P95 Yanıt Süresi", _fmt_lat(kpis["p95_latency_ms"]), delta=f"P50: {_fmt_lat(kpis['p50_latency_ms'])}", delta_color="off")
+    ok_r1[2].metric("Ortalama TTFT", _fmt_lat(kpis["avg_ttft_ms"]), delta="İlk Token Hızı", delta_color="off")
+
+    ok_r2 = st.columns(3)
+    ok_r2[0].metric("Önbellek (Cache)", f"%{kpis['cache_hit_rate_pct']:.1f}", delta="0 ms isabet", delta_color="off")
+    ok_r2[1].metric("Guard Doğrulama", f"%{kpis['guard_pass_rate_pct']:.1f}", delta=f"{kpis['guard_checked']} denetim", delta_color="off")
+    ok_r2[2].metric("Memnuniyet", f"%{kpis['satisfaction_rate_pct']:.1f}", delta=f"{kpis['feedback_positive']} Olumlu / {kpis['feedback_negative']} Olumsuz", delta_color="off")
 
     tab_perf, tab_traces, tab_health, tab_dpo = st.tabs([
         "Performans & SLA",
@@ -138,35 +140,41 @@ def render_llmops_dpo_view(render_chart_fn: Callable) -> None:
             st.info("Henüz sağlayıcı performans verisi oluşmadı. AI Analist Terminali'nde birkaç soru sorduktan sonra canlı kıyaslama burada görünecek.")
 
     with tab_traces:
-        tf1, tf2, tf3, tf4 = st.columns([1.2, 1.1, 1.2, 1.0])
-        with tf1:
-            prov_opts = ["Tümü"] + sorted(list((kpis.get("by_provider") or {}).keys()))
-            tr_prov = st.selectbox("Sağlayıcı", prov_opts, key="tr_filter_prov")
-        with tf2:
-            tr_status = st.selectbox("Durum", ["Tümü", "ok", "error"], key="tr_filter_stat")
-        with tf3:
-            tr_ticker = st.text_input("Hisse Filtresi", placeholder="ör. ASELS, THYAO", key="tr_filter_tkr")
-        with tf4:
-            tr_limit = st.selectbox("Kayıt Limiti", [25, 50, 100, 250], index=1, key="tr_filter_lim")
-
-        traces_df = get_recent_traces(
-            limit=tr_limit,
-            window_days=ops_window,
-            provider_filter=tr_prov,
-            status_filter=tr_status,
-            ticker_filter=tr_ticker,
-        )
-        if not traces_df.empty:
-            st.dataframe(traces_df, use_container_width=True, hide_index=True, height=390)
-            st.download_button(
-                "Trace Günlüğünü İndir (.csv)",
-                data=traces_df.to_csv(index=False).encode("utf-8"),
-                file_name=f"bist_llmops_traces_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
-                mime="text/csv",
-                key="btn_dl_traces_csv",
+        if not ops_is_admin:
+            st.warning(
+                "Gizlilik ve güvenlik politikası gereği **Canlı Trace Gezgini** ve **CSV dışa aktarımı** yalnızca yetkili **Admin** oturumunda görüntülenir. "
+                "Sol menüden Admin hesabıyla giriş yapın."
             )
         else:
-            st.info("Seçilen filtreyle eşleşen canlı trace kaydı bulunamadı.")
+            tf1, tf2, tf3, tf4 = st.columns([1.2, 1.1, 1.2, 1.0])
+            with tf1:
+                prov_opts = ["Tümü"] + sorted(list((kpis.get("by_provider") or {}).keys()))
+                tr_prov = st.selectbox("Sağlayıcı", prov_opts, key="tr_filter_prov")
+            with tf2:
+                tr_status = st.selectbox("Durum", ["Tümü", "ok", "error"], key="tr_filter_stat")
+            with tf3:
+                tr_ticker = st.text_input("Hisse Filtresi", placeholder="ör. ASELS, THYAO", key="tr_filter_tkr")
+            with tf4:
+                tr_limit = st.selectbox("Kayıt Limiti", [25, 50, 100, 250], index=1, key="tr_filter_lim")
+
+            traces_df = get_recent_traces(
+                limit=tr_limit,
+                window_days=ops_window,
+                provider_filter=tr_prov,
+                status_filter=tr_status,
+                ticker_filter=tr_ticker,
+            )
+            if not traces_df.empty:
+                st.dataframe(traces_df, use_container_width=True, hide_index=True, height=390)
+                st.download_button(
+                    "Trace Günlüğünü İndir (.csv)",
+                    data=traces_df.to_csv(index=False).encode("utf-8"),
+                    file_name=f"bist_llmops_traces_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+                    mime="text/csv",
+                    key="btn_dl_traces_csv",
+                )
+            else:
+                st.info("Seçilen filtreyle eşleşen canlı trace kaydı bulunamadı.")
 
     with tab_health:
         st.markdown("##### Gerçek Zamanlı Bileşen & Devre Kesici Durumu")
@@ -180,6 +188,7 @@ def render_llmops_dpo_view(render_chart_fn: Callable) -> None:
             else:
                 border_c, pill_bg, pill_c = "rgba(200, 90, 74,0.35)", "rgba(200, 90, 74,0.15)", "#E08679"
 
+            detail_text = str(h_row["Detay"]) if ops_is_admin else "Altyapı yapılandırma detayı yalnızca Admin oturumunda görüntülenir."
             card_html = (
                 f"<div style='padding:12px 14px; margin-bottom:10px; border-radius:10px; "
                 f"background:rgba(26, 34, 25,0.72); border:1px solid {border_c};'>"
@@ -187,59 +196,63 @@ def render_llmops_dpo_view(render_chart_fn: Callable) -> None:
                 f"<span style='font-weight:700; font-size:0.86rem; color:#F2EFE9;'>{html_lib.escape(str(h_row['Bileşen']))}</span>"
                 f"<span style='background:{pill_bg}; color:{pill_c}; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; white-space:nowrap;'>{html_lib.escape(status_txt)}</span>"
                 f"</div>"
-                f"<div style='font-size:0.76rem; color:#9B968D;'>{html_lib.escape(str(h_row['Detay']))}</div>"
+                f"<div style='font-size:0.76rem; color:#9B968D;'>{html_lib.escape(detail_text)}</div>"
                 f"</div>"
             )
             with (hc1 if idx_h % 2 == 0 else hc2):
                 st.markdown(card_html, unsafe_allow_html=True)
 
-        st.divider()
-        st.markdown("##### Yönetici Operasyon Araçları")
-        adm_c1, adm_c2, adm_c3 = st.columns(3)
-        with adm_c1:
-            if st.button(
-                "Modal 404 Devre Kesiciyi Sıfırla",
-                use_container_width=True,
-                disabled=not ops_is_admin,
-                help="Modal.com'u tekrar deploy ettikten sonra 404 devre kesici soğuma süresini anında sıfırlar.",
-                key="ops_reset_modal_breaker",
-            ):
-                from src.core.llm_provider import LLMProviderHub
+        if ops_is_admin:
+            st.divider()
+            st.markdown("##### Yönetici Operasyon Araçları")
+            adm_c1, adm_c2, adm_c3 = st.columns(3)
+            with adm_c1:
+                if st.button(
+                    "Modal 404 Devre Kesiciyi Sıfırla",
+                    use_container_width=True,
+                    help="Modal.com'u tekrar deploy ettikten sonra 404 devre kesici soğuma süresini anında sıfırlar.",
+                    key="ops_reset_modal_breaker",
+                ):
+                    from src.core.llm_provider import LLMProviderHub
 
-                ep_reset = LLMProviderHub.resolve_mg_llm_endpoint()
-                LLMProviderHub.mark_modal_endpoint_online(ep_reset)
-                st.toast("Modal 404 devre kesicisi sıfırlandı!")
-                st.rerun()
-        with adm_c2:
-            if st.button(
-                "Dış API Devre Kesicilerini Sıfırla",
-                use_container_width=True,
-                disabled=not ops_is_admin,
-                help="Yahoo Finance, TEFAS, KAP ve TCMB devre kesicilerini sağlıklı duruma getirir.",
-                key="ops_reset_api_breakers",
-            ):
-                from src.services.observability.health_contract import reset_all_circuit_breakers
+                    ep_reset = LLMProviderHub.resolve_mg_llm_endpoint()
+                    LLMProviderHub.mark_modal_endpoint_online(ep_reset)
+                    st.toast("Modal 404 devre kesicisi sıfırlandı!")
+                    st.rerun()
+            with adm_c2:
+                if st.button(
+                    "Dış API Devre Kesicilerini Sıfırla",
+                    use_container_width=True,
+                    help="Yahoo Finance, TEFAS, KAP ve TCMB devre kesicilerini sağlıklı duruma getirir.",
+                    key="ops_reset_api_breakers",
+                ):
+                    from src.services.observability.health_contract import reset_all_circuit_breakers
 
-                reset_all_circuit_breakers()
-                st.toast("Tüm API devre kesicileri sıfırlandı!")
-                st.rerun()
-        with adm_c3:
-            if st.button(
-                "24s Hisse Önbelleğini Temizle",
-                use_container_width=True,
-                disabled=not ops_is_admin,
-                help="24 saatlik hisse bazlı niteliksel özet önbelleğini sıfırlar.",
-                key="ops_clear_qual_cache",
-            ):
-                from src.ai.rag.qualitative_cache import clear_qualitative_cache
+                    reset_all_circuit_breakers()
+                    st.toast("Tüm API devre kesicileri sıfırlandı!")
+                    st.rerun()
+            with adm_c3:
+                if st.button(
+                    "24s Hisse Önbelleğini Temizle",
+                    use_container_width=True,
+                    help="24 saatlik hisse bazlı niteliksel özet önbelleğini sıfırlar.",
+                    key="ops_clear_qual_cache",
+                ):
+                    from src.ai.rag.qualitative_cache import clear_qualitative_cache
 
-                n_del = clear_qualitative_cache()
-                st.toast(f"{n_del} önbellek kaydı temizlendi!")
-                st.rerun()
-        if not ops_is_admin:
-            st.caption("Devre kesici sıfırlama düğmeleri güvenlik gereği yalnızca Admin oturumunda aktiftir.")
+                    n_del = clear_qualitative_cache()
+                    st.toast(f"{n_del} önbellek kaydı temizlendi!")
+                    st.rerun()
+        else:
+            st.info("Devre kesici sıfırlama, önbellek temizleme ve altyapı yapılandırma detayları yalnızca yetkili Admin oturumunda erişilebilir.")
 
     with tab_dpo:
+        if not ops_is_admin:
+            st.warning(
+                "Gizlilik ve veri bütünlüğü gereği **DPO Flywheel Stüdyosu** (inceleme kuyruğu, kürasyon kayıtları ve JSONL dışa aktarımı) "
+                "yalnızca yetkili **Admin** oturumunda erişilebilir."
+            )
+            return
         jsonl_str, curated_cnt = export_curated_dpo_jsonl()
         target_pairs = 50
         prog_val = min(1.0, curated_cnt / float(target_pairs))

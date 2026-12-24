@@ -45,10 +45,11 @@ def _get_upstash_creds() -> tuple[str, str]:
     return url, tok
 
 
-def _build_cache_key(ticker: str, period_key: str = "") -> str:
+def _build_cache_key(ticker: str, period_key: str = "", lang: str = "tr") -> str:
     sym = (ticker or "").upper().replace(".IS", "").strip()
     per = (period_key or "latest").strip()
-    return f"qual_intro:{sym}:{per}"
+    lng = (lang or "tr").lower().strip()[:5]
+    return f"qual_intro:{sym}:{per}:{lng}"
 
 
 def _get_conn(db_path: Optional[Path] = None) -> sqlite3.Connection:
@@ -116,15 +117,16 @@ def get_cached_qualitative_intro(
     ticker: str,
     period_key: str = "",
     db_path: Optional[Path] = None,
+    lang: str = "tr",
 ) -> Optional[Dict[str, Any]]:
     """
-    Belirtilen hisse + KAP dönemi için geçerli (süresi dolmamış) niteliksel özeti döner.
+    Belirtilen hisse + KAP dönemi + dil için geçerli (süresi dolmamış) niteliksel özeti döner.
     İsabet varsa Modal GPU uyandırılmadan doğrudan canlı tablo + stratejik kararla birleştirilir.
     """
     sym = (ticker or "").upper().replace(".IS", "").strip()
     if not sym:
         return None
-    cache_key = _build_cache_key(sym, period_key)
+    cache_key = _build_cache_key(sym, period_key, lang=lang)
     now = time.time()
 
     # 1. Yerel SQLite WAL (0.3 ms)
@@ -186,6 +188,7 @@ def set_cached_qualitative_intro(
     ttl_seconds: Optional[int] = None,
     db_path: Optional[Path] = None,
     sync_remote: bool = True,
+    lang: str = "tr",
 ) -> bool:
     """Doğrulanmış, halüsinasyonsuz niteliksel özeti 24 saatlik (varsayılan) TTL ile önbelleğe yazar."""
     sym = (ticker or "").upper().replace(".IS", "").strip()

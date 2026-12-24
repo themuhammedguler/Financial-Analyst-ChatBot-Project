@@ -665,7 +665,9 @@ class FinancialRAGEngine:
         except Exception as exc:
             logger.debug(f"[RAGEngine] Canlı KAP bildirimi çekilemedi ({sym}): {exc}")
 
-        # 3. Doğrulanmış Temel Araştırma Raporu (reports/{TICKER}_latest.json)
+        # 3. Niteliksel Katalizör / Risk Metadata (reports/{TICKER}_latest.json)
+        # C1 Düzeltmesi: Eski/bayat raporlardaki statik F/K, PD/DD ve eski özet (örn. 2025-02-15 Altman Z 2.31)
+        # canlı KAP XBRL ve DuPont/Altman verileriyle çelişmemesi için LLM bağlamına enjekte edilmez.
         try:
             report_file = REPORTS_DIR / f"{sym}_latest.json"
             if report_file.exists():
@@ -674,30 +676,28 @@ class FinancialRAGEngine:
                 bundle["report"] = rep
                 if rep.get("company_name"):
                     bundle["company_name"] = rep["company_name"]
-                km = rep.get("key_metrics", {}) or {}
-                pe_rep = km.get("pe_ratio")
-                pb_rep = km.get("pb_ratio")
-                rep_lines = [
-                    f"--- [DOĞRULANMIŞ TEMEL ARAŞTIRMA RAPORU ({sym} — {bundle['company_name']})] ---",
-                    f"• Rapor Tarihi: {rep.get('report_date', '-')} | Piyasa Duygu Skoru: {rep.get('sentiment_label', 'Nötr')} ({rep.get('sentiment_score', 0.0):+.2f})",
-                    f"• Rapor Rasyoları: F/K = {pe_rep if pe_rep is not None else 'N/A'} | PD/DD = {pb_rep if pb_rep is not None else 'N/A'} | Kâr Marjı Trendi: {km.get('net_profit_margin_trend', '-')} | Borçluluk: {km.get('debt_to_equity', '-')}",
-                ]
-                if rep.get("fundamental_summary"):
-                    rep_lines.append(f"• Temel Analiz Özeti: {rep['fundamental_summary']}")
                 cats = rep.get("catalysts") or []
+                risks = rep.get("risk_factors") or []
+                rep_lines = []
                 if cats:
                     rep_lines.append("• Büyüme Katalizörleri: " + " | ".join(cats[:2]))
-                risks = rep.get("risk_factors") or []
                 if risks:
                     rep_lines.append("• Temel Risk Faktörleri: " + " | ".join(risks[:2]))
-                ctx_sections.append("\n".join(rep_lines))
-                structured_sources.append({
-                    "type": "report",
-                    "badge": "Temel Rapor",
-                    "title": f"{sym}_latest.json ({rep.get('report_date', '-')})",
-                    "detail": f"Duygu: {rep.get('sentiment_label', 'Nötr')} ({rep.get('sentiment_score', 0.0):+.2f}) | Kâr Marjı: {km.get('net_profit_margin_trend', '-')}",
-                    "url": "",
-                })
+                if rep_lines:
+                    ctx_sections.append(
+                        f"--- [NİTELİKSEL KATALİZÖR & RİSK NOTLARI ({sym} — {bundle['company_name']})] ---\n"
+                        + "\n".join(rep_lines)
+                    )
+                rep_date_str = str(rep.get("report_date", ""))
+                if rep_date_str.startswith("2026"):
+                    km = rep.get("key_metrics", {}) or {}
+                    structured_sources.append({
+                        "type": "report",
+                        "badge": "Temel Rapor",
+                        "title": f"{sym}_latest.json ({rep_date_str})",
+                        "detail": f"Duygu: {rep.get('sentiment_label', 'Nötr')} ({rep.get('sentiment_score', 0.0):+.2f}) | Kâr Marjı: {km.get('net_profit_margin_trend', '-')}",
+                        "url": "",
+                    })
         except Exception as exc:
             logger.debug(f"[RAGEngine] Temel rapor okunamadı ({sym}): {exc}")
 
@@ -744,11 +744,12 @@ class FinancialRAGEngine:
                 latest_p = xr.get("latest_period") or "-"
                 std_label = xr.get("accounting_standard") or "TMS29"
                 bundle.setdefault("accounting_standard", std_label)
+                clean_xray_detail = xray_txt if len(xray_txt) <= 220 else (xray_txt[:217].rsplit(" ", 1)[0].rstrip(" |,:-") + "...")
                 structured_sources.append({
                     "type": "kap_xbrl",
                     "badge": "KAP XBRL",
                     "title": f"3 Dönemli Bilanço ({sym} · {latest_p} · {std_label})",
-                    "detail": xray_txt[:180],
+                    "detail": clean_xray_detail,
                     "url": (xr.get("periods") or [{}])[-1].get("kap_url", ""),
                 })
         except Exception as exc:
@@ -1262,7 +1263,143 @@ class FinancialRAGEngine:
         """
         chat_history = chat_history or []
         yield {"type": "status", "message": "Soru analiz ediliyor ve hisse parametreleri tespit ediliyor..."}
+
+        from src.data_providers.fund_data import detect_fund_codes_from_text
+
+        detected_tickers = self._extract_detected_tickers(question)
+        detected_funds = detect_fund_codes_from_text(question)
+        q_norm_route = self._norm_tr(question)
+
+        # H3: Dil tespiti (İngilizce isteklerde Türkçe önbellek asla dönmemeli)
+        _en_markers = ("in english", "briefly", "analyze ", "summarize ", "what is ", "how is ", "compare ", "tell me about ")
+        query_lang = "en" if any(m in q_norm_route for m in _en_markers) else "tr"
+
+        # H1: Çok turlu takip sorularında ("bu ikisinden hangisi...", "peki borçluluğu...") önceki turdaki TÜM hisseleri koru
+        _followup_markers = (
+            "bu ikisi", "ikisinden", "ikisi", "hangisi", "bunlar", "bunlardan",
+            "peki", "bunun", "onun", "bu şirket", "bu hisse", "borçluluğu",
+            "kârlılığı", "karlılığı", "değerlemesi", "karşılaştır", "kıyasla",
+        )
+        if len(detected_tickers) < 2 and chat_history and any(fm in q_norm_route for fm in _followup_markers):
+            for _prev in reversed(chat_history[-4:]):
+                _prev_tks = self._extract_detected_tickers(str(_prev.get("content") or ""))
+                for _pt in _prev_tks:
+                    if _pt not in detected_tickers:
+                        detected_tickers.append(_pt)
+                if len(detected_tickers) >= 2:
+                    break
+
+        # C3-A: Retrieval Öncesi Off-Topic (Finans Dışı) Guardrail
+        _off_topic_markers = (
+            "şiir", "siir", "hikaye", "masal", "fıkra", "fikra", "şarkı", "sarki",
+            "yemek tarifi", "tarif ver", "hava durumu", "poem", "story", "joke", "recipe",
+        )
+        _finance_markers = (
+            "hisse", "bist", "kap", "fon", "tefas", "bilanço", "bilanco", "f/k", "pd/dd",
+            "roe", "altman", "dupont", "faiz", "enflasyon", "tüfe", "tufe", "ppf", "dolar",
+            "altın", "altin", "portföy", "portfoy", "borsa", "temettü", "temettu", "yatırım",
+            "yatirim", "kâr", "kar", "hasılat", "borç", "stock", "earnings", "equity", "valuation",
+        )
+        if (
+            not detected_tickers
+            and not detected_funds
+            and any(om in q_norm_route for om in _off_topic_markers)
+            and not any(fm in q_norm_route for fm in _finance_markers)
+        ):
+            off_topic_msg = (
+                "Ben yalnızca **Borsa İstanbul (BIST 100) şirketleri, resmi KAP finansal tabloları, TEFAS yatırım fonları "
+                "ve makroekonomik analizler** konusunda uzmanlaşmış bir finansal analist asistanıyım. "
+                "Finans dışındaki (şiir, hikâye, genel sohbet vb.) isteklere yanıt veremiyorum. "
+                "Örneğin `THYAO vs PGSUS borçluluk kıyasla` veya `ASELS TMS 29 ROE analizi` şeklinde bir soru sorabilirsiniz."
+            )
+            yield {"type": "content", "content": off_topic_msg}
+            yield {
+                "type": "done",
+                "docs": [],
+                "structured_sources": [],
+                "detected_tickers": [],
+                "rewritten_query": question,
+                "guard_result": {"groundedness_score": 1.0, "is_safe": False, "rejected_off_topic": True},
+            }
+            return
+
+        # C3-B: Retrieval Öncesi Bilinmeyen Ticker Whitelist Guardrail (örn. "XYZXYZ hissesi...")
+        _KNOWN_ACRONYMS = {
+            "BIST", "KAP", "SPK", "TCMB", "BDDK", "SEDDK", "TFRS", "TMS29", "TMS",
+            "ROE", "ROA", "ROIC", "EBITDA", "FAVOK", "TEFAS", "TUFE", "USD", "EUR",
+            "TRY", "PDF", "HTML", "LLM", "API", "SMA", "SMA50", "SMA20", "SMA200",
+            "RSI", "MACD", "YTD", "PPF", "EPS", "NAV", "ESG", "ALTIN", "BORSA",
+            "HISSE", "TARAF", "ANALIZ", "RAPOR", "DOLAR", "EURO", "TL", "TTM",
+            "BANKA", "FONU", "FON", "YILLIK", "AYLIK", "GUNLUK", "NET", "KAR",
+        }
+        if not detected_tickers and not detected_funds:
+            _raw_upper_tokens = re.findall(r"\b[A-Z]{4,6}\b", question or "")
+            _unknown_syms = [t for t in _raw_upper_tokens if t not in _KNOWN_ACRONYMS]
+            if _unknown_syms:
+                _unk = _unknown_syms[0]
+                unk_msg = (
+                    f"Verilen bağlamda **{_unk}** kodlu hisse veya fon doğrulanmış **100/100 BIST 100** ve **TEFAS** "
+                    f"veri setimizde yer almamaktadır. Yanıltıcı veya başka bir şirkete ait veri aktarmamak için "
+                    f"bu sorgu reddedilmiştir. Lütfen geçerli bir BIST 100 hisse kodu (ör. `THYAO`, `ASELS`, `GARAN`) "
+                    f"veya TEFAS fon kodu (ör. `IIH`, `AFA`, `PPN`) belirtiniz."
+                )
+                yield {"type": "content", "content": unk_msg}
+                yield {
+                    "type": "done",
+                    "docs": [],
+                    "structured_sources": [],
+                    "detected_tickers": [],
+                    "rewritten_query": question,
+                    "guard_result": {"groundedness_score": 1.0, "is_safe": False, "rejected_unknown_ticker": _unk},
+                }
+                return
+
+        # H4: Kısa & Doğrudan Fiyat Sorguları İçin Deterministik Fast-Path (<1 sn, 0 GPU gecikmesi)
+        _price_fast_markers = ("fiyatı kaç", "fiyati kac", "kaç tl", "kac tl", "anlık fiyat", "anlik fiyat", "son fiyat", "güncel fiyat", "guncel fiyat")
+        if (
+            len(detected_tickers) == 1
+            and not detected_funds
+            and len(question.strip()) <= 85
+            and any(pm in q_norm_route for pm in _price_fast_markers)
+            and not any(dm in q_norm_route for dm in ("analiz", "yorum", "kıyas", "karşılaştır", "strateji", "dupont", "altman", "özel durum"))
+        ):
+            _fast_sym = detected_tickers[0]
+            _fast_bundle = self._collect_live_ticker_bundle(_fast_sym)
+            _fm = _fast_bundle.get("market") or {}
+            _fpx = _fm.get("current_price")
+            _fchg = _fm.get("change_pct")
+            _fmcap = _fm.get("market_cap_str") or "N/A"
+            _fval = _fast_bundle.get("computed_valuation") or {}
+            _fpe = _fval.get("pe_ratio") or _fm.get("pe_ratio")
+            _fpb = _fval.get("pb_ratio") or _fm.get("pb_ratio")
+            _fkm = _fast_bundle.get("kap_master") or {}
+            _flp = _fkm.get("latest_period") or "2026-9A"
+            _fstd = _fkm.get("accounting_standard") or "TMS29"
+            if isinstance(_fpx, (int, float)):
+                chg_txt = f" (günlük **%{float(_fchg):+.2f}**)" if isinstance(_fchg, (int, float)) else ""
+                pe_txt = f"**{float(_fpe):.2f}x**" if isinstance(_fpe, (int, float)) else "N/A"
+                pb_txt = f"**{float(_fpb):.2f}x**" if isinstance(_fpb, (int, float)) else "N/A"
+                fast_ans = (
+                    f"**{_fast_sym} ({_fast_bundle.get('company_name', _fast_sym)})** güncel hisse fiyatı "
+                    f"**{float(_fpx):.2f} TL**{chg_txt} seviyesindedir.\n\n"
+                    f"- **Piyasa Değeri:** {_fmcap} | **Canlı F/K:** {pe_txt} | **Canlı PD/DD:** {pb_txt}\n"
+                    f"- **Güncel KAP Dönemi:** `{_flp}` ({_fstd})\n\n"
+                    f"*Not: Canlı piyasa verisinden anlık olarak üretilmiştir; SPK kapsamında yatırım tavsiyesi değildir (YTD).*"
+                )
+                yield {"type": "content", "content": fast_ans}
+                yield {
+                    "type": "done",
+                    "docs": [],
+                    "structured_sources": list(_fast_bundle.get("structured_sources") or []),
+                    "detected_tickers": [_fast_sym],
+                    "rewritten_query": question,
+                    "guard_result": {"groundedness_score": 1.0, "is_safe": True},
+                }
+                return
+
         rewritten_query = self.rewriter.rewrite(question, chat_history)
+        if len(detected_tickers) >= 2:
+            rewritten_query = f"{' '.join(detected_tickers)} {rewritten_query}"
 
         yield {"type": "status", "message": "KAP faaliyet raporları ve dipnotlar taranıyor (FAISS + BM25)..."}
         docs = self.retrieve_documents(
@@ -1270,12 +1407,6 @@ class FinancialRAGEngine:
             company_filter=company_filter,
             year_filter=year_filter,
         )
-
-        from src.data_providers.fund_data import detect_fund_codes_from_text
-
-        detected_tickers = self._extract_detected_tickers(question)
-        detected_funds = detect_fund_codes_from_text(question)
-        q_norm_route = self._norm_tr(question)
 
         # 0. Genel Açık Uçlu "Hangi hisseye/fona yatırım yapmalıyım" & "Hangi hisseleri almamalıyım" SPK + Objektif Tarama Dalı
         is_open_recommendation = (
@@ -1390,11 +1521,15 @@ class FinancialRAGEngine:
         if detected_funds and not detected_tickers:
             docs = []
 
-        analytic_ctx = self._build_verified_analytic_context(question)
+        analytic_ctx = self._build_verified_analytic_context(
+            question if not detected_tickers else f"{' '.join(detected_tickers)} {question}"
+        )
         live_bundle = self._collect_live_ticker_bundle(detected_tickers[0]) if len(detected_tickers) == 1 else {}
         structured_sources = list(live_bundle.get("structured_sources") or [])
-        use_hybrid_bulletin = bool(live_bundle) and self._should_use_hybrid_bulletin(
-            question, detected_tickers, docs, analytic_ctx
+        use_hybrid_bulletin = (
+            query_lang == "tr"
+            and bool(live_bundle)
+            and self._should_use_hybrid_bulletin(question, detected_tickers, docs, analytic_ctx)
         )
 
         if not docs and not analytic_ctx:
@@ -1528,6 +1663,13 @@ class FinancialRAGEngine:
                     "Yapay şablon başlıkları zorlamadan doğrudan 2-3 akıcı kurumsal Türkçe paragraf halinde yanıt ver."
                 )
 
+            if query_lang == "en":
+                fmt_instruction = (
+                    "Respond strictly in clear, concise, institutional English. "
+                    "Use ONLY the verified numbers from the provided context; never fabricate figures, price targets, or other companies. "
+                    "Note that TMS 29 ROE is already inflation-adjusted (real) return, and end with a short non-investment-advice disclaimer."
+                )
+
             user_msg_text = (
                 f"Bağlam:\n{compact_ctx}\n\n"
                 f"Soru: {question.strip()}\n\n"
@@ -1606,10 +1748,11 @@ class FinancialRAGEngine:
         if (
             use_hybrid_bulletin
             and live_bundle
+            and query_lang == "tr"
             and self.provider in ("colab", "mg_llm", "custom")
         ):
             try:
-                cached_qual = get_cached_qualitative_intro(detected_tickers[0], period_key=qual_period_key)
+                cached_qual = get_cached_qualitative_intro(detected_tickers[0], period_key=qual_period_key, lang=query_lang)
                 if cached_qual and (cached_qual.get("intro_text") or "").strip():
                     qual_cache_hit = True
                     yield {"type": "status", "message": "24 saatlik hisse önbelleği isabet aldı — canlı fiyat & KAP verileriyle anında sentezleniyor (0 GPU maliyeti)..."}

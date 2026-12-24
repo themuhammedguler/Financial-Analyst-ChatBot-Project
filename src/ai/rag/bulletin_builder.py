@@ -465,42 +465,41 @@ def build_strategic_decision_synthesis(bundle: Dict[str, Any]) -> str:
             f"değerlendirmede net faiz marjı, sermaye yeterliliği ve **%{roe:.1f}** ROE esas alınmalıdır."
         )
 
-    sma_hint = f"**{sma50:.2f} TL (SMA50)**" if isinstance(sma50, (int, float)) else "teknik destek bölgelerine"
+    sma_hint = f"**{sma50:.2f} TL (SMA50)**" if isinstance(sma50, (int, float)) else "orta vadeli hareketli ortalama"
     if score >= 30:
-        verdict = "GÜÇLÜ AL / KADEMELİ BİRİKTİR"
-        existing_pos = f"**Elinde {sym} Bulunanlar İçin:** Güçlü reel kârlılık büyümesi ve sağlıklı bilanço yapısı mevcut pozisyonu **korumayı (TUT)** ve trende eşlik etmeyi destekliyor."
-        new_entry = f"**Yeni Alım Düşünenler İçin:** Mevcut temel tablo uzun vadeli **kademeli alım** için elverişli; tek fiyattan giriş yerine {sma_hint} yakınına olası geri çekilmelerde 2–3 dilime bölerek maliyetlenmek risk/ödül dengesini iyileştirir."
+        verdict = "POZİTİF TEMEL GÖRÜNÜM (YÜKSEK GÜÇ)"
+        existing_pos = f"**Temel & Bilanço Değerlendirmesi ({sym}):** Güçlü reel kârlılık ve dengeli bilanço göstergeleri, şirketin operasyonel performansının olumlu seyrettiğine işaret ediyor."
+        new_entry = f"**Teknik & Risk Gözlemi:** Değerleme ve momentum takibinde {sma_hint} seviyesi referans teknik gösterge olarak izlenebilir; kararlar kişisel risk profiline göre verilmelidir."
     elif score >= 8:
-        verdict = "TUT / SEÇİCİ KADEMELİ İZLE"
+        verdict = "DENGELİ / SEÇİCİ İZLEME"
         rich_val_note = (
-            f"operasyonel büyüme ve bilanço kalitesi çok güçlü olmakla birlikte **{pe:.1f}x F/K** ve **{pb:.2f}x PD/DD** çarpanları yüksek beklentiyi fiyata yansıttığından"
+            f"operasyonel büyüme güçlü olmakla birlikte **{pe:.1f}x F/K** ve **{pb:.2f}x PD/DD** çarpanları yüksek beklentiyi yansıttığından"
             if (isinstance(pe, (int, float)) and pe >= 22.0 and isinstance(pb, (int, float)))
             else "temel büyüme ve kârlılık göstergeleri dengeli seyrettiğinden"
         )
         existing_pos = (
-            f"**Elinde {sym} Bulunanlar İçin:** Şirketin temel ivmesi ve bilanço sağlığı panik satışı gerektirecek bir bozulma göstermiyor — "
-            f"mevcut pozisyon **korunabilir (TUT)**; ancak {rich_val_note} {sma_hint} altındaki kapanışlar risk sınırı olarak izlenebilir ve "
-            f"{f'RSI ({rsi:.1f}) dirence yaklaştığı için zirve denemelerinde kısmi kâr realizasyonu' if isinstance(rsi, (int, float)) and rsi >= 62 else 'çeyreklik marj teyidi'} değerlendirilebilir."
+            f"**Temel & Bilanço Değerlendirmesi ({sym}):** Şirketin temel ivmesi belirgin bir bozulma göstermemektedir; "
+            f"ancak {rich_val_note} {sma_hint} seviyesi ve "
+            f"{f'RSI ({rsi:.1f}) momentum bölgesi' if isinstance(rsi, (int, float)) and rsi >= 62 else 'çeyreklik marj teyidi'} yakından izlenmelidir."
         )
         new_entry = (
-            f"**Yeni Alım Düşünenler İçin:** Mevcut fiyat/çarpan bandından agresif tek parça alım yerine **sabırlı ve seçici olunması**; "
-            f"{sma_hint} destek bandına olası geri çekilmelerde veya yeni çeyrek kârlarıyla çarpan iskontosu oluştukça kademeli giriş yapılması sermaye verimliliğini artırır."
+            f"**Değerleme & Fırsat Maliyeti Gözlemi:** Mevcut çarpan bandında yeni çeyrek finansallarıyla kârlılık teyidi ve "
+            f"{sma_hint} referans bölgesindeki fiyat davranışı objektif izleme kriterleri olarak öne çıkmaktadır."
         )
     elif score >= -18:
-        verdict = "TEMKİNLİ TUT / YENİ ALIMDA BEKLE"
+        verdict = "TEMKİNLİ / FIRSAT MALİYETİ BASKISI"
         existing_pos = (
-            f"**Elinde {sym} Bulunanlar İçin:** Mevcut değerleme/getiri dengesi risksiz PPF (**%{ppf:.1f}**) alternatifine karşı fırsat maliyeti oluşturuyor. "
-            f"Uzun vadeli hikâyeye güvenenler {sma_hint} altındaki kapanışları risk sınırı kabul ederek pozisyon büyüklüğünü kontrollü tutmalı; "
-            f"kısa vadeli yatırımcılar tepki yükselişlerinde **kademeli ağırlık azaltmayı** değerlendirebilir."
+            f"**Temel & Bilanço Değerlendirmesi ({sym}):** Mevcut değerleme/getiri dengesi risksiz PPF (**%{ppf:.1f}**) alternatifine karşı fırsat maliyeti oluşturmaktadır. "
+            f"{sma_hint} seviyesi altındaki fiyatlamalar teknik zayıflık sinyali olarak izlenebilir."
         )
         new_entry = (
-            f"**Yeni Alım Düşünenler İçin:** Şu anki risk/ödül tablosu **yeni alım için acele edilmemesini** söylüyor — "
-            f"daha cazip değerleme iskontosu oluşmadan veya kârlılık ivmesi yeni katalizörle güçlenmeden kenarda beklemek sermayeyi korur."
+            f"**Değerleme & Risk Gözlemi:** Kârlılık ivmesinde yeni katalizör veya belirgin değerleme iskontosu görülmeden "
+            f"risk/ödül dengesi temkinli bölgede kalmaktadır."
         )
     else:
-        verdict = "RİSKLİ / AĞIRLIK AZALT & UZAK DUR"
-        existing_pos = f"**Elinde {sym} Bulunanlar İçin:** Zayıf kârlılık/bilanço sinyalleri ve yüksek alternatif faiz ortamı nedeniyle pozisyonun **azaltılması veya daha güçlü nakit üreten alternatiflere kaydırılması** rasyonel görünmektedir."
-        new_entry = f"**Yeni Alım Düşünenler İçin:** Bu finansal görünümle **yeni alım önerilmez**; bilançoda borçluluk düşüşü ve net kâr marjında kalıcı toparlanma görülmeden giriş yapılmamalıdır."
+        verdict = "YÜKSEK BİLANÇO RİSKİ / DEFANSİF GÖRÜNÜM"
+        existing_pos = f"**Temel & Bilanço Değerlendirmesi ({sym}):** Zayıf kârlılık/bilanço göstergeleri ve yüksek alternatif faiz ortamı nedeniyle finansal risk profili belirgin biçimde yüksektir."
+        new_entry = f"**Değerleme & Risk Gözlemi:** Bilançoda borçluluk düşüşü ve net kâr marjında kalıcı toparlanma teyit edilmeden yüksek volatilite ve stres riski sürmektedir."
 
     cats = [c for c in (rep.get("catalysts") or []) if c]
     risks = [r for r in (rep.get("risk_factors") or []) if r]
@@ -513,7 +512,7 @@ def build_strategic_decision_synthesis(bundle: Dict[str, Any]) -> str:
         val_block.strip(),
         "#### 2. Kârlılık Kalitesi, KAP Bilanço Trendi & Enflasyon/PPF Kıyaslaması",
         prof_block.strip(),
-        f"#### 3. Stratejik Analist Kararı & Pozisyon Yönetimi — **{verdict}**",
+        f"#### 3. Objektif Analitik Derecelendirme — **{verdict}**",
         f"- {existing_pos}\n- {new_entry}",
     ]
     summary_bullets = []

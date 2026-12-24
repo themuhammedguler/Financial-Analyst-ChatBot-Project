@@ -466,9 +466,10 @@ def compute_var_cvar_and_stress(
     var_95_1m_pct = round(min(95.0, var_95_1d_pct * sqrt_21), 2)
     cvar_95_1m_pct = round(min(99.0, cvar_95_1d_pct * sqrt_21), 2)
 
-    # Enflasyon & PPF Üstü Reel Getiri (Plan 05 bağlantısı)
+    # Enflasyon & PPF Üstü Reel Getiri (Plan 05 bağlantısı — yıllıklandırılmış getiri ile 365 gün bazlı tutarlı kıyas)
     cum_1y_pct = round(float((cum.iloc[-1] - 1.0) * 100.0), 2) if len(cum) > 0 else round(ann_return * 100.0, 2)
-    real_metrics = compute_real_return_metrics(cum_1y_pct, horizon_days=365, macro_snapshot=snap)
+    ann_ret_pct_for_macro = round(ann_return * 100.0, 2)
+    real_metrics = compute_real_return_metrics(ann_ret_pct_for_macro, horizon_days=365, macro_snapshot=snap)
 
     # 4 Kurumsal Stres Senaryosu (efektif maruziyet üzerinden)
     exp_pct = (exposure_info or compute_effective_exposure(norm)).get("exposures_pct", {})
