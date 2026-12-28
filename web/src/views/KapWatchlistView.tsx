@@ -96,7 +96,7 @@ export const KapWatchlistView: React.FC<Props> = ({ tickers, onJumpToMarket }) =
     <div>
       <PageHeaderWithGuide
         title="Canlı KAP Akışı, İzleme Listesi & Çalışma Alanı Yedeği"
-        subtitle="Resmi kap.org.tr bildirim akışı, tarayıcıda + Upstash Redis'te kalıcı izleme listesi, analist notları ve tek tık JSON yedekleme."
+        subtitle=""
         steps={[
           { title: '1. Canlı KAP Özel Durum Akışı', body: 'BIST 100 şirketlerinin son 7 günlük özel durum, yeni iş ilişkisi ve bilanço bildirimlerini resmi KAP bağlantısıyla izleyin.', targetId: 'guide-kap-feed', onEnter: () => setTab('kap') },
           { title: '2. İzleme Listesi, Notlar & JSON Yedek', body: 'İzleme listeniz ve notlarınız tarayıcıda anında saklanır; tek tıkla JSON indirip başka cihaza aktarabilirsiniz.', targetId: 'guide-kap-watchlist', onEnter: () => setTab('watchlist') },
