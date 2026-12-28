@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FileDown } from 'lucide-react';
+import { FileDown, RotateCcw } from 'lucide-react';
 import { apiGet, TickerMeta } from '../api/client';
 import { CandleChart } from '../components/CandleChart';
 import { PageHeaderWithGuide } from '../components/PageGuide';
@@ -17,6 +17,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
   const [currency, setCurrency] = useState<'TRY' | 'USD'>('TRY');
   const [showKapPins, setShowKapPins] = useState(true);
   const [subTab, setSubTab] = useState<'chart' | 'dupont' | 'xray'>('chart');
+  const [chartResetSeq, setChartResetSeq] = useState(0);
   const [bundle, setBundle] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
@@ -118,25 +119,41 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
             <button className={subTab === 'xray' ? 'tab-btn active' : 'tab-btn'} onClick={() => setSubTab('xray')}>
               3. KAP Röntgeni (3 Dönem), YoY & Temettü
             </button>
-            <a
-              className="btn"
-              href={`/api/v1/reports/${activeTicker}/one-page-pdf`}
-              target="_blank"
-              rel="noreferrer"
-              title="1-Sayfa A4 PDF Araştırma Raporu İndir"
-              style={{
-                marginLeft: 'auto',
-                alignSelf: 'center',
-                padding: '4px 10px',
-                fontSize: '0.75rem',
-                color: 'var(--wada-text-muted)',
-                borderColor: 'var(--wada-border)',
-                background: 'transparent',
-                marginBottom: 4,
-              }}
-            >
-              <FileDown size={13} /> PDF
-            </a>
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+              {subTab === 'chart' && (
+                <button
+                  type="button"
+                  className="btn"
+                  title="Grafik yakınlaştırma ve kaydırmayı sıfırla"
+                  onClick={() => setChartResetSeq((n) => n + 1)}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '0.75rem',
+                    color: 'var(--wada-text-muted)',
+                    borderColor: 'var(--wada-border)',
+                    background: 'transparent',
+                  }}
+                >
+                  <RotateCcw size={13} /> Sıfırla
+                </button>
+              )}
+              <a
+                className="btn"
+                href={`/api/v1/reports/${activeTicker}/one-page-pdf`}
+                target="_blank"
+                rel="noreferrer"
+                title="1-Sayfa A4 PDF Araştırma Raporu İndir"
+                style={{
+                  padding: '4px 10px',
+                  fontSize: '0.75rem',
+                  color: 'var(--wada-text-muted)',
+                  borderColor: 'var(--wada-border)',
+                  background: 'transparent',
+                }}
+              >
+                <FileDown size={13} /> PDF
+              </a>
+            </div>
           </div>
 
           {subTab === 'chart' && (
@@ -157,6 +174,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
                 kapEvents={bundle.kap_events || []}
                 showKapPins={showKapPins}
                 palette={palette}
+                resetTrigger={chartResetSeq}
               />
             </div>
           )}

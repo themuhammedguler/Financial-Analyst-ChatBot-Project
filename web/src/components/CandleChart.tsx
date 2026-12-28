@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { createChart, ColorType, LineStyle, SeriesMarker, Time } from 'lightweight-charts';
+import { createChart, ColorType, IChartApi, LineStyle, SeriesMarker, Time } from 'lightweight-charts';
 import { WadaPalette } from '../theme/wadaPalettes';
 
 interface CandlePoint {
@@ -37,6 +37,7 @@ interface CandleChartProps {
   kapEvents: KapPin[];
   showKapPins: boolean;
   palette: WadaPalette;
+  resetTrigger?: number;
 }
 
 function parseKapDate(raw?: string): string | null {
@@ -57,8 +58,10 @@ export const CandleChart: React.FC<CandleChartProps> = ({
   kapEvents,
   showKapPins,
   palette,
+  resetTrigger = 0,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -145,6 +148,7 @@ export const CandleChart: React.FC<CandleChartProps> = ({
     }
 
     chart.timeScale().fitContent();
+    chartRef.current = chart;
 
     const ro = new ResizeObserver(() => {
       if (el) chart.applyOptions({ width: el.clientWidth });
@@ -153,9 +157,16 @@ export const CandleChart: React.FC<CandleChartProps> = ({
 
     return () => {
       ro.disconnect();
+      chartRef.current = null;
       chart.remove();
     };
   }, [candles, volumes, sma20, sma50, sma200, kapEvents, showKapPins, palette]);
+
+  useEffect(() => {
+    if (!resetTrigger || !chartRef.current) return;
+    chartRef.current.priceScale('right').applyOptions({ autoScale: true });
+    chartRef.current.timeScale().fitContent();
+  }, [resetTrigger]);
 
   return <div ref={containerRef} style={{ width: '100%', height: 460, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--wada-border)' }} />;
 };
