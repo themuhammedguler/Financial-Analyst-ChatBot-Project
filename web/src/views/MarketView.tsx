@@ -103,9 +103,17 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
             <div className="kpi-card">
               <div className="kpi-label">14 Günlük RSI</div>
               <div className="kpi-value">{m.rsi_14 ? Number(m.rsi_14).toFixed(1) : 'N/A'}</div>
-              <div className="kpi-delta" style={{ color: 'var(--wada-sec)' }}>
-                {bundle.real_return ? `PPF Alpha: ${bundle.real_return.alpha_vs_ppf_pct >= 0 ? '+' : ''}${Number(bundle.real_return.alpha_vs_ppf_pct).toFixed(1)}%` : 'Canlı Teknik'}
-              </div>
+              {bundle.real_return ? (() => {
+                const alpha = Number(bundle.real_return.alpha_vs_ppf_pct || 0);
+                const isPos = alpha >= 0;
+                return (
+                  <div className="kpi-delta" style={{ color: isPos ? 'var(--wada-pos)' : 'var(--wada-neg)' }}>
+                    PPF Alpha: {isPos ? '+' : ''}{alpha.toFixed(1)}% · {isPos ? "Risksiz PPF'yi aştı" : "Risksiz PPF'nin gerisinde"}
+                  </div>
+                );
+              })() : (
+                <div className="kpi-delta" style={{ color: 'var(--wada-text-muted)' }}>Canlı Teknik</div>
+              )}
             </div>
           </div>
 
