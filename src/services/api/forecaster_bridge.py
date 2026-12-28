@@ -217,16 +217,16 @@ def get_bidirectional_forecaster_signal(
 
     if blended_p >= 0.70:
         decision = "GÜÇLÜ AL"
-        color = "#7FA665"
+        color = "#5FA885"
     elif blended_p >= 0.60:
         decision = "AL / BİRİKTİR"
-        color = "#7FA665"
+        color = "#5FA885"
     elif blended_p <= 0.40:
         decision = "DİKKAT / AZALT"
-        color = "#C85A4A"
+        color = "#CF6056"
     else:
         decision = "TUT / İZLE"
-        color = "#D49B4B"
+        color = "#D9A44E"
 
     # Disiplinli Çeyrek-Kelly: yalnızca AL / GÜÇLÜ AL eşiğinde (>= 60/100) pozisyon ağırlığı önerir
     # (b = 1.25 muhafazakâr ödül/risk oranı; AL tavanı %10, GÜÇLÜ AL tavanı %15; TUT/DİKKAT -> %0.0)

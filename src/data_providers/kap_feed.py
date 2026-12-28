@@ -99,10 +99,10 @@ def _write_kap_sqlite_cache(cache_key: str, items: List[Dict[str, Any]]) -> None
 
 def _render_sentiment_badge(sentiment: str) -> str:
     if sentiment == "Pozitif":
-        return '<span style="background: rgba(127, 166, 101, 0.18); color: #7FA665; border: 1px solid rgba(127, 166, 101, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">POZİTİF</span>'
+        return '<span style="background: rgba(95, 168, 133, 0.18); color: #5FA885; border: 1px solid rgba(95, 168, 133, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">POZİTİF</span>'
     if sentiment == "Riskli":
-        return '<span style="background: rgba(200, 90, 74, 0.18); color: #C85A4A; border: 1px solid rgba(200, 90, 74, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">RİSKLİ</span>'
-    return '<span style="background: rgba(212, 155, 75, 0.18); color: #D49B4B; border: 1px solid rgba(212, 155, 75, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">NÖTR</span>'
+        return '<span style="background: rgba(207, 96, 86, 0.18); color: #CF6056; border: 1px solid rgba(207, 96, 86, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">RİSKLİ</span>'
+    return '<span style="background: rgba(212, 155, 75, 0.18); color: #D9A44E; border: 1px solid rgba(212, 155, 75, 0.4); padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700;">NÖTR</span>'
 
 
 def _tr_lower(text: str) -> str:

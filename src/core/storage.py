@@ -44,6 +44,7 @@ DEFAULT_MODEL_SETTINGS: Dict[str, str] = {
     "ollama_model": "qwen2.5:7b",
     "colab_url": "",
     "colab_model": "bist-financial-llm",
+    "wada_palette": "wada_294",
 }
 
 _STORAGE_LOCK = threading.RLock()

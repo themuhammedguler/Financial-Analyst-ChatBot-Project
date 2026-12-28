@@ -15,15 +15,28 @@ import plotly.graph_objects as go
 from src.ai.agents.quant_agent import QuantAgent
 from src.core.config import TICKER_TO_COMPANY
 from src.ai.tools.financial_tools import _VERIFIED_2024_BASELINES
+from src.ui.theme import apply_wada_plotly_theme, get_active_palette
 
 
-# Sanzo Wada — Combination #268 Renk Paleti (Raw Sienna · Nile Blue · Olive Sage · Light Brown Drab)
+# Sanzo Wada — Combination #294 Varsayılan Radar Renk Paleti (Apricot Gold · Salvia Blue · Jasper Green · Mineral Drab)
 NEON_PALETTE = [
-    {"line": "#D68C45", "fill": "rgba(187, 113, 37, 0.22)"},
-    {"line": "#BCE4E5", "fill": "rgba(188, 228, 229, 0.18)"},
-    {"line": "#A3C586", "fill": "rgba(127, 166, 101, 0.20)"},
-    {"line": "#B59392", "fill": "rgba(181, 147, 146, 0.20)"},
+    {"line": "#DF9E5B", "fill": "rgba(200, 135, 70, 0.22)"},
+    {"line": "#88B3CE", "fill": "rgba(136, 179, 206, 0.18)"},
+    {"line": "#5FA885", "fill": "rgba(95, 168, 133, 0.20)"},
+    {"line": "#B89B96", "fill": "rgba(184, 155, 150, 0.20)"},
 ]
+
+
+def _get_dynamic_radar_palette() -> List[Tuple[str, str]]:
+    pal = get_active_palette()
+    ser = pal["series"]
+    return [
+        (ser[0], pal["accent_soft_bg"]),
+        (ser[1], pal["accent_sec_bg"]),
+        (ser[2], "rgba(95, 168, 133, 0.18)"),
+        (ser[3], "rgba(184, 155, 150, 0.18)"),
+        (ser[4], "rgba(217, 164, 78, 0.18)"),
+    ]
 
 
 def compute_5d_quant_scores(profile: Dict[str, Any]) -> Dict[str, float]:
@@ -93,13 +106,15 @@ def create_quant_spider_chart(tickers: List[str]) -> go.Figure:
     ]
     r_cats = categories + [categories[0]]
 
+    pal_active = get_active_palette()
+    dyn_pairs = _get_dynamic_radar_palette()
     fig = go.Figure()
 
     for idx, sym in enumerate(clean_tickers[:4]):
         prof = QuantAgent.get_company_quant_profile(sym)
         scores = compute_5d_quant_scores(prof)
         r_vals = [scores[c] for c in categories] + [scores[categories[0]]]
-        palette = NEON_PALETTE[idx % len(NEON_PALETTE)]
+        line_c, fill_c = dyn_pairs[idx % len(dyn_pairs)]
 
         hover_text = (
             f"<b>{sym} ({prof['company_name']})</b><br>"
@@ -113,13 +128,13 @@ def create_quant_spider_chart(tickers: List[str]) -> go.Figure:
                 r=r_vals,
                 theta=r_cats,
                 fill="toself",
-                fillcolor=palette["fill"],
-                line=dict(color=palette["line"], width=2.6),
-                marker=dict(size=6, color=palette["line"]),
+                fillcolor=fill_c,
+                line=dict(color=line_c, width=2.6),
+                marker=dict(size=6, color=line_c),
                 name=f"{sym} (ROE %{prof['roe_pct']:.1f} | Z: {prof['z_score']:.2f})",
                 hoveron="points",
                 hovertemplate=hover_text + "<extra></extra>",
-                hoverlabel=dict(bgcolor="#1A2219", bordercolor=palette["line"], font=dict(color="#F2EFE9", size=12)),
+                hoverlabel=dict(bgcolor=pal_active["hover_bg"], bordercolor=line_c, font=dict(color=pal_active["text_primary"], size=12)),
             )
         )
 
@@ -127,29 +142,29 @@ def create_quant_spider_chart(tickers: List[str]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"<b>{title_str}</b> — 5 Eksenli Kantitatif Finansal Sağlık Radarı",
-            font=dict(size=13.5, color="#F2EFE9", family="Inter, sans-serif"),
+            font=dict(size=13.5, color=pal_active["text_primary"], family="Inter, sans-serif"),
             x=0.5,
             xanchor="center",
         ),
         polar=dict(
-            bgcolor="#161C15",
+            bgcolor=pal_active["bg_surface"],
             radialaxis=dict(
                 visible=True,
                 range=[0, 100],
                 showticklabels=True,
                 ticks="",
-                gridcolor="rgba(187, 113, 37, 0.16)",
-                linecolor="rgba(187, 113, 37, 0.22)",
-                tickfont=dict(color="#7D7870", size=9),
+                gridcolor=pal_active["grid_color"],
+                linecolor=pal_active["border_subtle"],
+                tickfont=dict(color=pal_active["text_muted"], size=9),
             ),
             angularaxis=dict(
-                tickfont=dict(size=11, color="#E5E0D7", family="Inter, sans-serif"),
-                gridcolor="rgba(187, 113, 37, 0.16)",
-                linecolor="rgba(187, 113, 37, 0.25)",
+                tickfont=dict(size=11, color=pal_active["text_primary"], family="Inter, sans-serif"),
+                gridcolor=pal_active["grid_color"],
+                linecolor=pal_active["border_strong"],
             ),
         ),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#111611",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         showlegend=True,
         legend=dict(
             orientation="h",
@@ -157,15 +172,15 @@ def create_quant_spider_chart(tickers: List[str]) -> go.Figure:
             y=-0.18,
             xanchor="center",
             x=0.5,
-            font=dict(size=11.5, color="#F2EFE9"),
-            bgcolor="rgba(13, 20, 34, 0.7)",
-            bordercolor="#2D392A",
+            font=dict(size=11.5, color=pal_active["text_primary"]),
+            bgcolor="rgba(0,0,0,0)",
+            bordercolor=pal_active["border_subtle"],
             borderwidth=1,
         ),
         margin=dict(l=55, r=55, t=48, b=58),
         height=420,
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal_active)
 
 
 def create_dupont_sankey_chart(ticker: str) -> go.Figure:
@@ -201,14 +216,15 @@ def create_dupont_sankey_chart(ticker: str) -> go.Figure:
         f"Özkaynak Kârlılığı (ROE)\n(Kaldıraç {em:.2f}x -> ROE %{roe:.1f})",
     ]
 
+    pal_s = get_active_palette()
     node_colors = [
-        "#D68C45",  # 0: Hasılat
-        "#475569",  # 1: Maliyet & OpEx
-        "#BB7125",  # 2: Faaliyet Kârı
-        "#7D7870",  # 3: Finansman & Vergi
-        "#7FA665",  # 4: Net Kâr
-        "#D49B4B",  # 5: ROA
-        "#B59392",  # 6: ROE
+        pal_s["accent_hover"],
+        "#475569",
+        pal_s["accent_primary"],
+        pal_s["text_muted"],
+        pal_s["semantic_pos"],
+        pal_s["semantic_warn"],
+        pal_s["accent_secondary"],
     ]
 
     # Sankey akış ağırlıkları (görsel denge için yüzdesel ölçekli)
@@ -245,7 +261,7 @@ def create_dupont_sankey_chart(ticker: str) -> go.Figure:
                 node=dict(
                     pad=18,
                     thickness=20,
-                    line=dict(color="#1A2219", width=1.5),
+                    line=dict(color=pal_s["bg_surface"], width=1.5),
                     label=labels,
                     color=node_colors,
                 ),
@@ -262,15 +278,15 @@ def create_dupont_sankey_chart(ticker: str) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"<b>{sym} ({prof['company_name']})</b> — DuPont 3-Aşamalı Gelir & ROE Akış Diyagramı (Sankey)",
-            font=dict(size=13, color="#F2EFE9", family="Inter, sans-serif"),
+            font=dict(size=13, color=pal_s["text_primary"], family="Inter, sans-serif"),
         ),
-        font=dict(size=11, color="#F2EFE9", family="Inter, sans-serif"),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#161C15",
+        font=dict(size=11, color=pal_s["text_primary"], family="Inter, sans-serif"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor=pal_s["bg_surface"],
         margin=dict(l=20, r=20, t=45, b=20),
         height=340,
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal_s)
 
 
 def detect_visualizable_tickers_from_text(
@@ -340,11 +356,11 @@ def detect_visualizable_fund_codes_from_text(text: str) -> Tuple[List[str], bool
 
 
 _FUND_NEON_PALETTE = [
-    ("#D68C45", "rgba(187, 113, 37, 0.22)"),
-    ("#BCE4E5", "rgba(188, 228, 229, 0.18)"),
-    ("#A3C586", "rgba(127, 166, 101, 0.20)"),
-    ("#B59392", "rgba(181, 147, 146, 0.20)"),
-    ("#C85A4A", "rgba(200, 90, 74, 0.18)"),
+    ("#DF9E5B", "rgba(200, 135, 70, 0.22)"),
+    ("#88B3CE", "rgba(136, 179, 206, 0.18)"),
+    ("#5FA885", "rgba(95, 168, 133, 0.20)"),
+    ("#B89B96", "rgba(184, 155, 150, 0.20)"),
+    ("#CF6056", "rgba(207, 96, 86, 0.18)"),
 ]
 
 
@@ -368,6 +384,8 @@ def create_fund_spider_chart(fund_codes: List[str]) -> go.Figure:
     ]
     closed_axes = axes_labels + [axes_labels[0]]
 
+    pal_f = get_active_palette()
+    dyn_f_pairs = _get_dynamic_radar_palette()
     fig = go.Figure()
     valid_codes: List[str] = []
 
@@ -384,7 +402,7 @@ def create_fund_spider_chart(fund_codes: List[str]) -> go.Figure:
         vals = [float(scores.get(ax, 50.0)) for ax in axes_labels]
         closed_vals = vals + [vals[0]]
 
-        line_color, fill_color = _FUND_NEON_PALETTE[idx % len(_FUND_NEON_PALETTE)]
+        line_color, fill_color = dyn_f_pairs[idx % len(dyn_f_pairs)]
         fig.add_trace(
             go.Scatterpolar(
                 r=closed_vals,
@@ -395,7 +413,7 @@ def create_fund_spider_chart(fund_codes: List[str]) -> go.Figure:
                 marker=dict(size=6, color=line_color),
                 name=f"{code} ({prof['category']})",
                 hoveron="points",
-                hoverlabel=dict(bgcolor="#1A2219", bordercolor=line_color, font=dict(color="#F2EFE9", size=12)),
+                hoverlabel=dict(bgcolor=pal_f["hover_bg"], bordercolor=line_color, font=dict(color=pal_f["text_primary"], size=12)),
                 hovertemplate=(
                     f"<b>{code} — {prof['name']}</b><br>"
                     "%{theta}: <b>%{r:.1f} / 100</b><br>"
@@ -410,43 +428,43 @@ def create_fund_spider_chart(fund_codes: List[str]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"<b>{title_str}</b> — 5 Eksenli Kurumsal TEFAS Fon Performans Radarı",
-            font=dict(size=14, color="#F2EFE9", family="Inter, sans-serif"),
+            font=dict(size=14, color=pal_f["text_primary"], family="Inter, sans-serif"),
             x=0.02,
         ),
         polar=dict(
-            bgcolor="#161C15",
+            bgcolor=pal_f["bg_surface"],
             radialaxis=dict(
                 visible=True,
                 range=[0, 100],
                 tickvals=[20, 40, 60, 80, 100],
-                tickfont=dict(color="#7D7870", size=10),
-                gridcolor="#2D392A",
-                linecolor="#2D392A",
+                tickfont=dict(color=pal_f["text_muted"], size=10),
+                gridcolor=pal_f["grid_color"],
+                linecolor=pal_f["border_subtle"],
             ),
             angularaxis=dict(
-                tickfont=dict(color="#CFCAC0", size=11, family="Inter, sans-serif"),
-                gridcolor="#2D392A",
-                linecolor="#3E4E3A",
+                tickfont=dict(color=pal_f["text_primary"], size=11, family="Inter, sans-serif"),
+                gridcolor=pal_f["grid_color"],
+                linecolor=pal_f["border_strong"],
             ),
         ),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#111611",
-        font=dict(color="#F2EFE9", family="Inter, sans-serif"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color=pal_f["text_primary"], family="Inter, sans-serif"),
         legend=dict(
             orientation="h",
             yanchor="bottom",
             y=-0.22,
             xanchor="center",
             x=0.5,
-            font=dict(size=11, color="#E5E0D7"),
-            bgcolor="rgba(13, 20, 34, 0.85)",
-            bordercolor="#2D392A",
+            font=dict(size=11, color=pal_f["text_primary"]),
+            bgcolor="rgba(0,0,0,0)",
+            bordercolor=pal_f["border_subtle"],
             borderwidth=1,
         ),
         margin=dict(l=55, r=55, t=48, b=64),
         height=430,
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal_f)
 
 
 def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.Figure, go.Figure]:
@@ -461,6 +479,8 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
     comp = FundQuantAgent.compare_funds_quant(fund_codes, allow_live_tefas=False)
     valid = comp["codes"]
 
+    pal_cmp = get_active_palette()
+    dyn_cmp_pairs = _get_dynamic_radar_palette()
     fig_growth = go.Figure()
     fig_dd = go.Figure()
 
@@ -482,7 +502,7 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
                 peak = px
             dd_series.append(round(((px - peak) / peak) * 100.0, 2))
 
-        line_color, fill_color = _FUND_NEON_PALETTE[idx % len(_FUND_NEON_PALETTE)]
+        line_color, fill_color = dyn_cmp_pairs[idx % len(dyn_cmp_pairs)]
         fig_growth.add_trace(
             go.Scatter(
                 x=dates,
@@ -505,12 +525,12 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
         )
 
     fig_growth.update_layout(
-        title=dict(text="Baz 100 Kümülatif Getiri Yarışı (TL · Başlangıç = 100)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
+        title=dict(text="Baz 100 Kümülatif Getiri Yarışı (TL · Başlangıç = 100)", font=dict(size=13.5, color=pal_cmp["text_primary"]), x=0.01),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25, 0.45)",
-        font=dict(color="#E5E0D7", size=11),
-        xaxis=dict(gridcolor="rgba(188, 228, 229, 0.10)", fixedrange=True),
-        yaxis=dict(title="Endeks (Baz 100)", gridcolor="rgba(188, 228, 229, 0.10)", fixedrange=True),
+        plot_bgcolor=pal_cmp["plot_bg"],
+        font=dict(color=pal_cmp["text_primary"], size=11),
+        xaxis=dict(gridcolor=pal_cmp["grid_color"], fixedrange=True),
+        yaxis=dict(title="Endeks (Baz 100)", gridcolor=pal_cmp["grid_color"], fixedrange=True),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11)),
         margin=dict(l=45, r=20, t=58, b=38),
         height=370,
@@ -518,19 +538,18 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
         hovermode="x unified",
     )
     fig_dd.update_layout(
-        title=dict(text="Sualtı Düşüş (Underwater Drawdown %) Analizi", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
+        title=dict(text="Sualtı Düşüş (Underwater Drawdown %) Analizi", font=dict(size=13.5, color=pal_cmp["text_primary"]), x=0.01),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25, 0.45)",
-        font=dict(color="#E5E0D7", size=11),
-        xaxis=dict(gridcolor="rgba(188, 228, 229, 0.10)", fixedrange=True),
-        yaxis=dict(title="Tepeden Düşüş (%)", gridcolor="rgba(188, 228, 229, 0.10)", fixedrange=True),
+        plot_bgcolor=pal_cmp["plot_bg"],
+        font=dict(color=pal_cmp["text_primary"], size=11),
+        xaxis=dict(gridcolor=pal_cmp["grid_color"], fixedrange=True),
+        yaxis=dict(title="Tepeden Düşüş (%)", gridcolor=pal_cmp["grid_color"], fixedrange=True),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11)),
         margin=dict(l=45, r=20, t=58, b=38),
         height=340,
         dragmode=False,
     )
 
-    # Korelasyon Matrisi Isı Haritası (Sanzo Wada #268 uyumlu)
     corr_map = comp.get("correlation_matrix", {})
     z_vals = [[corr_map.get(r, {}).get(c, 0.0) for c in valid] for r in valid]
     text_vals = [[f"{val:.2f}" for val in row] for row in z_vals]
@@ -541,23 +560,32 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
             y=valid,
             text=text_vals,
             texttemplate="%{text}",
-            textfont=dict(color="#F2EFE9", size=12),
-            colorscale=[[0.0, "#253122"], [0.5, "#3E4E3A"], [0.8, "#D68C45"], [1.0, "#C85A4A"]],
+            textfont=dict(color="#FFFFFF" if not pal_cmp.get("is_light") else pal_cmp["text_primary"], size=12),
+            colorscale=[
+                [0.0, pal_cmp["bg_elevated"]],
+                [0.5, pal_cmp["accent_secondary"]],
+                [0.8, pal_cmp["accent_hover"]],
+                [1.0, pal_cmp["semantic_neg"]],
+            ],
             zmin=-0.2,
             zmax=1.0,
-            colorbar=dict(title="r", tickfont=dict(color="#CFCAC0")),
+            colorbar=dict(title="r", tickfont=dict(color=pal_cmp["text_muted"])),
         )
     )
     fig_corr.update_layout(
-        title=dict(text="Fonlar Arası Korelasyon Matrisi (r ≥ 0.80 = Yüksek Örtüşme)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
+        title=dict(text="Fonlar Arası Korelasyon Matrisi (r ≥ 0.80 = Yüksek Örtüşme)", font=dict(size=13.5, color=pal_cmp["text_primary"]), x=0.01),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="#161C15",
-        font=dict(color="#E5E0D7", size=11),
+        plot_bgcolor=pal_cmp["bg_surface"],
+        font=dict(color=pal_cmp["text_primary"], size=11),
         margin=dict(l=45, r=20, t=48, b=40),
         height=340,
         dragmode=False,
     )
-    return fig_growth, fig_dd, fig_corr
+    return (
+        apply_wada_plotly_theme(fig_growth, pal_cmp),
+        apply_wada_plotly_theme(fig_dd, pal_cmp),
+        apply_wada_plotly_theme(fig_corr, pal_cmp),
+    )
 
 
 def create_fund_net_yield_vs_macro_chart(fund_codes: List[str]) -> go.Figure:
@@ -565,6 +593,7 @@ def create_fund_net_yield_vs_macro_chart(fund_codes: List[str]) -> go.Figure:
     from src.ai.agents.fund_agent import FundQuantAgent
     from src.data_providers.macro_data import get_live_macro_snapshot
 
+    pal_m = get_active_palette()
     comp = FundQuantAgent.compare_funds_quant(fund_codes, allow_live_tefas=False)
     valid = comp["codes"]
     macro = get_live_macro_snapshot() or {}
@@ -579,11 +608,11 @@ def create_fund_net_yield_vs_macro_chart(fund_codes: List[str]) -> go.Figure:
         labels.append(f"{code} (%0 Stopaj)" if stopaj == 0 else code)
         net_vals.append(net_v)
         if net_v >= ppf_pct:
-            colors.append("#7FA665")
+            colors.append(pal_m["semantic_pos"])
         elif net_v >= cpi_pct:
-            colors.append("#D68C45")
+            colors.append(pal_m["accent_hover"])
         else:
-            colors.append("#C85A4A")
+            colors.append(pal_m["semantic_neg"])
         hover_texts.append(
             f"<b>{code} — {p.get('name', code)}</b><br>"
             f"1Y Stopaj Sonrası Net: <b>%{net_v:.1f}</b> (Stopaj: %{stopaj})<br>"
@@ -598,11 +627,11 @@ def create_fund_net_yield_vs_macro_chart(fund_codes: List[str]) -> go.Figure:
             go.Bar(
                 x=labels,
                 y=net_vals,
-                marker=dict(color=colors, line=dict(color="#161C15", width=1.4)),
+                marker=dict(color=colors, line=dict(color=pal_m["bg_surface"], width=1.4)),
                 text=[f"%{v:.1f}" for v in net_vals],
                 textposition="outside",
                 cliponaxis=False,
-                textfont=dict(color="#F2EFE9", size=11.5),
+                textfont=dict(color=pal_m["text_primary"], size=11.5),
                 customdata=hover_texts,
                 hovertemplate="%{customdata}<extra></extra>",
             )
@@ -611,34 +640,32 @@ def create_fund_net_yield_vs_macro_chart(fund_codes: List[str]) -> go.Figure:
     fig.add_hline(
         y=ppf_pct,
         line_dash="dash",
-        line_color="#BCE4E5",
+        line_color=pal_m["accent_secondary"],
         line_width=1.6,
         annotation_text=f"PPF Eşiği (%{ppf_pct:.1f})",
         annotation_position="top right",
-        annotation_font=dict(color="#BCE4E5", size=10.5),
+        annotation_font=dict(color=pal_m["accent_secondary"], size=10.5),
     )
     fig.add_hline(
         y=cpi_pct,
         line_dash="dot",
-        line_color="#D49B4B",
+        line_color=pal_m["semantic_warn"],
         line_width=1.5,
         annotation_text=f"Yıllık TÜFE (%{cpi_pct:.1f})",
         annotation_position="bottom right",
-        annotation_font=dict(color="#D49B4B", size=10.5),
+        annotation_font=dict(color=pal_m["semantic_warn"], size=10.5),
     )
     fig.update_layout(
-        title=dict(text="Stopaj Sonrası 1Y Net Getiri vs PPF & Enflasyon Eşiği (%)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
-        template="plotly_dark",
+        title=dict(text="Stopaj Sonrası 1Y Net Getiri vs PPF & Enflasyon Eşiği (%)", font=dict(size=13.5, color=pal_m["text_primary"]), x=0.01),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25, 0.45)",
+        plot_bgcolor=pal_m["plot_bg"],
         height=370,
         margin=dict(l=44, r=24, t=54, b=38),
-        yaxis=dict(fixedrange=True, range=[min_y, max_y], ticksuffix="%", gridcolor="rgba(188, 228, 229, 0.10)"),
+        yaxis=dict(fixedrange=True, range=[min_y, max_y], ticksuffix="%", gridcolor=pal_m["grid_color"]),
         xaxis=dict(fixedrange=True),
         dragmode=False,
-        hoverlabel=dict(bgcolor="#161C15", bordercolor="#BB7125", font=dict(color="#F2EFE9", size=12)),
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal_m)
 
 
 def build_dupont_tree_html(dupont: Dict[str, Any], ticker: str) -> str:
@@ -653,31 +680,31 @@ def build_dupont_tree_html(dupont: Dict[str, Any], ticker: str) -> str:
     op_sh = float(dupont.get("operational_share_pct", 60.0))
     lv_sh = float(dupont.get("leverage_share_pct", 40.0))
     q_tag = _h.escape(str(dupont.get("growth_quality_tag") or dupont.get("driver") or "DuPont Analizi"))
-    q_col = str(dupont.get("growth_quality_color") or "#D68C45")
+    q_col = str(dupont.get("growth_quality_color") or "var(--wada-accent-hi)")
     std = _h.escape(str(dupont.get("accounting_standard") or "TMS29"))
     per = _h.escape(str(dupont.get("kap_period") or "Güncel KAP"))
 
     box_style = (
-        "background:#182017; border:1px solid #2D392A; border-radius:10px; padding:12px 14px; "
+        "background:var(--wada-surface); border:1px solid var(--wada-border); border-radius:10px; padding:12px 14px; "
         "text-align:center; min-width:0;"
     )
-    op_style = "font-size:1.25rem; font-weight:800; color:#D68C45; display:flex; align-items:center; justify-content:center;"
+    op_style = "font-size:1.25rem; font-weight:800; color:var(--wada-accent-hi); display:flex; align-items:center; justify-content:center;"
     return (
-        f"<div style='background:#141A13; border:1px solid #2D392A; border-radius:12px; padding:16px 18px; margin:8px 0 14px 0;'>"
+        f"<div style='background:var(--wada-bg); border:1px solid var(--wada-border); border-radius:12px; padding:16px 18px; margin:8px 0 14px 0;'>"
         f"<div style='display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;'>"
-        f"<div style='font-size:0.92rem; font-weight:700; color:#F2EFE9;'>{_h.escape(ticker)} — Gerçek KAP DuPont ROE Çarpım Ağacı ({per} · {std})</div>"
-        f"<span style='font-size:0.74rem; font-weight:700; color:{q_col}; background:rgba(24,32,23,0.9); border:1px solid {q_col}; padding:3px 11px; border-radius:999px;'>{q_tag}</span>"
+        f"<div style='font-size:0.92rem; font-weight:700; color:var(--wada-text);'>{_h.escape(ticker)} — Gerçek KAP DuPont ROE Çarpım Ağacı ({per} · {std})</div>"
+        f"<span style='font-size:0.74rem; font-weight:700; color:{q_col}; background:var(--wada-surface); border:1px solid {q_col}; padding:3px 11px; border-radius:999px;'>{q_tag}</span>"
         f"</div>"
         f"<div style='display:grid; grid-template-columns:1fr 26px 1fr 26px 1.05fr 26px 1fr 26px 1.15fr; gap:6px; align-items:stretch;'>"
-        f"<div style='{box_style} border-top:3px solid #7FA665;'><div style='font-size:0.72rem; color:#9B968D;'>1. Net Kâr Marjı</div><div style='font-size:1.18rem; font-weight:800; color:#F2EFE9; margin:4px 0;'>%{npm:.1f}</div><div style='font-size:0.69rem; color:#9B968D;'>Fiyatlama Gücü</div></div>"
+        f"<div style='{box_style} border-top:3px solid var(--wada-pos);'><div style='font-size:0.72rem; color:var(--wada-text-muted);'>1. Net Kâr Marjı</div><div style='font-size:1.18rem; font-weight:800; color:var(--wada-text); margin:4px 0;'>%{npm:.1f}</div><div style='font-size:0.69rem; color:var(--wada-text-muted);'>Fiyatlama Gücü</div></div>"
         f"<div style='{op_style}'>×</div>"
-        f"<div style='{box_style} border-top:3px solid #BCE4E5;'><div style='font-size:0.72rem; color:#9B968D;'>2. Aktif Devir</div><div style='font-size:1.18rem; font-weight:800; color:#F2EFE9; margin:4px 0;'>{ato:.2f}x</div><div style='font-size:0.69rem; color:#9B968D;'>Ciro / Varlık</div></div>"
+        f"<div style='{box_style} border-top:3px solid var(--wada-sec);'><div style='font-size:0.72rem; color:var(--wada-text-muted);'>2. Aktif Devir</div><div style='font-size:1.18rem; font-weight:800; color:var(--wada-text); margin:4px 0;'>{ato:.2f}x</div><div style='font-size:0.69rem; color:var(--wada-text-muted);'>Ciro / Varlık</div></div>"
         f"<div style='{op_style}'>=</div>"
-        f"<div style='{box_style} border-top:3px solid #D49B4B; background:#1B241A;'><div style='font-size:0.72rem; color:#D49B4B; font-weight:700;'>Operasyonel ROA</div><div style='font-size:1.22rem; font-weight:800; color:#F2EFE9; margin:4px 0;'>%{roa:.1f}</div><div style='font-size:0.69rem; color:#CFCAC0;'>Borçsuz Kârlılık</div></div>"
+        f"<div style='{box_style} border-top:3px solid var(--wada-warn); background:var(--wada-elevated);'><div style='font-size:0.72rem; color:var(--wada-warn); font-weight:700;'>Operasyonel ROA</div><div style='font-size:1.22rem; font-weight:800; color:var(--wada-text); margin:4px 0;'>%{roa:.1f}</div><div style='font-size:0.69rem; color:var(--wada-text-sec);'>Borçsuz Kârlılık</div></div>"
         f"<div style='{op_style}'>×</div>"
-        f"<div style='{box_style} border-top:3px solid #B59392;'><div style='font-size:0.72rem; color:#9B968D;'>3. Kaldıraç</div><div style='font-size:1.18rem; font-weight:800; color:#F2EFE9; margin:4px 0;'>{lev:.2f}x</div><div style='font-size:0.69rem; color:#9B968D;'>Varlık / Özkaynak</div></div>"
+        f"<div style='{box_style} border-top:3px solid var(--wada-tert);'><div style='font-size:0.72rem; color:var(--wada-text-muted);'>3. Kaldıraç</div><div style='font-size:1.18rem; font-weight:800; color:var(--wada-text); margin:4px 0;'>{lev:.2f}x</div><div style='font-size:0.69rem; color:var(--wada-text-muted);'>Varlık / Özkaynak</div></div>"
         f"<div style='{op_style}'>=</div>"
-        f"<div style='{box_style} border:1.5px solid {q_col}; background:linear-gradient(145deg,#1A2319,#243022);'><div style='font-size:0.72rem; color:{q_col}; font-weight:700;'>Özkaynak ROE</div><div style='font-size:1.28rem; font-weight:800; color:{q_col}; margin:4px 0;'>%{roe:.1f}</div><div style='font-size:0.69rem; color:#E5E0D7;'>Op %{op_sh:.0f} · Borç %{lv_sh:.0f}</div></div>"
+        f"<div style='{box_style} border:1.5px solid {q_col}; background:linear-gradient(145deg,var(--wada-surface),var(--wada-elevated));'><div style='font-size:0.72rem; color:{q_col}; font-weight:700;'>Özkaynak ROE</div><div style='font-size:1.28rem; font-weight:800; color:{q_col}; margin:4px 0;'>%{roe:.1f}</div><div style='font-size:0.69rem; color:var(--wada-text);'>Op %{op_sh:.0f} · Borç %{lv_sh:.0f}</div></div>"
         f"</div>"
         f"</div>"
     )

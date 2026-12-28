@@ -114,18 +114,21 @@ def create_bist_treemap(df: pd.DataFrame) -> go.Figure:
     Kutu boyutu = Piyasa Değeri
     Renk = Günlük Değişim Yüzdesi (% Yeşil/Kırmızı)
     """
-    # Renk ölçeği: Kırmızı (-3% ve altı) -> Koyu Arka Plan (0%) -> Yeşil (+3% ve üstü)
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal = get_active_palette()
+    neutral_mid = "#D8D0C2" if pal.get("is_light") else pal["bg_elevated"]
     fig = px.treemap(
         df,
         path=[px.Constant("Borsa İstanbul (BIST 100)"), "sector", "ticker"],
         values="market_cap_billion",
         color="change_pct",
         color_continuous_scale=[
-            (0.0, "#C85A4A"),    # Sert Düşüş
-            (0.35, "#7F1D1D"),
-            (0.5, "#2D392A"),    # Nötr (0%)
-            (0.65, "#065F46"),
-            (1.0, "#7FA665")     # Güçlü Yükseliş
+            (0.0, pal["semantic_neg"]),
+            (0.35, "#8E332B"),
+            (0.5, neutral_mid),
+            (0.65, "#236B50"),
+            (1.0, pal["semantic_pos"]),
         ],
         color_continuous_midpoint=0.0,
         custom_data=["company_name", "change_pct", "market_cap_billion", "price"],
@@ -141,26 +144,26 @@ def create_bist_treemap(df: pd.DataFrame) -> go.Figure:
             "Fiyat: <b>%{customdata[3]:.2f} TL</b>"
             "<extra></extra>"
         ),
-        textfont=dict(family="Inter, sans-serif", size=13, color="#F2EFE9"),
-        marker=dict(cornerradius=4)
+        textfont=dict(family="Inter, sans-serif", size=13, color="#FFFFFF" if not pal.get("is_light") else "#1B2026"),
+        marker=dict(cornerradius=4),
     )
 
     fig.update_layout(
         title=dict(
             text="<b>BIST 100 Sektörel Piyasa Isı Haritası (Market Treemap)</b>",
-            font=dict(size=16, color="#F2EFE9", family="Inter, sans-serif")
+            font=dict(size=16, color=pal["text_primary"], family="Inter, sans-serif"),
         ),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#111611",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         margin=dict(l=10, r=10, t=50, b=10),
         height=580,
         coloraxis_colorbar=dict(
-            title=dict(text="Değişim (%)", font=dict(color="#9B968D", size=11)),
-            tickfont=dict(color="#9B968D", size=10),
+            title=dict(text="Değişim (%)", font=dict(color=pal["text_muted"], size=11)),
+            tickfont=dict(color=pal["text_muted"], size=10),
             tickformat="+.1f%",
             len=0.7,
-            thickness=14
-        )
+            thickness=14,
+        ),
     )
 
-    return fig
+    return apply_wada_plotly_theme(fig, pal)

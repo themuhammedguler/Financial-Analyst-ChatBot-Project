@@ -30,13 +30,13 @@ PEER_RIVAL_PRESETS: List[Tuple[str, str, str]] = [
     ("Savunma & Enerji", "ASELS", "TUPRS"),
 ]
 
-# Sanzo Wada Combination #268 Rakip Renkleri (Yüksek Kontrast: Raw Sienna · Nile Blue · Sage Green)
-COLOR_A = "#D68C45"
-FILL_A = "rgba(187, 113, 37, 0.22)"
-COLOR_B = "#BCE4E5"
-FILL_B = "rgba(188, 228, 229, 0.18)"
-COLOR_C = "#7FA665"
-FILL_C = "rgba(127, 166, 101, 0.18)"
+# Sanzo Wada Combination #294 Varsayılan Rakip Renkleri (Apricot Gold · Salvia Blue · Jasper Green)
+COLOR_A = "#DF9E5B"
+FILL_A = "rgba(200, 135, 70, 0.22)"
+COLOR_B = "#88B3CE"
+FILL_B = "rgba(136, 179, 206, 0.18)"
+COLOR_C = "#5FA885"
+FILL_C = "rgba(95, 168, 133, 0.18)"
 
 # 3'lü Sektör Düellosu Hızlı Presetleri
 PEER_TRIPLE_PRESETS: List[Tuple[str, str, str, str]] = [
@@ -94,6 +94,10 @@ def create_comparison_radar_chart(
     2 veya 3 şirketin 5 boyutlu finansal profilini yüksek kontrastlı Sanzo Wada #268
     (Raw Sienna · Nile Blue · Sage Green) radarı üzerinde çakıştırır (zoom-kilitli).
     """
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal = get_active_palette()
+    ca, cb, cc = pal["series"][0], pal["series"][1], pal["series"][2]
     scores1 = get_5d_profile_scores(report1)
     scores2 = get_5d_profile_scores(report2)
 
@@ -109,13 +113,12 @@ def create_comparison_radar_chart(
             r=r_vals1,
             theta=r_cats,
             fill="toself",
-            fillcolor=FILL_A,
-            line=dict(color=COLOR_A, width=2.6),
-            marker=dict(size=6.5, color=COLOR_A),
+            fillcolor=pal["accent_soft_bg"],
+            line=dict(color=ca, width=2.6),
+            marker=dict(size=6.5, color=ca),
             name=f"{report1.ticker} ({report1.company_name})",
             hoveron="points",
             hovertemplate=f"<b>{report1.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
-            hoverlabel=dict(bgcolor="#161C15", bordercolor=COLOR_A, font=dict(color="#F2EFE9", size=12)),
         )
     )
 
@@ -124,13 +127,12 @@ def create_comparison_radar_chart(
             r=r_vals2,
             theta=r_cats,
             fill="toself",
-            fillcolor=FILL_B,
-            line=dict(color=COLOR_B, width=2.6),
-            marker=dict(size=6.5, color=COLOR_B),
+            fillcolor=pal["accent_sec_bg"],
+            line=dict(color=cb, width=2.6),
+            marker=dict(size=6.5, color=cb),
             name=f"{report2.ticker} ({report2.company_name})",
             hoveron="points",
             hovertemplate=f"<b>{report2.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
-            hoverlabel=dict(bgcolor="#161C15", bordercolor=COLOR_B, font=dict(color="#F2EFE9", size=12)),
         )
     )
 
@@ -143,31 +145,30 @@ def create_comparison_radar_chart(
                 theta=r_cats,
                 fill="toself",
                 fillcolor=FILL_C,
-                line=dict(color=COLOR_C, width=2.6),
-                marker=dict(size=6.5, color=COLOR_C),
+                line=dict(color=cc, width=2.6),
+                marker=dict(size=6.5, color=cc),
                 name=f"{report3.ticker} ({report3.company_name})",
                 hoveron="points",
                 hovertemplate=f"<b>{report3.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
-                hoverlabel=dict(bgcolor="#161C15", bordercolor=COLOR_C, font=dict(color="#F2EFE9", size=12)),
             )
         )
 
     fig.update_layout(
         polar=dict(
-            bgcolor="#161C15",
+            bgcolor=pal["bg_surface"],
             radialaxis=dict(
                 visible=True,
                 range=[0, 100],
                 showticklabels=True,
                 ticks="",
-                gridcolor="rgba(188, 228, 229, 0.14)",
-                linecolor="rgba(188, 228, 229, 0.16)",
-                tickfont=dict(color="#7D7870", size=9),
+                gridcolor=pal["grid_color"],
+                linecolor=pal["border_subtle"],
+                tickfont=dict(color=pal["text_muted"], size=9),
             ),
             angularaxis=dict(
-                tickfont=dict(size=11, color="#CFCAC0", family="Inter, sans-serif"),
-                gridcolor="rgba(188, 228, 229, 0.14)",
-                linecolor="rgba(188, 228, 229, 0.18)",
+                tickfont=dict(size=11, color=pal["text_primary"], family="Inter, sans-serif"),
+                gridcolor=pal["grid_color"],
+                linecolor=pal["border_strong"],
             ),
         ),
         paper_bgcolor="rgba(0,0,0,0)",
@@ -179,13 +180,13 @@ def create_comparison_radar_chart(
             y=-0.16,
             xanchor="center",
             x=0.5,
-            font=dict(size=11.5, color="#F2EFE9"),
+            font=dict(size=11.5, color=pal["text_primary"]),
         ),
         margin=dict(l=54, r=54, t=24, b=52),
         height=390,
         dragmode=False,
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal)
 
 
 def create_multi_relative_performance_chart(
@@ -195,7 +196,10 @@ def create_multi_relative_performance_chart(
     2 veya 3 hissenin 6 aylık kapanış fiyatlarını 100 bazına normalize ederek
     göreli getiri yarışını (Raw Sienna · Nile Blue · Sage Green) çizer.
     """
-    palette = [COLOR_A, COLOR_B, COLOR_C]
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal_r = get_active_palette()
+    palette = [pal_r["series"][0], pal_r["series"][1], pal_r["series"][2]]
     fig = go.Figure()
     returns_map: Dict[str, Optional[float]] = {}
     any_plotted = False
@@ -237,20 +241,18 @@ def create_multi_relative_performance_chart(
         )
 
     fig.update_layout(
-        title=dict(text="6 Aylık Göreli Getiri Yarışı (Başlangıç = 100)", font=dict(size=13, color="#F2EFE9"), x=0.01, y=0.96),
-        template="plotly_dark",
+        title=dict(text="6 Aylık Göreli Getiri Yarışı (Başlangıç = 100)", font=dict(size=13, color=pal_r["text_primary"]), x=0.01, y=0.96),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25, 0.48)",
+        plot_bgcolor=pal_r["plot_bg"],
         height=390,
         margin=dict(l=46, r=20, t=58, b=42),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11.5, color="#F2EFE9")),
-        yaxis=dict(title="Endeks (100 Baz)", fixedrange=True, gridcolor="rgba(188, 228, 229, 0.10)"),
-        xaxis=dict(fixedrange=True, gridcolor="rgba(188, 228, 229, 0.08)"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11.5, color=pal_r["text_primary"])),
+        yaxis=dict(title="Endeks (100 Baz)", fixedrange=True, gridcolor=pal_r["grid_color"]),
+        xaxis=dict(fixedrange=True, gridcolor=pal_r["grid_color"]),
         dragmode=False,
         hovermode="x unified",
-        hoverlabel=dict(bgcolor="#161C15", bordercolor="#BB7125", font=dict(color="#F2EFE9", size=12)),
     )
-    return fig, returns_map
+    return apply_wada_plotly_theme(fig, pal_r), returns_map
 
 
 def create_relative_performance_chart(
@@ -298,17 +300,21 @@ def create_dupont_comparison_bar_chart(
     y_min_c = min(0.0, min(all_cmp) * 1.25) if all_cmp else 0.0
     y_max_c = max(5.0, max(all_cmp) * 1.26) if all_cmp else 20.0
 
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal_d = get_active_palette()
+    ca_d, cb_d, cc_d = pal_d["series"][0], pal_d["series"][1], pal_d["series"][2]
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
             name=ticker_a,
             x=labels,
             y=vals_a,
-            marker_color=COLOR_A,
+            marker_color=ca_d,
             text=[f"%{v:+.1f}" if "YoY" in l else f"%{v:.1f}" for l, v in zip(labels, vals_a)],
             textposition="outside",
             cliponaxis=False,
-            textfont=dict(color="#F2EFE9", size=10.5),
+            textfont=dict(color=pal_d["text_primary"], size=10.5),
             hovertemplate=f"<b>{ticker_a}</b> · %{{x}}: <b>%{{y:.1f}}%</b><extra></extra>",
         )
     )
@@ -317,11 +323,11 @@ def create_dupont_comparison_bar_chart(
             name=ticker_b,
             x=labels,
             y=vals_b,
-            marker_color=COLOR_B,
+            marker_color=cb_d,
             text=[f"%{v:+.1f}" if "YoY" in l else f"%{v:.1f}" for l, v in zip(labels, vals_b)],
             textposition="outside",
             cliponaxis=False,
-            textfont=dict(color="#F2EFE9", size=10.5),
+            textfont=dict(color=pal_d["text_primary"], size=10.5),
             hovertemplate=f"<b>{ticker_b}</b> · %{{x}}: <b>%{{y:.1f}}%</b><extra></extra>",
         )
     )
@@ -331,30 +337,28 @@ def create_dupont_comparison_bar_chart(
                 name=ticker_c,
                 x=labels,
                 y=vals_c,
-                marker_color=COLOR_C,
+                marker_color=cc_d,
                 text=[f"%{v:+.1f}" if "YoY" in l else f"%{v:.1f}" for l, v in zip(labels, vals_c)],
                 textposition="outside",
                 cliponaxis=False,
-                textfont=dict(color="#F2EFE9", size=10.5),
+                textfont=dict(color=pal_d["text_primary"], size=10.5),
                 hovertemplate=f"<b>{ticker_c}</b> · %{{x}}: <b>%{{y:.1f}}%</b><extra></extra>",
             )
         )
 
     fig.update_layout(
         barmode="group",
-        title=dict(text="Kârlılık & Resmi KAP Büyüme Kıyaslaması (%)", font=dict(size=13, color="#F2EFE9"), x=0.01, y=0.96),
-        template="plotly_dark",
+        title=dict(text="Kârlılık & Resmi KAP Büyüme Kıyaslaması (%)", font=dict(size=13, color=pal_d["text_primary"]), x=0.01, y=0.96),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25, 0.48)",
+        plot_bgcolor=pal_d["plot_bg"],
         height=350,
         margin=dict(l=44, r=20, t=68, b=36),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11.5, color="#F2EFE9")),
-        yaxis=dict(fixedrange=True, range=[y_min_c, y_max_c], ticksuffix="%", gridcolor="rgba(188, 228, 229, 0.10)"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11.5, color=pal_d["text_primary"])),
+        yaxis=dict(fixedrange=True, range=[y_min_c, y_max_c], ticksuffix="%", gridcolor=pal_d["grid_color"]),
         xaxis=dict(fixedrange=True),
         dragmode=False,
-        hoverlabel=dict(bgcolor="#161C15", bordercolor="#BB7125", font=dict(color="#F2EFE9", size=12)),
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal_d)
 
 
 def extract_company_peer_snapshot(

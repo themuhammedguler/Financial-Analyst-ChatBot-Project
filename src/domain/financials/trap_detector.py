@@ -166,16 +166,16 @@ def detect_financial_traps_and_capex(
 
     if final_score >= 74.0 and len(traps) == 0:
         verdict_badge = "GÜÇLÜ TEMEL KALİTE"
-        verdict_color = "#7FA665"
+        verdict_color = "#5FA885"
     elif final_score >= 55.0:
         verdict_badge = "DENGELİ / SEÇİCİ İZLEME"
-        verdict_color = "#D68C45"
+        verdict_color = "#DF9E5B"
     elif final_score >= 38.0:
         verdict_badge = "TEMKİNLİ / TUZAK İZLE"
-        verdict_color = "#D49B4B"
+        verdict_color = "#D9A44E"
     else:
         verdict_badge = "YÜKSEK BİLANÇO RİSKİ"
-        verdict_color = "#C85A4A"
+        verdict_color = "#CF6056"
 
     return {
         "ticker": sym,
@@ -258,11 +258,11 @@ def build_quick_decision_universe() -> Dict[str, Any]:
             beats_ppf = net_1y >= ppf_pct
             beats_cpi = net_1y >= cpi_pct
             if f_score >= 72.0 and beats_cpi:
-                f_badge, f_color = "VERİMLİ FON SEÇİMİ", "#7FA665"
+                f_badge, f_color = "VERİMLİ FON SEÇİMİ", "#5FA885"
             elif beats_cpi:
-                f_badge, f_color = "ENFLASYON ÜSTÜ / DENGELİ", "#D68C45"
+                f_badge, f_color = "ENFLASYON ÜSTÜ / DENGELİ", "#DF9E5B"
             else:
-                f_badge, f_color = "ENFLASYON / PPF ALTINDA", "#C85A4A"
+                f_badge, f_color = "ENFLASYON / PPF ALTINDA", "#CF6056"
 
             funds.append({
                 "code": fcode,

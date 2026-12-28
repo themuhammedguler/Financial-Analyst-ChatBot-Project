@@ -6,14 +6,14 @@
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://financial-analyst-chatbot-project.streamlit.app/)
 [![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-38BDF8?logo=python&logoColor=white)](https://python.org)
-[![Models](https://img.shields.io/badge/LLM-MG%20LLM%20v3.1%20(Qwen3--8B%20Modal%20L4)%20%7C%20Gemini-BB7125)](deploy/modal_vllm_server.py)
-[![KAP XBRL](https://img.shields.io/badge/KAP%20XBRL-100%2F100%20High%20Confidence%20(2024--2026--9A)-7FA665)](data/kap_financials_master.json)
-[![Eval Gate](https://img.shields.io/badge/CFA%20Blue%2FGreen%20Gate-37%2F40%20(92.5%25%20PASSED)-7FA665)](scripts/eval/eval_mg_llm_blue_green.py)
-[![Vector Store](https://img.shields.io/badge/FTS5%20%2B%20FAISS%20%2B%20BM25-Hybrid%20RAG-BCE4E5)](src/ai/rag/)
+[![Models](https://img.shields.io/badge/LLM-MG%20LLM%20v3.1%20(Qwen3--8B%20Modal%20L4)%20%7C%20Gemini-C88746)](deploy/modal_vllm_server.py)
+[![KAP XBRL](https://img.shields.io/badge/KAP%20XBRL-100%2F100%20High%20Confidence%20(2024--2026--9A)-5FA885)](data/kap_financials_master.json)
+[![Eval Gate](https://img.shields.io/badge/CFA%20Blue%2FGreen%20Gate-37%2F40%20(92.5%25%20PASSED)-5FA885)](scripts/eval/eval_mg_llm_blue_green.py)
+[![Vector Store](https://img.shields.io/badge/FTS5%20%2B%20FAISS%20%2B%20BM25-Hybrid%20RAG-88B3CE)](src/ai/rag/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20ControlCenter%20Contract-009688?logo=fastapi&logoColor=white)](src/services/api/server.py)
 [![CI](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-204%20Passing%20(incl.%20AppTest%20UI)-success?logo=pytest&logoColor=white)](tests/)
-[![Design](https://img.shields.io/badge/UI%20Palette-Sanzo%20Wada%20%23268-253122)](src/ui/theme.py)
+[![Tests](https://img.shields.io/badge/Tests-215%2B%20Passing%20(incl.%20AppTest%20UI)-success?logo=pytest&logoColor=white)](tests/)
+[![Design](https://img.shields.io/badge/UI%20Palette-Sanzo%20Wada%20%23294%20%C2%B7%20%23172%20%C2%B7%20%23145-1A2130)](src/ui/theme.py)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 <br/>

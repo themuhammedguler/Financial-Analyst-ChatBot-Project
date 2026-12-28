@@ -325,25 +325,25 @@ def generate_committee_html_bulletin(
 <title>{sym} — 4 Sayfalık Yatırım Komitesi Bülteni</title>
 <style>
   @page {{ size: A4; margin: 16mm; }}
-  body {{ font-family: 'Segoe UI', Arial, sans-serif; color: #1A2219; margin: 0; background: #F2EFE9; }}
+  body {{ font-family: 'Segoe UI', Arial, sans-serif; color: #1B2026; margin: 0; background: #F5EFE4; }}
   .page {{ background: #FFFFFF; padding: 28px 32px; margin: 16px auto; max-width: 820px; border-radius: 10px;
-           box-shadow: 0 4px 16px rgba(26, 34, 25,0.08); page-break-after: always; }}
+           box-shadow: 0 4px 16px rgba(17, 22, 34, 0.08); page-break-after: always; }}
   .page:last-child {{ page-break-after: auto; }}
-  .hdr {{ background: #161C15; color: #F2EFE9; padding: 18px 22px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }}
-  h2 {{ color: #0369A1; border-bottom: 2px solid #E5E0D7; padding-bottom: 6px; margin-top: 22px; font-size: 1.05rem; }}
+  .hdr {{ background: #151B28; color: #F3EFE6; padding: 18px 22px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #C88746; }}
+  h2 {{ color: #1F3A52; border-bottom: 2px solid #E4DAC8; padding-bottom: 6px; margin-top: 22px; font-size: 1.05rem; }}
   table {{ width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }}
-  th, td {{ border: 1px solid #CFCAC0; padding: 8px 10px; text-align: left; }}
-  th {{ background: #F1F5F9; }}
+  th, td {{ border: 1px solid #D2C6B2; padding: 8px 10px; text-align: left; }}
+  th {{ background: #FAF6EE; }}
   .kpi-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }}
-  .kpi {{ background: #F2EFE9; border: 1px solid #E5E0D7; border-radius: 8px; padding: 10px; }}
-  .kpi .lbl {{ font-size: 0.75rem; color: #7D7870; }}
-  .kpi .val {{ font-size: 1.1rem; font-weight: 700; color: #1A2219; margin-top: 2px; }}
+  .kpi {{ background: #FAF6EE; border: 1px solid #E4DAC8; border-radius: 8px; padding: 10px; }}
+  .kpi .lbl {{ font-size: 0.75rem; color: #555D68; }}
+  .kpi .val {{ font-size: 1.1rem; font-weight: 700; color: #1B2026; margin-top: 2px; }}
 </style>
 </head>
 <body>
   <section class="page">
     <div class="hdr">
-      <div><div style="font-size:1.3rem;font-weight:800;">{sym} — {cname}</div><div style="font-size:0.85rem;color:#D68C45;">Yatırım Komitesi Kurumsal Araştırma Bülteni</div></div>
+      <div><div style="font-size:1.3rem;font-weight:800;">{sym} — {cname}</div><div style="font-size:0.85rem;color:#DF9E5B;">Yatırım Komitesi Kurumsal Araştırma Bülteni</div></div>
       <div style="text-align:right;font-size:0.8rem;">Sayfa 1 / 4<br/>{ctx['generated_at']}</div>
     </div>
     <div class="kpi-grid">
@@ -485,25 +485,25 @@ def generate_one_page_research_pdf_bytes(
         summary_text = summary_text[:517].rsplit(" ", 1)[0] + "..."
     lines.append(summary_text)
 
-    # Tek sayfalık Sanzo Wada #268 antetli %PDF-1.4 binary üretimi
+    # Tek sayfalık Sanzo Wada #294 (Aizome Indigo & Apricot Gold) antetli %PDF-1.4 binary üretimi
     stream_ops: List[str] = [
-        "0.09 0.13 0.09 rg",
+        "0.07 0.09 0.14 rg",
         "0 778 595 64 re f",
-        "0.73 0.44 0.15 rg",
+        "0.78 0.53 0.27 rg",
         "0 775 595 3 re f",
         "1 1 1 rg",
         f"BT /F2 13 Tf 38 814 Td (MG BIST EQUITY RESEARCH | 1-SAYFA ARASTIRMA RAPORU) Tj ET",
         f"BT /F1 9 Tf 38 792 Td ({_pdf_safe(sym + ' - ' + cname + '  |  ' + acct_std + '  |  ' + now_str)}) Tj ET",
-        "0.12 0.16 0.20 rg",
+        "0.11 0.13 0.16 rg",
     ]
     y = 754.0
     for raw_ln in lines:
         if y < 50:
             break
         if raw_ln.startswith("## "):
-            stream_ops.append("0.68 0.39 0.12 rg")
+            stream_ops.append("0.12 0.23 0.32 rg")
             stream_ops.append(f"BT /F2 10.5 Tf 38 {y:.1f} Td ({_pdf_safe(raw_ln[3:])}) Tj ET")
-            stream_ops.append("0.12 0.16 0.20 rg")
+            stream_ops.append("0.11 0.13 0.16 rg")
             y -= 16.5
         elif raw_ln.startswith("---"):
             stream_ops.append(f"0.84 0.86 0.84 RG 0.5 w 38 {y + 5:.1f} m 557 {y + 5:.1f} l S")

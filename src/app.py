@@ -205,6 +205,13 @@ from src.ui.charts import (
     detect_visualizable_fund_codes_from_text,
 )
 from src.ui.page_guide import render_page_header_with_guide
+from src.ui.theme import (
+    DEFAULT_PALETTE_ID,
+    WADA_PALETTES,
+    apply_wada_plotly_theme,
+    build_theme_css,
+    get_active_palette,
+)
 from src.domain.financials.trap_detector import detect_financial_traps_and_capex
 from src.data_providers.fund_data import TEFAS_FUND_CATALOG, get_fund_categories, list_catalog_funds
 from src.ai.agents.fund_agent import FundQuantAgent
@@ -295,580 +302,16 @@ url_ticker = raw_ticker_param.upper().strip() if raw_ticker_param else None
 # Ticker'a karşılık gelen şirket adını belirle
 url_company_name = get_company_for_ticker(url_ticker) if url_ticker else None
 
-# --- SANZO WADA (A DICTIONARY OF COLOR COMBINATIONS · COMBINATION #268) DARK EDITORIAL CSS ---
-# Deep Slate Olive (#253122) · Raw Sienna (#BB7125) · Nile Blue (#BCE4E5) · Light Brown Drab (#B59392)
-st.markdown("""
-<style>
-    :root {
-        --sw-canvas: #111611;
-        --sw-sidebar: #161C15;
-        --sw-surface: #1A2219;
-        --sw-olive: #253122;
-        --sw-border: #2D392A;
-        --sw-border-strong: #3E4E3A;
-        --sw-sienna: #BB7125;
-        --sw-sienna-light: #D68C45;
-        --sw-nile: #BCE4E5;
-        --sw-drab: #B59392;
-        --sw-text: #F2EFE9;
-        --sw-text-muted: #9B968D;
-        --sw-pos: #A3C586;
-        --sw-neg: #E08679;
-    }
+# --- SANZO WADA (A DICTIONARY OF COLOR COMBINATIONS · #294 / #172 / #145) TEMA MOTORU ---
+# Koyu mod ikincil metin kontrast standardı: #B8B4AC (WCAG AA/AAA > 7.5:1)
+if "_cached_model_cfg" not in st.session_state:
+    st.session_state["_cached_model_cfg"] = load_model_settings()
+if "wada_palette_id" not in st.session_state or st.session_state["wada_palette_id"] not in WADA_PALETTES:
+    _init_pal = str((st.session_state["_cached_model_cfg"] or {}).get("wada_palette") or DEFAULT_PALETTE_ID)
+    st.session_state["wada_palette_id"] = _init_pal if _init_pal in WADA_PALETTES else DEFAULT_PALETTE_ID
 
-    /* Global zemin ve sıcak Washi parşömen tipografi */
-    .stApp {
-        background-color: var(--sw-canvas);
-        color: var(--sw-text);
-    }
-
-    /* Finansal metrik ve tablolarda hizalı rakamlar (tabular-nums) */
-    [data-testid="stMetricValue"],
-    [data-testid="stMetricDelta"],
-    [data-testid="stDataFrame"] {
-        font-variant-numeric: tabular-nums;
-    }
-
-    /* Kurumsal Metrik Kartları */
-    [data-testid="stMetric"] {
-        background: rgba(26, 34, 25, 0.72) !important;
-        border: 1px solid var(--sw-border) !important;
-        border-radius: 10px !important;
-        padding: 12px 14px !important;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22) !important;
-    }
-    [data-testid="stMetricLabel"] {
-        color: var(--sw-text-muted) !important;
-        font-size: 0.78rem !important;
-        font-weight: 600 !important;
-    }
-    [data-testid="stMetricValue"] {
-        color: var(--sw-text) !important;
-        font-weight: 700 !important;
-    }
-
-    /* Sol Kenar Çubuğu (Sidebar — Deep Slate Olive Night) */
-    [data-testid="stSidebar"] {
-        background-color: var(--sw-sidebar) !important;
-        border-right: 1px solid var(--sw-border) !important;
-    }
-
-    /* Multiselect / TEFAS Fon Seçici Etiketleri (Sert Mavi Yerine Mat Deep Slate Olive + Raw Sienna) */
-    [data-baseweb="tag"] {
-        background-color: #253122 !important;
-        color: #F2EFE9 !important;
-        border: 1px solid rgba(187, 113, 37, 0.62) !important;
-        border-radius: 7px !important;
-        font-weight: 600 !important;
-        font-size: 0.80rem !important;
-        padding: 2px 8px !important;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
-        transition: all 0.16s ease !important;
-    }
-    [data-baseweb="tag"]:hover {
-        background-color: #2F3F2B !important;
-        border-color: #D68C45 !important;
-    }
-    [data-baseweb="tag"] span[role="presentation"],
-    [data-baseweb="tag"] svg {
-        color: #D68C45 !important;
-        fill: #D68C45 !important;
-    }
-
-    /* Selectbox, Multiselect, TextInput ve NumberInput Kutuları */
-    [data-baseweb="select"] > div,
-    [data-baseweb="input"] > div,
-    [data-baseweb="base-input"] {
-        background-color: #182017 !important;
-        border-color: var(--sw-border) !important;
-        color: var(--sw-text) !important;
-        border-radius: 9px !important;
-    }
-    [data-baseweb="select"] > div:focus-within,
-    [data-baseweb="input"] > div:focus-within {
-        border-color: var(--sw-sienna) !important;
-        box-shadow: 0 0 0 2px rgba(187, 113, 37, 0.22) !important;
-    }
-    /* Dropdown açılır menü */
-    [data-baseweb="popover"] ul[role="listbox"] {
-        background-color: #161C15 !important;
-        border: 1px solid var(--sw-border-strong) !important;
-    }
-    [data-baseweb="popover"] li[role="option"]:hover,
-    [data-baseweb="popover"] li[aria-selected="true"] {
-        background-color: rgba(187, 113, 37, 0.18) !important;
-        color: #F2EFE9 !important;
-    }
-
-    /* Sekmeler (st.tabs — Raw Sienna aktif alt çizgi) */
-    [data-testid="stTabs"] [data-baseweb="tab-list"] {
-        gap: 6px !important;
-        border-bottom: 1px solid var(--sw-border) !important;
-    }
-    [data-testid="stTabs"] button[role="tab"] {
-        color: var(--sw-text-muted) !important;
-        font-weight: 600 !important;
-        border-radius: 8px 8px 0 0 !important;
-        padding: 8px 14px !important;
-    }
-    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-        color: #F2EFE9 !important;
-        background-color: rgba(187, 113, 37, 0.12) !important;
-    }
-    [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
-        background-color: var(--sw-sienna) !important;
-    }
-
-    /* Expander ve Diyalog (Modal) Pencereleri */
-    [data-testid="stExpander"] {
-        background-color: rgba(26, 34, 25, 0.55) !important;
-        border: 1px solid var(--sw-border) !important;
-        border-radius: 10px !important;
-    }
-    [data-testid="stDialog"] > div > div {
-        background-color: #161C15 !important;
-        border: 1px solid var(--sw-border-strong) !important;
-        border-radius: 14px !important;
-    }
-
-    /* Başlık ve Alt Başlık */
-    .main-header {
-        font-size: 2.15rem;
-        font-weight: 800;
-        color: #F2EFE9;
-        margin-bottom: 0.3rem;
-        letter-spacing: -0.02em;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-    .main-header .brand-highlight {
-        color: #D68C45;
-    }
-    .main-header .version-tag {
-        font-size: 0.78rem;
-        color: #BCE4E5;
-        font-weight: 600;
-        padding: 3px 8px;
-        background: rgba(188, 228, 229, 0.10);
-        border: 1px solid rgba(188, 228, 229, 0.28);
-        border-radius: 6px;
-        margin-left: 6px;
-    }
-    .sub-header {
-        font-size: 0.98rem;
-        color: #9B968D;
-        line-height: 1.5;
-        margin-bottom: 1.2rem;
-    }
-
-    /* Durum ve Deep-Link Rozetleri */
-    .status-badge {
-        display: inline-flex;
-        align-items: center;
-        background-color: rgba(127, 166, 101, 0.14);
-        color: #A3C586;
-        font-size: 0.80rem;
-        font-weight: 600;
-        padding: 4px 12px;
-        border-radius: 9999px;
-        border: 1px solid rgba(163, 197, 134, 0.34);
-        margin-bottom: 1rem;
-    }
-    .deep-link-badge {
-        display: inline-flex;
-        align-items: center;
-        background-color: rgba(187, 113, 37, 0.14);
-        color: #D68C45;
-        font-size: 0.80rem;
-        font-weight: 600;
-        padding: 4px 12px;
-        border-radius: 9999px;
-        border: 1px solid rgba(187, 113, 37, 0.38);
-        margin-bottom: 1rem;
-        margin-left: 6px;
-    }
-
-    /* Şirket Rozetleri (Sanzo Wada Toprak/Mineral Pigmentleri) */
-    .tag-akbank {
-        background-color: rgba(200, 90, 74, 0.15);
-        color: #E08679;
-        border: 1px solid rgba(200, 90, 74, 0.36);
-        padding: 2px 8px;
-        border-radius: 6px;
-        font-weight: 600;
-        font-size: 0.78rem;
-    }
-    .tag-thy {
-        background-color: rgba(181, 147, 146, 0.16);
-        color: #D4B5B4;
-        border: 1px solid rgba(181, 147, 146, 0.38);
-        padding: 2px 8px;
-        border-radius: 6px;
-        font-weight: 600;
-        font-size: 0.78rem;
-    }
-    .tag-tupras {
-        background-color: rgba(187, 113, 37, 0.16);
-        color: #D68C45;
-        border: 1px solid rgba(187, 113, 37, 0.38);
-        padding: 2px 8px;
-        border-radius: 6px;
-        font-weight: 600;
-        font-size: 0.78rem;
-    }
-    .tag-eregli {
-        background-color: rgba(188, 228, 229, 0.14);
-        color: #BCE4E5;
-        border: 1px solid rgba(188, 228, 229, 0.35);
-        padding: 2px 8px;
-        border-radius: 6px;
-        font-weight: 600;
-        font-size: 0.78rem;
-    }
-
-    /* Kaynak / Alıntı Kartı (Source Box) */
-    .source-box {
-        background-color: #182017;
-        border: 1px solid #2D392A;
-        border-left: 4px solid #BB7125;
-        color: #CFCAC0;
-        padding: 12px 14px;
-        border-radius: 6px;
-        margin-bottom: 8px;
-        font-size: 0.86rem;
-        line-height: 1.5;
-    }
-    .source-box code {
-        background-color: #253122 !important;
-        color: #BCE4E5 !important;
-        border: 1px solid rgba(188, 228, 229, 0.25) !important;
-        padding: 1px 5px !important;
-        border-radius: 4px !important;
-    }
-
-    /* BIST-Trend-Forecaster Köprü Kartı */
-    .forecaster-card {
-        background: linear-gradient(145deg, #182017 0%, #253122 100%);
-        border: 1px solid rgba(187, 113, 37, 0.34);
-        border-radius: 10px;
-        padding: 14px 14px;
-        margin-top: 10px;
-        margin-bottom: 12px;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
-    }
-
-    /* Sohbet Mesajı Kutuları (Geniş Tam Ekran Okuma Alanı) */
-    [data-testid="stChatMessage"] {
-        background-color: #161C15 !important;
-        border: 1px solid #263124 !important;
-        border-radius: 14px !important;
-        margin-bottom: 0.9rem !important;
-        max-width: 100% !important;
-        width: 100% !important;
-        margin-left: 0 !important;
-        margin-right: 0 !important;
-        padding: 16px 22px !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.26) !important;
-    }
-
-    /* Karşılama Ekranı (Hero Empty State) */
-    .claude-hero-wrapper {
-        max-width: 1080px;
-        margin: 1.8rem auto 1.2rem auto;
-        text-align: center;
-        padding: 24px 20px 12px 20px;
-    }
-    .claude-hero-logo {
-        width: 72px;
-        height: 72px;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 2px solid rgba(187, 113, 37, 0.65);
-        box-shadow: 0 0 24px rgba(187, 113, 37, 0.28), 0 0 42px rgba(188, 228, 229, 0.10);
-        margin-bottom: 16px;
-    }
-    .claude-hero-title {
-        font-size: 1.95rem;
-        font-weight: 800;
-        color: #F2EFE9;
-        letter-spacing: -0.025em;
-        margin-bottom: 8px;
-        line-height: 1.25;
-    }
-    .claude-hero-sub {
-        font-size: 0.94rem;
-        color: #9B968D;
-        max-width: 620px;
-        margin: 0 auto 14px auto;
-        line-height: 1.55;
-    }
-    .model-pill-tag {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 0.75rem;
-        font-weight: 700;
-        padding: 3px 10px;
-        border-radius: 9999px;
-        margin-bottom: 8px;
-    }
-    .model-pill-mg {
-        background: rgba(187, 113, 37, 0.16);
-        color: #D68C45;
-        border: 1px solid rgba(187, 113, 37, 0.44);
-    }
-    .model-pill-gemini {
-        background: rgba(188, 228, 229, 0.12);
-        color: #BCE4E5;
-        border: 1px solid rgba(188, 228, 229, 0.35);
-    }
-
-    /* Alt Composer (Mesaj Gönderme + Model Seçici) Tam Genişlik Hizalaması */
-    [data-testid="stBottom"] > div {
-        max-width: 100% !important;
-        width: 100% !important;
-        padding-left: 1.5rem !important;
-        padding-right: 1.5rem !important;
-    }
-
-    /* DPO Geri Bildirim Butonları: Faydalı (Yeşil) & Eksik (Kırmızı) */
-    [class*="st-key-btn_fb_up_"] button {
-        background: rgba(127, 166, 101, 0.16) !important;
-        border: 1px solid #7FA665 !important;
-        color: #A8D08D !important;
-        font-weight: 600 !important;
-        border-radius: 10px !important;
-    }
-    [class*="st-key-btn_fb_up_"] button:hover:not(:disabled) {
-        background: rgba(127, 166, 101, 0.28) !important;
-        border-color: #9CC77E !important;
-        color: #F2EFE9 !important;
-    }
-    [class*="st-key-btn_fb_down_"] button {
-        background: rgba(217, 107, 82, 0.16) !important;
-        border: 1px solid #D96B52 !important;
-        color: #F29B87 !important;
-        font-weight: 600 !important;
-        border-radius: 10px !important;
-    }
-    [class*="st-key-btn_fb_down_"] button:hover:not(:disabled) {
-        background: rgba(217, 107, 82, 0.28) !important;
-        border-color: #E8826B !important;
-        color: #F2EFE9 !important;
-    }
-    [data-testid="stBottom"] [data-testid="stRadio"] > div {
-        background: #161C15 !important;
-        border: 1px solid #2D392A !important;
-        border-radius: 12px !important;
-        padding: 3px 6px !important;
-        display: inline-flex !important;
-        gap: 4px !important;
-    }
-    [data-testid="stBottom"] [data-testid="stRadio"] label {
-        background: transparent !important;
-        border-radius: 9px !important;
-        padding: 4px 12px !important;
-        font-size: 0.80rem !important;
-        font-weight: 600 !important;
-        color: #9B968D !important;
-        cursor: pointer !important;
-        transition: all 0.18s ease !important;
-        margin: 0 !important;
-    }
-    [data-testid="stBottom"] [data-testid="stRadio"] label:has(input:checked) {
-        background: linear-gradient(135deg, #8F5219 0%, #BB7125 65%, #C97D30 100%) !important;
-        color: #F2EFE9 !important;
-        border: 1px solid rgba(214, 140, 69, 0.65) !important;
-        box-shadow: 0 0 12px rgba(187, 113, 37, 0.30) !important;
-    }
-    [data-testid="stBottom"] [data-testid="stRadio"] label > div:first-child {
-        display: none !important;
-    }
-
-    /* Özel Chatbot Avatarı Stili */
-    [data-testid="stChatMessage"] [data-testid="stChatMessageAvatarCustom"] img,
-    [data-testid="stChatMessage"] img {
-        border-radius: 50% !important;
-        object-fit: cover !important;
-        border: 1.5px solid rgba(187, 113, 37, 0.50) !important;
-        box-shadow: 0 0 10px rgba(187, 113, 37, 0.22) !important;
-    }
-
-    /* Standart Butonlar & Prompt Chips */
-    div.stButton > button {
-        background-color: #1A2219 !important;
-        color: #CFCAC0 !important;
-        border: 1px solid #2D392A !important;
-        border-radius: 8px !important;
-        font-weight: 500 !important;
-        transition: all 0.18s ease-in-out !important;
-    }
-    div.stButton > button:hover {
-        background-color: #253122 !important;
-        color: #F2EFE9 !important;
-        border-color: #BB7125 !important;
-        box-shadow: 0 0 10px rgba(187, 113, 37, 0.22) !important;
-    }
-    div.stButton > button[kind="primary"],
-    button[kind="primaryFormSubmit"] {
-        background: linear-gradient(135deg, #9A5A1C 0%, #BB7125 100%) !important;
-        color: #F2EFE9 !important;
-        border: 1px solid #D68C45 !important;
-        font-weight: 600 !important;
-    }
-    div.stButton > button[kind="primary"]:hover,
-    button[kind="primaryFormSubmit"]:hover {
-        background: linear-gradient(135deg, #BB7125 0%, #D68C45 100%) !important;
-        color: #FFFFFF !important;
-        box-shadow: 0 0 14px rgba(187, 113, 37, 0.34) !important;
-    }
-
-    /* Taban Chat Input Barı */
-    [data-testid="stBottom"] {
-        background: linear-gradient(180deg, rgba(17, 22, 17, 0) 0%, rgba(17, 22, 17, 0.96) 40%, #111611 100%) !important;
-        padding-bottom: 1.2rem !important;
-        padding-top: 0.8rem !important;
-    }
-    [data-testid="stBottom"] > div {
-        background-color: transparent !important;
-    }
-    [data-testid="stChatInput"] {
-        background-color: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        z-index: 99 !important;
-    }
-    [data-testid="stChatInput"] > div {
-        background-color: #182017 !important;
-        border: 1.5px solid #2D392A !important;
-        border-radius: 16px !important;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(242, 239, 233, 0.04) !important;
-        transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
-        padding: 4px 8px !important;
-    }
-    [data-testid="stChatInput"] > div:hover {
-        border-color: #3E4E3A !important;
-    }
-    [data-testid="stChatInput"] > div:focus-within {
-        background-color: #1C251B !important;
-        border-color: #BB7125 !important;
-        box-shadow: 0 0 0 3px rgba(187, 113, 37, 0.18), 0 8px 25px rgba(0, 0, 0, 0.48) !important;
-    }
-    [data-testid="stChatInput"] textarea,
-    [data-testid="stChatInput"] div[data-baseweb="base-input"],
-    [data-testid="stChatInput"] div[data-baseweb="textarea"] {
-        background-color: transparent !important;
-        border: none !important;
-        outline: none !important;
-        box-shadow: none !important;
-        color: #F2EFE9 !important;
-        font-size: 0.96rem !important;
-        line-height: 1.5 !important;
-    }
-    [data-testid="stChatInput"] textarea::placeholder {
-        color: #7D7870 !important;
-        font-weight: 400 !important;
-    }
-    [data-testid="stChatInputSubmitButton"] button,
-    [data-testid="stChatInput"] button {
-        background-color: transparent !important;
-        border: none !important;
-        color: #D68C45 !important;
-        border-radius: 10px !important;
-        transition: all 0.2s ease !important;
-    }
-    [data-testid="stChatInputSubmitButton"] button:hover,
-    [data-testid="stChatInput"] button:hover {
-        background-color: rgba(187, 113, 37, 0.18) !important;
-        color: #F2EFE9 !important;
-        transform: scale(1.05) !important;
-    }
-
-    /* Sidebar Navigation Menüsü: Aktif Menü Sıcak Raw Sienna, Diğerleri Sakin Zeytin-Kömür */
-    [data-testid="stSidebar"] .stButton {
-        margin-bottom: -6px !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"],
-    [data-testid="stSidebar"] button[kind="secondary"] {
-        background: #121711 !important;
-        color: #B8B4AC !important;
-        border: 1px solid #20291E !important;
-        border-radius: 9px !important;
-        padding: 9px 14px !important;
-        font-weight: 500 !important;
-        font-size: 0.87rem !important;
-        justify-content: flex-start !important;
-        text-align: left !important;
-        width: 100% !important;
-        box-shadow: none !important;
-        opacity: 1 !important;
-        transition: all 0.18s ease-in-out !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] p,
-    [data-testid="stSidebar"] button[kind="secondary"] p {
-        color: #B8B4AC !important;
-        font-weight: 500 !important;
-        font-size: 0.87rem !important;
-        margin: 0 !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover,
-    [data-testid="stSidebar"] button[kind="secondary"]:hover {
-        background: #1E271D !important;
-        color: #F2EFE9 !important;
-        border-color: #3E4E3A !important;
-        opacity: 1 !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover p,
-    [data-testid="stSidebar"] button[kind="secondary"]:hover p {
-        color: #F2EFE9 !important;
-    }
-
-    /* Aktif Menü -> Sanzo Wada Raw Sienna (#BB7125) Editoryal Vurgu */
-    [data-testid="stSidebar"] [data-testid="stBaseButton-primary"],
-    [data-testid="stSidebar"] button[kind="primary"] {
-        background: linear-gradient(135deg, #8F5219 0%, #BB7125 65%, #C97D30 100%) !important;
-        color: #F2EFE9 !important;
-        border: 1px solid #D68C45 !important;
-        border-radius: 9px !important;
-        padding: 10px 14px !important;
-        font-weight: 700 !important;
-        font-size: 0.88rem !important;
-        justify-content: flex-start !important;
-        text-align: left !important;
-        width: 100% !important;
-        box-shadow: 0 2px 14px rgba(187, 113, 37, 0.34), inset 0 1px 0 rgba(242, 239, 233, 0.18) !important;
-        opacity: 1 !important;
-        transition: all 0.18s ease-in-out !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] p,
-    [data-testid="stSidebar"] button[kind="primary"] p {
-        color: #F2EFE9 !important;
-        font-weight: 700 !important;
-        font-size: 0.88rem !important;
-        margin: 0 !important;
-    }
-
-    [data-testid="stSidebar"] [data-testid="stRadio"] input,
-    [data-testid="stSidebar"] [data-testid="stRadio"] div[data-testid="stRadioCircle"],
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child {
-        display: none !important;
-    }
-    [data-testid="stSidebar"] iframe[height="1"] {
-        opacity: 0 !important;
-        pointer-events: none !important;
-        position: fixed !important;
-        bottom: 0 !important;
-        left: 0 !important;
-        width: 1px !important;
-        height: 1px !important;
-        border: none !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
-</style>
-""", unsafe_allow_html=True)
+active_wada_palette = get_active_palette(st.session_state["wada_palette_id"])
+st.markdown(build_theme_css(active_wada_palette), unsafe_allow_html=True)
 
 
 # --- ENGINE VE REPORT GENERATOR ÖNBELLEKLEME ---
@@ -925,13 +368,13 @@ def _render_auth_dialog() -> None:
     """Modern ortalanmış Giriş Yap / Hesap Oluştur penceresi."""
     st.markdown(
         """
-        <div style="background: linear-gradient(135deg, rgba(26, 34, 25, 0.95), rgba(37, 49, 34, 0.78));
-                    border: 1px solid rgba(187, 113, 37, 0.28); border-radius: 12px;
+        <div style="background: linear-gradient(135deg, var(--wada-surface), var(--wada-elevated));
+                    border: 1px solid var(--wada-accent-border); border-radius: 12px;
                     padding: 14px 16px; margin-bottom: 14px;">
-            <div style="font-size: 0.96rem; font-weight: 700; color: #F2EFE9; margin-bottom: 4px;">
+            <div style="font-size: 0.96rem; font-weight: 700; color: var(--wada-text); margin-bottom: 4px;">
                 Kurumsal BIST Araştırma Hesabı
             </div>
-            <div style="font-size: 0.78rem; color: #9B968D; line-height: 1.45;">
+            <div style="font-size: 0.78rem; color: var(--wada-text-muted); line-height: 1.45;">
                 İzleme listenizi, portföyünüzü ve analiz notlarınızı hesabınıza bağlayın.
                 Misafir oturumundaki mevcut verileriniz giriş yapınca otomatik aktarılır.
             </div>
@@ -1158,6 +601,7 @@ def render_clean_plotly_chart(
     - allow_zoom=False: Zoom/pan tamamen kilitli (Korelasyon, DuPont, Radar, Drawdown, Waterfall vb.).
     - allow_zoom=True : Yalnızca Fiyat & Mum Grafiği için sade Pan/Zoom/Sıfırla araç çubuğu.
     """
+    apply_wada_plotly_theme(fig, active_wada_palette)
     if allow_zoom:
         cfg = {
             "displayModeBar": True,
@@ -1213,18 +657,19 @@ def create_radar_chart(report: FundamentalReport) -> go.Figure:
     categories_closed = categories + [categories[0]]
     values_closed = values + [values[0]]
 
+    _pal_r = get_active_palette()
     fig = go.Figure()
     fig.add_trace(go.Scatterpolar(
         r=values_closed,
         theta=categories_closed,
         fill='toself',
-        fillcolor='rgba(187, 113, 37, 0.22)',
-        line=dict(color='#D68C45', width=2),
-        marker=dict(size=5, color='#D68C45'),
+        fillcolor=_pal_r['accent_soft_bg'],
+        line=dict(color=_pal_r['accent_hover'], width=2),
+        marker=dict(size=5, color=_pal_r['accent_hover']),
         name=report.ticker,
         hoveron='points',
         hovertemplate=f"<b>{report.ticker}</b> · %{{theta}}: <b>%{{r:.0f}}/100</b><extra></extra>",
-        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#D68C45", font=dict(color="#F2EFE9", size=12)),
+        hoverlabel=dict(bgcolor=_pal_r['hover_bg'], bordercolor=_pal_r['accent_hover'], font=dict(color=_pal_r['text_primary'], size=12)),
     ))
 
     fig.update_layout(
@@ -1233,15 +678,15 @@ def create_radar_chart(report: FundamentalReport) -> go.Figure:
                 visible=True,
                 range=[0, 100],
                 showticklabels=False,
-                linecolor='rgba(188, 228, 229, 0.2)',
-                gridcolor='rgba(188, 228, 229, 0.15)',
+                linecolor=_pal_r['border_subtle'],
+                gridcolor=_pal_r['grid_color'],
             ),
             angularaxis=dict(
-                tickfont=dict(size=10, color='#CFCAC0'),
-                linecolor='rgba(188, 228, 229, 0.2)',
-                gridcolor='rgba(188, 228, 229, 0.15)',
+                tickfont=dict(size=10, color=_pal_r['text_secondary']),
+                linecolor=_pal_r['border_strong'],
+                gridcolor=_pal_r['grid_color'],
             ),
-            bgcolor='rgba(26, 34, 25, 0.6)'
+            bgcolor=_pal_r['bg_surface']
         ),
         paper_bgcolor='rgba(0,0,0,0)',
         plot_bgcolor='rgba(0,0,0,0)',
@@ -1262,7 +707,7 @@ def get_company_badge(company_name: str) -> str:
         return f'<span class="tag-tupras">Tüpraş</span>'
     elif "ereğli" in comp or "eregli" in comp or "erdemir" in comp:
         return f'<span class="tag-eregli">Ereğli</span>'
-    return f'<span style="background:rgba(188, 228, 229, 0.12); color:#CFCAC0; border:1px solid rgba(188, 228, 229, 0.25); padding:2px 8px; border-radius:6px; font-size:0.78rem;">{company_name}</span>'
+    return f'<span style="background:var(--wada-sec-bg); color:var(--wada-text-sec); border:1px solid var(--wada-border-strong); padding:2px 8px; border-radius:6px; font-size:0.78rem;">{company_name}</span>'
 
 
 def parse_cot_response(text: str) -> tuple[Optional[str], str]:
@@ -1291,7 +736,7 @@ def render_analyst_response(content: str, msg_key: str = "live"):
     if thought:
         with st.expander("Analistin Akıl Yürütme Süreci (Chain of Thought)", expanded=False):
             st.markdown(
-                f"""<div style="font-size:0.84rem; color:#9B968D; background:rgba(26, 34, 25,0.65); padding:12px 14px; border-radius:8px; border-left:3px solid #D68C45; font-family:monospace; white-space:pre-wrap; line-height:1.6;">{thought}</div>""",
+                f"""<div style="font-size:0.84rem; color:var(--wada-text-muted); background:var(--wada-elevated); padding:12px 14px; border-radius:8px; border-left:3px solid var(--wada-accent-hi); font-family:monospace; white-space:pre-wrap; line-height:1.6;">{thought}</div>""",
                 unsafe_allow_html=True
             )
     st.markdown(clean_text, unsafe_allow_html=True)
@@ -1318,13 +763,13 @@ if not st.session_state.get("_lang_tr_injected"):
     except Exception:
         pass
 with st.sidebar:
-    sidebar_brand_icon = f'<img src="data:image/png;base64,{LOGO_B64}" alt="BIST Finansal Analist Asistanı Logosu" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(187, 113, 37, 0.45); box-shadow: 0 0 10px rgba(187, 113, 37, 0.2);">' if LOGO_B64 else '<span style="font-size: 1.5rem;"></span>'
+    sidebar_brand_icon = f'<img src="data:image/png;base64,{LOGO_B64}" alt="BIST Finansal Analist Asistanı Logosu" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--wada-accent-border); box-shadow: 0 0 10px var(--wada-accent-bg);">' if LOGO_B64 else '<span style="font-size: 1.5rem;"></span>'
     st.markdown(f"""
-    <div style="padding: 12px 14px; margin-bottom: 12px; background: linear-gradient(135deg, #1A2219, #2D392A); border: 1px solid #2D392A; border-radius: 10px; display: flex; align-items: center; gap: 12px;">
+    <div style="padding: 12px 14px; margin-bottom: 12px; background: linear-gradient(135deg, var(--wada-surface), var(--wada-elevated)); border: 1px solid var(--wada-border); border-radius: 10px; display: flex; align-items: center; gap: 12px;">
         {sidebar_brand_icon}
         <div>
-            <div style="font-weight: 700; font-size: 0.96rem; color: #F2EFE9; letter-spacing: -0.01em;">BIST ANALYTICS</div>
-            <div style="font-size: 0.73rem; color: #D68C45; font-weight: 600;">KAP RAG & Finans Terminali</div>
+            <div style="font-weight: 700; font-size: 0.96rem; color: var(--wada-text); letter-spacing: -0.01em;">BIST ANALYTICS</div>
+            <div style="font-size: 0.73rem; color: var(--wada-accent-hi); font-weight: 600;">KAP RAG & Finans Terminali</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -1380,7 +825,7 @@ with st.sidebar:
     for grp_idx, (grp_title, grp_items) in enumerate(MENU_GROUPS):
         top_pad = "2px" if grp_idx == 0 else "10px"
         st.markdown(
-            f"<div style='font-size:0.65rem; font-weight:700; color:#8A857C; letter-spacing:0.10em; "
+            f"<div style='font-size:0.65rem; font-weight:700; color:var(--wada-text-muted); letter-spacing:0.10em; "
             f"text-transform:uppercase; padding:{top_pad} 2px 3px 2px;'>{grp_title}</div>",
             unsafe_allow_html=True,
         )
@@ -1452,9 +897,40 @@ with st.sidebar:
 
     st.divider()
 
+    # Sanzo Wada (Haishoku Soukan, 1933) Canlı Renk Kombinasyonu Seçicisi
+    _wada_keys = list(WADA_PALETTES.keys())
+    _cur_wada_idx = _wada_keys.index(st.session_state["wada_palette_id"]) if st.session_state["wada_palette_id"] in _wada_keys else 0
+    st.markdown(
+        "<div style='font-size:0.65rem; font-weight:700; color:var(--wada-text-muted); letter-spacing:0.10em; "
+        "text-transform:uppercase; padding:2px 2px 4px 2px;'>SANZO WADA RENK PALETİ</div>",
+        unsafe_allow_html=True,
+    )
+    _chosen_wada = st.selectbox(
+        "Sanzo Wada Paleti",
+        options=_wada_keys,
+        index=_cur_wada_idx,
+        format_func=lambda pid: WADA_PALETTES[pid]["short_label"],
+        key="sb_wada_palette_picker",
+        label_visibility="collapsed",
+    )
+    if _chosen_wada != st.session_state["wada_palette_id"]:
+        st.session_state["wada_palette_id"] = _chosen_wada
+        st.session_state["_cached_model_cfg"]["wada_palette"] = _chosen_wada
+        save_model_settings({"wada_palette": _chosen_wada})
+        st.rerun()
+
+    _sw_chips = "".join(
+        f"<span title='{sw}' style='flex:1; height:7px; border-radius:4px; background:{sw}; border:1px solid var(--wada-border-strong);'></span>"
+        for sw in active_wada_palette.get("swatches", [])
+    )
+    st.markdown(
+        f"<div style='display:flex; gap:5px; margin:-4px 0 10px 0;'>{_sw_chips}</div>",
+        unsafe_allow_html=True,
+    )
+
     # BIST-Trend-Forecaster Köprü Linki
-    st.markdown(f'''<div style="text-align: center; margin-top: 8px; margin-bottom: 12px;">
-<a href="{FORECASTER_BASE_URL}/?ticker={active_ticker if active_ticker != "BIST" else ""}" target="_blank" style="display: block; background: #253122; color: #BCE4E5; padding: 7px 10px; border-radius: 6px; text-decoration: none; font-size: 0.78rem; font-weight: 600; border: 1px solid rgba(187, 113, 37, 0.25);">
+    st.markdown(f'''<div style="text-align: center; margin-top: 6px; margin-bottom: 12px;">
+<a href="{FORECASTER_BASE_URL}/?ticker={active_ticker if active_ticker != "BIST" else ""}" target="_blank" style="display: block; background: var(--wada-elevated); color: var(--wada-sec); padding: 7px 10px; border-radius: 6px; text-decoration: none; font-size: 0.78rem; font-weight: 600; border: 1px solid var(--wada-accent-border);">
 BIST-Trend-Forecaster ↗
 </a>
 </div>''', unsafe_allow_html=True)
@@ -1466,16 +942,16 @@ BIST-Trend-Forecaster ↗
             st.markdown(
                 """
                 <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
-                            background:rgba(26, 34, 25, 0.72); border:1px solid rgba(188, 228, 229, 0.18);
+                            background:var(--wada-surface); border:1px solid var(--wada-border);
                             border-radius:10px;">
-                    <div style="width:32px; height:32px; border-radius:50%; background:rgba(187, 113, 37, 0.14);
-                                border:1px solid rgba(187, 113, 37, 0.35); color:#D68C45; font-weight:700;
+                    <div style="width:32px; height:32px; border-radius:50%; background:var(--wada-accent-bg);
+                                border:1px solid var(--wada-accent-border); color:var(--wada-accent-hi); font-weight:700;
                                 font-size:0.85rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                         M
                     </div>
                     <div style="min-width:0; line-height:1.25;">
-                        <div style="font-size:0.80rem; font-weight:600; color:#E5E0D7;">Misafir Modu</div>
-                        <div style="font-size:0.69rem; color:#9B968D;">Yerel oturum aktif</div>
+                        <div style="font-size:0.80rem; font-weight:600; color:var(--wada-text);">Misafir Modu</div>
+                        <div style="font-size:0.69rem; color:var(--wada-text-muted);">Yerel oturum aktif</div>
                     </div>
                 </div>
                 """,
@@ -1488,22 +964,22 @@ BIST-Trend-Forecaster ↗
             _initial = html_lib.escape((str(_curr_user.get("username", "U")).strip()[:1] or "U").upper())
             _is_adm = str(_curr_user.get("role", "user")).lower() == "admin"
             _role_badge = (
-                "<span style='background:rgba(127, 166, 101,0.16); color:#A3C586; border:1px solid rgba(127, 166, 101,0.35); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ADMIN</span>"
+                "<span style='background:rgba(95,168,133,0.16); color:var(--wada-pos); border:1px solid var(--wada-pos); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ADMIN</span>"
                 if _is_adm
-                else "<span style='background:rgba(187, 113, 37,0.14); color:#D68C45; border:1px solid rgba(187, 113, 37,0.30); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ÜYE</span>"
+                else "<span style='background:var(--wada-accent-bg); color:var(--wada-accent-hi); border:1px solid var(--wada-accent-border); padding:1px 6px; border-radius:999px; font-size:0.64rem; font-weight:700;'>ÜYE</span>"
             )
             st.markdown(
                 f"""
                 <div style="display:flex; align-items:center; gap:10px; padding:10px 11px; margin-bottom:8px;
-                            background:rgba(26, 34, 25, 0.85); border:1px solid rgba(127, 166, 101, 0.28);
+                            background:var(--wada-surface); border:1px solid var(--wada-pos);
                             border-radius:10px;">
-                    <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#BB7125,#7FA665);
+                    <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,var(--wada-accent),var(--wada-pos));
                                 color:#FFFFFF; font-weight:700; font-size:0.86rem;
                                 display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                         {_initial}
                     </div>
                     <div style="min-width:0; line-height:1.3;">
-                        <div style="font-size:0.82rem; font-weight:700; color:#F2EFE9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{_safe_uname}</div>
+                        <div style="font-size:0.82rem; font-weight:700; color:var(--wada-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{_safe_uname}</div>
                         <div>{_role_badge}</div>
                     </div>
                 </div>
@@ -1530,7 +1006,7 @@ if (
 
 # Diğer sekmelerde (Sohbet dışındaki modüllerde) üst kurumsal başlığı göster
 if active_module != "AI Analist Terminali":
-    main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}" alt="BIST Finansal Analist Asistanı Logosu" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid rgba(187, 113, 37, 0.45); box-shadow: 0 0 12px rgba(187, 113, 37, 0.25);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;"></span>'
+    main_header_icon = f'<img src="data:image/png;base64,{LOGO_B64}" alt="BIST Finansal Analist Asistanı Logosu" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 12px; border: 2px solid var(--wada-accent-border); box-shadow: 0 0 12px var(--wada-accent-bg);">' if LOGO_B64 else '<span style="font-size: 2.1rem; margin-right: 8px;"></span>'
     st.markdown(f"""
     <div class="main-header" style="display: flex; align-items: center;">
         {main_header_icon}
@@ -1561,10 +1037,10 @@ elif active_module == "AI Analist Terminali":
             _st_t, _st_b = _ai_steps[_ai_i]
             st.markdown(
                 f"<div style='min-width:280px;'><div style='display:flex;justify-content:space-between;margin-bottom:6px;'>"
-                f"<span style='font-size:0.75rem;font-weight:700;color:#D68C45;'>{_BULB_SVG}Sayfa Rehberi</span>"
-                f"<span style='font-size:0.74rem;color:#BCE4E5;font-weight:700;'>{_ai_i + 1} / {_ai_tot}</span></div>"
-                f"<div style='font-size:0.90rem;font-weight:700;color:#F2EFE9;margin-bottom:5px;'>{html_lib.escape(_st_t)}</div>"
-                f"<div style='font-size:0.82rem;color:#CFCAC0;line-height:1.5;'>{html_lib.escape(_st_b)}</div></div>",
+                f"<span style='font-size:0.75rem;font-weight:700;color:var(--wada-accent-hi);'>{_BULB_SVG}Sayfa Rehberi</span>"
+                f"<span style='font-size:0.74rem;color:var(--wada-sec);font-weight:700;'>{_ai_i + 1} / {_ai_tot}</span></div>"
+                f"<div style='font-size:0.90rem;font-weight:700;color:var(--wada-text);margin-bottom:5px;'>{html_lib.escape(_st_t)}</div>"
+                f"<div style='font-size:0.82rem;color:var(--wada-text-sec);line-height:1.5;'>{html_lib.escape(_st_b)}</div></div>",
                 unsafe_allow_html=True,
             )
             _ap1, _ap2 = st.columns(2)
@@ -1648,7 +1124,9 @@ elif active_module == "AI Analist Terminali":
     chat_container = st.container()
 
     # --- CLAUDE / CHATGPT ALT MESAJ GÖNDERME & MODEL SEÇİCİ KUTUSU (DOCKED COMPOSER) ---
-    with st._bottom:
+    _bottom_attr = st.bottom if hasattr(st, "bottom") else getattr(st, "_bottom")
+    _bottom_container = _bottom_attr() if (callable(_bottom_attr) and not hasattr(_bottom_attr, "__enter__")) else _bottom_attr
+    with _bottom_container:
         user_input = st.chat_input(
             f"{active_chat_model_label} ile BIST şirketlerini, bilançoları veya DuPont rasyolarını analiz edin..."
         )
@@ -1727,11 +1205,11 @@ elif active_module == "AI Analist Terminali":
                             comp_badge = get_company_badge(src.get("company", ""))
                             kap_lnk = src.get("kap_url", "")
                             kap_html = (
-                                f' &nbsp;<a href="{kap_lnk}" target="_blank" style="color:#D68C45; text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
+                                f' &nbsp;<a href="{kap_lnk}" target="_blank" style="color:var(--wada-accent-hi); text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
                                 if kap_lnk else ""
                             )
                             meta_bits = [b for b in (src.get("period"), src.get("accounting_standard"), src.get("monetary_unit")) if b]
-                            meta_tag = f" | <span style='color:#9B968D; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
+                            meta_tag = f" | <span style='color:var(--wada-text-muted); font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge}{kap_html}
@@ -1747,13 +1225,13 @@ elif active_module == "AI Analist Terminali":
                             l_detail = l_src.get("detail", "")
                             l_url = l_src.get("url", "")
                             link_html = (
-                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:#D68C45; text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
+                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:var(--wada-accent-hi); text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
                                 if l_url else ""
                             )
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>{l_badge}</strong> &nbsp;|&nbsp; <strong>{l_title}</strong>{link_html}
-                                <br><span style="color:#CFCAC0; font-size:0.84rem;">{l_detail}</span>
+                                <br><span style="color:var(--wada-text-sec); font-size:0.84rem;">{l_detail}</span>
                                 </div>""",
                                 unsafe_allow_html=True
                             )
@@ -1912,18 +1390,18 @@ elif active_module == "AI Analist Terminali":
 
                 if captured_guard and captured_guard.get("status_badge"):
                     guard_badge_text = captured_guard["status_badge"]
-                    guard_color = "#A3C586" if captured_guard.get("is_safe", True) else "#E0B36B"
+                    guard_color = "var(--wada-pos)" if captured_guard.get("is_safe", True) else "var(--wada-warn)"
                     st.markdown(f"""
-                    <div style="margin-top: 10px; margin-bottom: 4px; padding: 5px 12px; background: rgba(127, 166, 101, 0.08); border: 1px solid rgba(52, 211, 153, 0.25); border-radius: 6px; font-size: 0.80rem; color: {guard_color}; display: inline-flex; align-items: center; gap: 8px;">
+                    <div style="margin-top: 10px; margin-bottom: 4px; padding: 5px 12px; background: rgba(95, 168, 133, 0.10); border: 1px solid var(--wada-pos); border-radius: 6px; font-size: 0.80rem; color: {guard_color}; display: inline-flex; align-items: center; gap: 8px;">
                         <span>{guard_badge_text}</span>
                     </div>
                     """, unsafe_allow_html=True)
 
                 detected_or_active_ticker = captured_tickers[0] if captured_tickers else active_ticker
                 st.markdown(f"""
-                <div style="margin-top: 14px; padding: 10px 16px; background: #182017; border-radius: 8px; border: 1px solid #2D392A; display: inline-flex; align-items: center; gap: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);">
-                    <span style="font-size: 0.85rem; color: #E5E0D7;"><strong>{detected_or_active_ticker}</strong> hissesinin teknik model tahminlerini görmek ister misiniz?</span>
-                    <a href="{FORECASTER_BASE_URL}/?ticker={detected_or_active_ticker}" target="_blank" style="background: linear-gradient(135deg, #BB7125, #9A5A1C); color: white; font-size: 0.78rem; font-weight: 600; padding: 5px 12px; border-radius: 6px; text-decoration: none; border: 1px solid rgba(187, 113, 37, 0.35); box-shadow: 0 2px 6px rgba(187, 113, 37,0.3);">BIST-Trend-Forecaster'a Git ↗</a>
+                <div style="margin-top: 14px; padding: 10px 16px; background: var(--wada-surface); border-radius: 8px; border: 1px solid var(--wada-border); display: inline-flex; align-items: center; gap: 12px;">
+                    <span style="font-size: 0.85rem; color: var(--wada-text-sec);"><strong>{detected_or_active_ticker}</strong> hissesinin teknik model tahminlerini görmek ister misiniz?</span>
+                    <a href="{FORECASTER_BASE_URL}/?ticker={detected_or_active_ticker}" target="_blank" style="background: var(--wada-accent); color: var(--wada-on-accent); font-size: 0.78rem; font-weight: 600; padding: 5px 12px; border-radius: 6px; text-decoration: none; border: 1px solid var(--wada-accent-hi);">BIST-Trend-Forecaster'a Git ↗</a>
                 </div>
                 """, unsafe_allow_html=True)
 
@@ -1960,11 +1438,11 @@ elif active_module == "AI Analist Terminali":
 
                             comp_badge = get_company_badge(comp)
                             kap_html = (
-                                f' &nbsp;<a href="{kap_url}" target="_blank" style="color:#D68C45; text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
+                                f' &nbsp;<a href="{kap_url}" target="_blank" style="color:var(--wada-accent-hi); text-decoration:none; font-weight:600;">[Resmi KAP PDF ↗]</a>'
                                 if kap_url else ""
                             )
                             meta_bits = [b for b in (period, std, unit) if b]
-                            meta_tag = f" | <span style='color:#9B968D; font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
+                            meta_tag = f" | <span style='color:var(--wada-text-muted); font-size:0.78rem;'>{' · '.join(meta_bits)}</span>" if meta_bits else ""
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>PDF Kaynak {s_idx+1}:</strong> {comp_badge}{kap_html}
@@ -1980,13 +1458,13 @@ elif active_module == "AI Analist Terminali":
                             l_detail = l_src.get("detail", "")
                             l_url = l_src.get("url", "")
                             link_html = (
-                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:#D68C45; text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
+                                f' &nbsp;·&nbsp; <a href="{l_url}" target="_blank" style="color:var(--wada-accent-hi); text-decoration:none; font-weight:600;">Kaynağa Git ↗</a>'
                                 if l_url else ""
                             )
                             st.markdown(
                                 f"""<div class="source-box">
                                 <strong>{l_badge}</strong> &nbsp;|&nbsp; <strong>{l_title}</strong>{link_html}
-                                <br><span style="color:#CFCAC0; font-size:0.84rem;">{l_detail}</span>
+                                <br><span style="color:var(--wada-text-sec); font-size:0.84rem;">{l_detail}</span>
                                 </div>""",
                                 unsafe_allow_html=True
                             )
@@ -2089,8 +1567,8 @@ elif active_module == "Fiyat & Mum Grafiği":
     macro_snap = get_cached_macro_snapshot()
     st.markdown(
         f"""
-        <div style="background:#182017; border:1px solid #2D392A; border-radius:8px; padding:8px 14px; margin-bottom:10px;
-            display:flex; flex-wrap:wrap; gap:18px; font-size:0.78rem; color:#CFCAC0;">
+        <div style="background:var(--wada-surface); border:1px solid var(--wada-border); border-radius:8px; padding:8px 14px; margin-bottom:10px;
+            display:flex; flex-wrap:wrap; gap:18px; font-size:0.78rem; color:var(--wada-text-sec);">
             <span><b>Makro ({macro_snap.get('source', 'TCMB')}):</b></span>
             <span>USD/TRY: <b>{macro_snap['usd_try']:.2f}</b> (1Y: %{macro_snap['usd_try_1y_change_pct']:+.1f})</span>
             <span>Yıllık TÜFE: <b>%{macro_snap['cpi_annual_pct']:.1f}</b></span>
@@ -2147,14 +1625,14 @@ elif active_module == "Fiyat & Mum Grafiği":
         with bar_left:
             st.markdown(
                 f"""
-                <div style="background:#161C15; border:1px solid #2D392A; border-left:4px solid #D68C45;
+                <div style="background:var(--wada-surface); border:1px solid var(--wada-border); border-left:4px solid var(--wada-accent-hi);
                     border-radius:10px; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
                     <div>
-                        <span style="font-size:1.05rem; font-weight:800; color:#F2EFE9;">{chart_ticker}</span>
-                        <span style="font-size:0.86rem; color:#CFCAC0; margin-left:8px;">{_comp_name}</span>
+                        <span style="font-size:1.05rem; font-weight:800; color:var(--wada-text);">{chart_ticker}</span>
+                        <span style="font-size:0.86rem; color:var(--wada-text-sec); margin-left:8px;">{_comp_name}</span>
                     </div>
-                    <span style="font-size:0.74rem; font-weight:700; color:#D68C45; background:rgba(187,113,37,0.16);
-                        border:1px solid rgba(187,113,37,0.45); padding:2px 10px; border-radius:999px; white-space:nowrap;">
+                    <span style="font-size:0.74rem; font-weight:700; color:var(--wada-accent-hi); background:var(--wada-accent-bg);
+                        border:1px solid var(--wada-accent-border); padding:2px 10px; border-radius:999px; white-space:nowrap;">
                         {_comp_sector}
                     </span>
                 </div>
@@ -2322,18 +1800,18 @@ elif active_module == "Fiyat & Mum Grafiği":
         with col_dp1:
             z_mod_lbl = html_lib.escape(str(altman_res.get("model_variant") or "Altman Z-Skoru"))
             st.markdown(f"""
-            <div style="background: #161C15; border: 1px solid #2D392A; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
+            <div style="background: var(--wada-surface); border: 1px solid var(--wada-border); border-radius: 10px; padding: 16px; margin-bottom: 12px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
-                    <span style="font-weight: 700; color: #F2EFE9; font-size: 0.94rem;">{z_mod_lbl}</span>
+                    <span style="font-weight: 700; color: var(--wada-text); font-size: 0.94rem;">{z_mod_lbl}</span>
                     {altman_res['badge_html']}
                 </div>
                 <div style="font-size: 1.75rem; font-weight: 800; color: {altman_res['zone_color']}; margin: 6px 0;">
                     Skor = {altman_res['z_score']:.2f}
                 </div>
-                <p style="font-size: 0.82rem; color: #CFCAC0; margin-bottom: 12px; line-height: 1.5;">
+                <p style="font-size: 0.82rem; color: var(--wada-text-sec); margin-bottom: 12px; line-height: 1.5;">
                     {altman_res['interpretation']}
                 </p>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.78rem; color: #9B968D; background: #111611; padding: 10px; border-radius: 8px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.78rem; color: var(--wada-text-muted); background: var(--wada-elevated); padding: 10px; border-radius: 8px;">
                     <div><b>X1 Likidite:</b> {altman_res['components']['Likidite (X1)']:.2f}</div>
                     <div><b>X2 Küm. Kâr:</b> {altman_res['components']['Kümülatif Kârlılık (X2)']:.2f}</div>
                     <div><b>X3 Faaliyet Get.:</b> {altman_res['components']['Faaliyet Getirisi (X3)']:.2f}</div>
@@ -2346,39 +1824,39 @@ elif active_module == "Fiyat & Mum Grafiği":
         with col_dp2:
             if trap_res["trap_count"] == 0:
                 traps_html = (
-                    "<div style='color:#7FA665; font-weight:700; font-size:0.86rem; margin-bottom:6px;'>"
+                    "<div style='color:var(--wada-pos); font-weight:700; font-size:0.86rem; margin-bottom:6px;'>"
                     "0 / 4 Tuzak — Temiz Bilanço Yapısı</div>"
-                    "<div style='font-size:0.81rem; color:#CFCAC0;'>Değer tuzağı, borç şişirmesi, likidite sıkışması veya "
+                    "<div style='font-size:0.81rem; color:var(--wada-text-sec);'>Değer tuzağı, borç şişirmesi, likidite sıkışması veya "
                     "TMS 29 faaliyet dışı parasal kâr tuzağı tespit edilmedi.</div>"
                 )
-                trap_border = "#7FA665"
+                trap_border = "var(--wada-pos)"
             else:
                 t_items = "".join(
-                    f"<li style='margin:4px 0;'><b style='color:#E08679;'>{html_lib.escape(t['title'])}:</b> {html_lib.escape(t['detail'])}</li>"
+                    f"<li style='margin:4px 0;'><b style='color:var(--wada-neg);'>{html_lib.escape(t['title'])}:</b> {html_lib.escape(t['detail'])}</li>"
                     for t in trap_res["traps"]
                 )
                 traps_html = (
-                    f"<div style='color:#E08679; font-weight:700; font-size:0.86rem; margin-bottom:4px;'>"
+                    f"<div style='color:var(--wada-neg); font-weight:700; font-size:0.86rem; margin-bottom:4px;'>"
                     f"{trap_res['trap_count']} Bilanço Uyarısı Tespit Edildi</div>"
-                    f"<ul style='margin:4px 0 6px 16px; padding:0; font-size:0.80rem; color:#CFCAC0;'>{t_items}</ul>"
+                    f"<ul style='margin:4px 0 6px 16px; padding:0; font-size:0.80rem; color:var(--wada-text-sec);'>{t_items}</ul>"
                 )
-                trap_border = "#C85A4A"
+                trap_border = "var(--wada-neg)"
 
             capex_html = (
-                f"<div style='margin-top:10px; padding:9px 11px; background:rgba(188,228,229,0.10); border-left:3px solid #BCE4E5; "
-                f"border-radius:6px; font-size:0.80rem; color:#E5E0D7;'>{html_lib.escape(trap_res['capex_note'])}</div>"
+                f"<div style='margin-top:10px; padding:9px 11px; background:var(--wada-sec-bg); border-left:3px solid var(--wada-sec); "
+                f"border-radius:6px; font-size:0.80rem; color:var(--wada-text);'>{html_lib.escape(trap_res['capex_note'])}</div>"
                 if trap_res["capex_expansion"] and trap_res["capex_note"]
                 else ""
             )
             st.markdown(
-                f"<div style='background:#161C15; border:1px solid #2D392A; border-top:3px solid {trap_border}; "
+                f"<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-top:3px solid {trap_border}; "
                 f"border-radius:10px; padding:16px; margin-bottom:12px;'>"
                 f"<div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>"
-                f"<span style='font-weight:700; color:#F2EFE9; font-size:0.94rem;'>4'lü Bilanço Tuzak & Yatırım (CAPEX) Radarı</span>"
+                f"<span style='font-weight:700; color:var(--wada-text); font-size:0.94rem;'>4'lü Bilanço Tuzak & Yatırım (CAPEX) Radarı</span>"
                 f"<span style='font-size:0.76rem; font-weight:800; color:{trap_res['verdict_color']};'>Puan: {trap_res['decision_score']:.0f}/100</span>"
                 f"</div>"
                 f"{traps_html}"
-                f"<div style='margin-top:8px; font-size:0.80rem; color:#9B968D;'><b>DuPont Kalite Teşhisi:</b> {html_lib.escape(dupont_res['quality_assessment'])}</div>"
+                f"<div style='margin-top:8px; font-size:0.80rem; color:var(--wada-text-muted);'><b>DuPont Kalite Teşhisi:</b> {html_lib.escape(dupont_res['quality_assessment'])}</div>"
                 f"{capex_html}</div>",
                 unsafe_allow_html=True,
             )
@@ -2399,14 +1877,14 @@ elif active_module == "Fiyat & Mum Grafiği":
                 else ""
             )
             kap_links_html = " · ".join(
-                f'<a href="{p["kap_url"]}" target="_blank" style="color:#D68C45; text-decoration:none;">{p["period_key"]} KAP ↗</a>'
+                f'<a href="{p["kap_url"]}" target="_blank" style="color:var(--wada-accent-hi); text-decoration:none;">{p["period_key"]} KAP ↗</a>'
                 for p in xray_data["periods"]
                 if p.get("kap_url")
             )
             ttm_note_txt = html_lib.escape(str(xray_data.get("ttm_status_note") or ""))
             st.markdown(
                 f"""
-                <div style="background:#161C15; border:1px solid #2D392A; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
+                <div style="background:var(--wada-surface); border:1px solid var(--wada-border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">
                     <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
                         <div>
                             <span style="background:{std_meta['bg']}; color:{std_meta['color']}; border:1px solid {std_meta['color']};
@@ -2415,12 +1893,12 @@ elif active_module == "Fiyat & Mum Grafiği":
                             </span>
                             {fx_badge_html}
                         </div>
-                        <div style="font-size:0.78rem; color:#9B968D;">Resmi Kaynaklar: {kap_links_html or 'KAP XBRL Arşivi'}</div>
+                        <div style="font-size:0.78rem; color:var(--wada-text-muted);">Resmi Kaynaklar: {kap_links_html or 'KAP XBRL Arşivi'}</div>
                     </div>
-                    <div style="font-size:0.80rem; color:#CFCAC0; margin-top:8px; line-height:1.45;">
+                    <div style="font-size:0.80rem; color:var(--wada-text-sec); margin-top:8px; line-height:1.45;">
                         {std_meta['note']}
                     </div>
-                    <div style="font-size:0.77rem; color:#BCE4E5; margin-top:6px;">
+                    <div style="font-size:0.77rem; color:var(--wada-sec); margin-top:6px;">
                         <b>TTM & Dönem Notu:</b> {ttm_note_txt}
                     </div>
                 </div>
@@ -2488,13 +1966,13 @@ elif active_module == "Fiyat & Mum Grafiği":
                 capex_sub = ""
                 _tr_sub = detect_financial_traps_and_capex(chart_ticker)
                 if _tr_sub["capex_expansion"] and _tr_sub["capex_note"]:
-                    capex_sub = f"<p style='font-size:0.81rem; color:#BCE4E5; margin-top:8px; margin-bottom:0;'><b>Yatırım & Özkaynak Notu:</b> {html_lib.escape(_tr_sub['capex_note'])}</p>"
+                    capex_sub = f"<p style='font-size:0.81rem; color:var(--wada-sec); margin-top:8px; margin-bottom:0;'><b>Yatırım & Özkaynak Notu:</b> {html_lib.escape(_tr_sub['capex_note'])}</p>"
                 st.markdown(f"""
-                <div style="background: #161C15; border-left: 4px solid {surprise_data['surprise_badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
-                    <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
+                <div style="background: var(--wada-surface); border-left: 4px solid {surprise_data['surprise_badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
+                    <div style="font-size: 0.95rem; font-weight: 700; color: var(--wada-text); margin-bottom: 8px;">
                         {surprise_data['surprise_category']}
                     </div>
-                    <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 0;">
+                    <p style="font-size: 0.85rem; color: var(--wada-text-sec); line-height: 1.5; margin-bottom: 0;">
                         {surprise_data['analyst_takeaway']}
                     </p>
                     {capex_sub}
@@ -2539,14 +2017,14 @@ elif active_module == "Fiyat & Mum Grafiği":
 
         with col_text_d:
             st.markdown(f"""
-            <div style="background: #161C15; border-left: 4px solid {div_metrics['badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
-                <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
+            <div style="background: var(--wada-surface); border-left: 4px solid {div_metrics['badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
+                <div style="font-size: 0.95rem; font-weight: 700; color: var(--wada-text); margin-bottom: 8px;">
                     {div_metrics['category']}
                 </div>
-                <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 10px;">
+                <p style="font-size: 0.85rem; color: var(--wada-text-sec); line-height: 1.5; margin-bottom: 10px;">
                     {div_metrics['takeaway']}
                 </p>
-                <div style="font-size: 0.78rem; color: #9B968D;">
+                <div style="font-size: 0.78rem; color: var(--wada-text-muted);">
                     ● Düzenli Temettü Geçmişi: <b>{div_metrics['consecutive_years']} Yıl</b><br>
                     ● Sermaye Koruma Puanı: <b>{div_metrics['dividend_safety_score']:.0f} Puan</b>
                 </div>
@@ -3007,7 +2485,7 @@ elif active_module == "Portföy Risk Simülatörü":
 
                     sec_cnt = len(res_port['sector_distribution'])
                     st.markdown(f"""
-                    <div style="background: #161C15; border-left: 4px solid #D68C45; padding: 12px 16px; border-radius: 6px; margin-top: 10px; font-size: 0.85rem; color: #CFCAC0;">
+                    <div style="background: var(--wada-surface); border-left: 4px solid var(--wada-accent-hi); padding: 12px 16px; border-radius: 6px; margin-top: 10px; font-size: 0.85rem; color: var(--wada-text-sec);">
                         <b>Analist Strateji Notu:</b> Portföyünüz {sec_cnt} farklı sektöre dağılmış olup genel temel sağlık skoru 100 üzerinden <b>{comp_score:.1f}</b> seviyesindedir. Ağırlıklı piyasa duygu derecesi <b>{res_port.get('port_sentiment_label', 'Dengeli')}</b> ({res_port['weighted_sentiment']:+.2f}) olarak ölçülmüştür. Kelly optimizasyonuna göre yüksek sağlık puanına sahip hisselere sermaye kaydırılması riski minimize eder.
                     </div>
                     """, unsafe_allow_html=True)
@@ -3060,7 +2538,7 @@ elif active_module == "Portföy Risk Simülatörü":
                                 st.error(f"AI Portföy Doktoru yanıt üretemedi: {_doc_exc}")
                     if st.session_state.get("ai_portfolio_doctor_report"):
                         st.markdown(
-                            f"""<div style="background:#161C15; border:1px solid #2D392A; border-left:4px solid #7FA665; border-radius:10px; padding:16px 18px; margin-top:8px;">
+                            f"""<div style="background:var(--wada-surface); border:1px solid var(--wada-border); border-left:4px solid var(--wada-pos); border-radius:10px; padding:16px 18px; margin-top:8px;">
                             {st.session_state["ai_portfolio_doctor_report"]}
                             </div>""",
                             unsafe_allow_html=True,
@@ -3125,10 +2603,10 @@ elif active_module == "İzleme Listesi & Not Defteri":
                     sec_n = info.get("sector", "Genel")
 
                     st.markdown(f"""
-                    <div style="background:#182017; border:1px solid #2D392A; border-radius:10px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+                    <div style="background:var(--wada-surface); border:1px solid var(--wada-border); border-radius:10px; padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
                         <div>
-                            <div style="font-weight:700; color:#D68C45; font-size:1.05rem;">{sym} <span style="font-size:0.78rem; color:#9B968D; font-weight:normal;">({sec_n})</span></div>
-                            <div style="font-size:0.84rem; color:#E5E0D7;">{comp_n}</div>
+                            <div style="font-weight:700; color:var(--wada-accent-hi); font-size:1.05rem;">{sym} <span style="font-size:0.78rem; color:var(--wada-text-muted); font-weight:normal;">({sec_n})</span></div>
+                            <div style="font-size:0.84rem; color:var(--wada-text-sec);">{comp_n}</div>
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
@@ -3166,13 +2644,13 @@ elif active_module == "İzleme Listesi & Not Defteri":
             if saved_notes_list:
                 for n in saved_notes_list:
                     st.markdown(f"""
-                    <div style="background: #111611; border: 1px solid #2D392A; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
+                    <div style="background: var(--wada-surface); border: 1px solid var(--wada-border); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <span style="font-weight: 700; color: #D68C45; font-size: 0.92rem;">{n.get('ticker', 'GENEL')}</span>
-                            <span style="font-size: 0.74rem; color: #7D7870;">{n.get('created_at', '')}</span>
+                            <span style="font-weight: 700; color: var(--wada-accent-hi); font-size: 0.92rem;">{n.get('ticker', 'GENEL')}</span>
+                            <span style="font-size: 0.74rem; color: var(--wada-text-muted);">{n.get('created_at', '')}</span>
                         </div>
-                        <div style="font-weight: 600; font-size: 0.88rem; color: #F2EFE9; margin-bottom: 6px;">{n.get('title', '')}</div>
-                        <div style="font-size: 0.82rem; color: #CFCAC0; line-height: 1.5; white-space: pre-wrap;">{n.get('content', '')}</div>
+                        <div style="font-weight: 600; font-size: 0.88rem; color: var(--wada-text); margin-bottom: 6px;">{n.get('title', '')}</div>
+                        <div style="font-size: 0.82rem; color: var(--wada-text-sec); line-height: 1.5; white-space: pre-wrap;">{n.get('content', '')}</div>
                     </div>
                     """, unsafe_allow_html=True)
                     if st.button("Notu Sil", key=f"screen_del_note_{n.get('id')}", use_container_width=True):
@@ -3199,15 +2677,15 @@ elif active_module == "İzleme Listesi & Not Defteri":
             else "Yapılandırma Bekliyor — GitHub Secrets / <code>.env</code> içine <code>TELEGRAM_BOT_TOKEN</code> ve <code>TELEGRAM_CHAT_ID</code> ekleyin"
         )
         sync_note_html = (
-            "Ortak Bulut Senkronu: <b style='color:#A3C586;'>Upstash Redis Aktif</b> — buradan eklediğiniz kurallar 7/24 GitHub Actions botuna anında yansır."
+            "Ortak Bulut Senkronu: <b style='color:var(--wada-pos);'>Upstash Redis Aktif</b> — buradan eklediğiniz kurallar 7/24 GitHub Actions botuna anında yansır."
             if cloud_sync_on
             else "Bulut Senkronu Kapalı (yerel disk): 7/24 GitHub Actions botuyla canlı senkron için <code>UPSTASH_REDIS_REST_URL</code> &amp; <code>UPSTASH_REDIS_REST_TOKEN</code> tanımlayın veya aşağıdan yedeği indirip saklayın."
         )
         tg_card_html = (
-            "<div style='background:#182017; border:1px solid #2D392A; border-left:3px solid #D68C45; border-radius:10px; padding:12px 16px; margin-bottom:12px;'>"
-            f"<div style='font-size:0.86rem; color:#F2EFE9;'><b>Telegram Bot Durumu:</b> {tg_status_html}</div>"
-            "<div style='font-size:0.78rem; color:#9B968D; margin-top:4px;'>GitHub Actions (<code>.github/workflows/kap_price_alert_bot.yml</code>) BIST seans saatlerinde (Pzt–Cum 09:00–19:00 TR) her 30 dakikada bir ücretsiz ve 7/24 tarama yapar.</div>"
-            f"<div style='font-size:0.76rem; color:#CFCAC0; margin-top:5px;'>{sync_note_html}</div>"
+            "<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-left:3px solid var(--wada-accent-hi); border-radius:10px; padding:12px 16px; margin-bottom:12px;'>"
+            f"<div style='font-size:0.86rem; color:var(--wada-text);'><b>Telegram Bot Durumu:</b> {tg_status_html}</div>"
+            "<div style='font-size:0.78rem; color:var(--wada-text-muted); margin-top:4px;'>GitHub Actions (<code>.github/workflows/kap_price_alert_bot.yml</code>) BIST seans saatlerinde (Pzt–Cum 09:00–19:00 TR) her 30 dakikada bir ücretsiz ve 7/24 tarama yapar.</div>"
+            f"<div style='font-size:0.76rem; color:var(--wada-text-sec); margin-top:5px;'>{sync_note_html}</div>"
             "</div>"
         )
         st.markdown(tg_card_html, unsafe_allow_html=True)
@@ -3375,24 +2853,24 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
                 rationale_txt = f"Birleşik skor ({blended_sc:.1f}/100) yeni alım eşiğinin (60/100) altında; mevcut pozisyon izlenmeli, yeni alım için ek katalizör beklenmelidir (Kelly: %0.0)."
 
             unified_card_html = (
-                "<div style='background:linear-gradient(145deg, #182017 0%, #253122 100%); border:1px solid rgba(187,113,37,0.38); border-radius:12px; padding:18px; margin-bottom:14px; box-shadow:0 4px 14px rgba(0,0,0,0.4);'>"
+                "<div style='background:linear-gradient(145deg, var(--wada-surface) 0%, var(--wada-elevated) 100%); border:1px solid var(--wada-accent-border); border-radius:12px; padding:18px; margin-bottom:14px;'>"
                 "<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;'>"
-                f"<span style='font-size:1.08rem; font-weight:700; color:#F2EFE9;'>{html_lib.escape(active_ticker)} Hibrit Karar Sinyali</span>"
-                f"<span style='background:rgba(187,113,37,0.15); color:{decision_color}; border:1px solid {decision_color}; padding:4px 12px; border-radius:9999px; font-weight:700; font-size:0.83rem; white-space:nowrap;'>{html_lib.escape(dec)}</span>"
+                f"<span style='font-size:1.08rem; font-weight:700; color:var(--wada-text);'>{html_lib.escape(active_ticker)} Hibrit Karar Sinyali</span>"
+                f"<span style='background:var(--wada-accent-bg); color:{decision_color}; border:1px solid {decision_color}; padding:4px 12px; border-radius:9999px; font-weight:700; font-size:0.83rem; white-space:nowrap;'>{html_lib.escape(dec)}</span>"
                 "</div>"
                 "<div style='display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; font-size:0.86rem;'>"
-                "<div style='background:rgba(26,34,25,0.65); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;'>"
-                f"<span style='color:#9B968D;'>Temel Analiz Skoru:</span><br><strong style='color:#D68C45; font-size:1.02rem;'>{fund_sc:.1f} / 100</strong></div>"
-                "<div style='background:rgba(26,34,25,0.65); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;'>"
-                f"<span style='color:#9B968D;'>Canlı Teknik Yön:</span><br><strong style='color:#A3C586; font-size:1.02rem;'>{html_lib.escape(trend_short)}</strong></div>"
-                "<div style='background:rgba(26,34,25,0.65); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;'>"
-                f"<span style='color:#9B968D;'>Birleşik Karar Skoru:</span><br><strong style='color:#F2EFE9; font-size:1.02rem;'>{blended_sc:.1f} / 100</strong></div>"
-                "<div style='background:rgba(26,34,25,0.65); padding:8px 12px; border-radius:8px; border:1px solid #2D392A;'>"
-                f"<span style='color:#9B968D;'>Kelly Tahsisi (Çeyrek-Kelly):</span><br><strong style='color:#D49B4B; font-size:1.02rem;'>%{kelly_v:.1f} Portföy</strong></div>"
+                "<div style='background:var(--wada-bg); padding:8px 12px; border-radius:8px; border:1px solid var(--wada-border);'>"
+                f"<span style='color:var(--wada-text-muted);'>Temel Analiz Skoru:</span><br><strong style='color:var(--wada-accent-hi); font-size:1.02rem;'>{fund_sc:.1f} / 100</strong></div>"
+                "<div style='background:var(--wada-bg); padding:8px 12px; border-radius:8px; border:1px solid var(--wada-border);'>"
+                f"<span style='color:var(--wada-text-muted);'>Canlı Teknik Yön:</span><br><strong style='color:var(--wada-pos); font-size:1.02rem;'>{html_lib.escape(trend_short)}</strong></div>"
+                "<div style='background:var(--wada-bg); padding:8px 12px; border-radius:8px; border:1px solid var(--wada-border);'>"
+                f"<span style='color:var(--wada-text-muted);'>Birleşik Karar Skoru:</span><br><strong style='color:var(--wada-text); font-size:1.02rem;'>{blended_sc:.1f} / 100</strong></div>"
+                "<div style='background:var(--wada-bg); padding:8px 12px; border-radius:8px; border:1px solid var(--wada-border);'>"
+                f"<span style='color:var(--wada-text-muted);'>Kelly Tahsisi (Çeyrek-Kelly):</span><br><strong style='color:var(--wada-warn); font-size:1.02rem;'>%{kelly_v:.1f} Portföy</strong></div>"
                 "</div>"
-                f"<div style='font-size:0.82rem; color:#CFCAC0; line-height:1.45; margin-bottom:8px;'>{html_lib.escape(rationale_txt)}</div>"
-                f"<div style='font-size:0.75rem; color:#9B968D; margin-bottom:14px;'><b>30G Beklenti:</b> %{exp_30d:+.1f} · {html_lib.escape(fc_sig['technical_notes'])} · <i>{html_lib.escape(fc_sig['source'])}</i></div>"
-                f"<a href='{FORECASTER_BASE_URL}/?ticker={active_ticker}' target='_blank' style='display:block; text-align:center; background:linear-gradient(135deg, #BB7125, #9A5A1C); color:white; padding:10px 14px; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.88rem; box-shadow:0 2px 8px rgba(187,113,37,0.4);'>BIST-Trend-Forecaster'da Teknik Modeli İncele ↗</a>"
+                f"<div style='font-size:0.82rem; color:var(--wada-text-sec); line-height:1.45; margin-bottom:8px;'>{html_lib.escape(rationale_txt)}</div>"
+                f"<div style='font-size:0.75rem; color:var(--wada-text-muted); margin-bottom:14px;'><b>30G Beklenti:</b> %{exp_30d:+.1f} · {html_lib.escape(fc_sig['technical_notes'])} · <i>{html_lib.escape(fc_sig['source'])}</i></div>"
+                f"<a href='{FORECASTER_BASE_URL}/?ticker={active_ticker}' target='_blank' style='display:block; text-align:center; background:var(--wada-accent); color:var(--wada-on-accent); padding:10px 14px; border-radius:8px; text-decoration:none; font-weight:600; font-size:0.88rem; border:1px solid var(--wada-accent-hi);'>BIST-Trend-Forecaster'da Teknik Modeli İncele ↗</a>"
                 "</div>"
             )
             st.markdown(unified_card_html, unsafe_allow_html=True)

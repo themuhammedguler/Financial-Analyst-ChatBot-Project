@@ -133,15 +133,15 @@ def calculate_dividend_metrics(ticker: str) -> Dict[str, Any]:
 
         if score >= 75.0 and yield_pct >= 5.0:
             category = "BIST Temettü Aristokratı / Güçlü Nakit"
-            badge_color = "#7FA665"
+            badge_color = "#5FA885"
             takeaway = "Şirket yüksek serbest nakit akışı yaratmakta ve kâr payı dağıtımını borçlanmadan, kendi nakdiyle finanse etmektedir."
         elif score >= 55.0:
             category = "Güvenli & Dengeli Temettü"
-            badge_color = "#D68C45"
+            badge_color = "#DF9E5B"
             takeaway = "Temettü ödeme gücü tatmin edici düzeydedir. Nakit akışı dağıtılan kâr payını karşılayabilecek kapasitededir."
         else:
             category = "Riskli / Sürdürülebilirlik Takip Edilmeli"
-            badge_color = "#D49B4B"
+            badge_color = "#D9A44E"
             takeaway = "Dağıtma oranı yüksek veya serbest nakit akışı dalgalıdır; gelecekte temettü kesintisi riski mevcuttur."
 
     # Resmi KAP Kâr Payı Dağıtım / Temettü bildirimlerini ekle (çevrimdışı/cache dostu)
@@ -194,7 +194,7 @@ def create_dividend_chart(metrics: Dict[str, Any], ticker: str) -> go.Figure:
         f"%{metrics.get('fcf_margin_pct', 0.0):.1f}"
     ]
 
-    colors = ["#7FA665", "#D68C45", "#D49B4B", "#B59392"]
+    colors = ["#5FA885", "#DF9E5B", "#D9A44E", "#B89B96"]
 
     max_v = max(values) if values else 100.0
     fig = go.Figure(
@@ -204,22 +204,22 @@ def create_dividend_chart(metrics: Dict[str, Any], ticker: str) -> go.Figure:
             text=texts,
             textposition="outside",
             cliponaxis=False,
-            marker=dict(color=colors, line=dict(color="#161C15", width=1.5)),
-            textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif")
+            marker=dict(color=colors, line=dict(color="#151B28", width=1.5)),
+            textfont=dict(color="#F3EFE6", size=11, family="Inter, sans-serif")
         )
     )
 
     fig.update_layout(
         title=dict(
             text=f"<b>{ticker}</b> Temettü & Nakit Akış Karnesi",
-            font=dict(size=13, color="#F2EFE9")
+            font=dict(size=13, color="#F3EFE6")
         ),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#161C15",
+        paper_bgcolor="#111622",
+        plot_bgcolor="#151B28",
         margin=dict(l=20, r=20, t=48, b=24),
         height=280,
         dragmode=False,
-        xaxis=dict(fixedrange=True, tickfont=dict(color="#CFCAC0", size=10)),
-        yaxis=dict(fixedrange=True, range=[0, max(10.0, max_v * 1.28)], showgrid=True, gridcolor="rgba(37, 49, 34, 0.4)", showticklabels=False)
+        xaxis=dict(fixedrange=True, tickfont=dict(color="#D0CCC2", size=10)),
+        yaxis=dict(fixedrange=True, range=[0, max(10.0, max_v * 1.28)], showgrid=True, gridcolor="rgba(34, 43, 61, 0.4)", showticklabels=False)
     )
     return fig

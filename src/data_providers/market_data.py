@@ -258,6 +258,9 @@ def create_candlestick_chart(
     Fiyat mumları, hareketli ortalamalar, işlem hacmi ve isteğe bağlı sıfır-taşmalı
     hover-only KAP olay pinlerini içeren interaktif Plotly grafiği üretir.
     """
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal = get_active_palette()
     fig = make_subplots(
         rows=2,
         cols=1,
@@ -267,7 +270,7 @@ def create_candlestick_chart(
         specs=[[{"secondary_y": False}], [{"secondary_y": False}]]
     )
 
-    # 1. Mum Grafiği (Candlestick)
+    # 1. Mum Grafiği (Candlestick — Sanzo Wada Jasper Green & Pompeian Red)
     fig.add_trace(
         go.Candlestick(
             x=df.index,
@@ -276,10 +279,10 @@ def create_candlestick_chart(
             low=df["Low"],
             close=df["Close"],
             name="Fiyat",
-            increasing_line_color="#7FA665",  # Zümrüt Yeşili
-            increasing_fillcolor="#7FA665",
-            decreasing_line_color="#C85A4A",  # Kırmızı
-            decreasing_fillcolor="#C85A4A",
+            increasing_line_color=pal["semantic_pos"],
+            increasing_fillcolor=pal["semantic_pos"],
+            decreasing_line_color=pal["semantic_neg"],
+            decreasing_fillcolor=pal["semantic_neg"],
         ),
         row=1, col=1
     )
@@ -290,7 +293,7 @@ def create_candlestick_chart(
             go.Scatter(
                 x=df.index, y=df["SMA20"],
                 mode="lines", name="SMA 20",
-                line=dict(color="#D68C45", width=1.4)  # Camgöbeği
+                line=dict(color=pal["accent_hover"], width=1.5)
             ),
             row=1, col=1
         )
@@ -299,7 +302,7 @@ def create_candlestick_chart(
             go.Scatter(
                 x=df.index, y=df["SMA50"],
                 mode="lines", name="SMA 50",
-                line=dict(color="#D49B4B", width=1.6)  # Kehribar
+                line=dict(color=pal["accent_secondary"], width=1.6)
             ),
             row=1, col=1
         )
@@ -308,7 +311,7 @@ def create_candlestick_chart(
             go.Scatter(
                 x=df.index, y=df["SMA200"],
                 mode="lines", name="SMA 200 (Ana Trend)",
-                line=dict(color="#B59392", width=1.8, dash="dot")  # Mor
+                line=dict(color=pal["accent_tertiary"], width=1.9, dash="dot")
             ),
             row=1, col=1
         )
@@ -339,7 +342,7 @@ def create_candlestick_chart(
             y_pin = base_high * (1.018 + 0.016 * stack_i)
 
             sent = str(ev.get("sentiment") or ev.get("Etki") or "Nötr").lower()
-            p_col = "#7FA665" if "pozitif" in sent else ("#D96B52" if "negatif" in sent else "#D68C45")
+            p_col = pal["semantic_pos"] if "pozitif" in sent else (pal["semantic_neg"] if "negatif" in sent else pal["accent_hover"])
             cat_s = str(ev.get("category") or ev.get("Kategori") or "KAP")
             sum_s = str(ev.get("summary") or ev.get("Başlık") or ev.get("title") or "KAP Bildirimi").strip()
             if len(sum_s) > 95:
@@ -368,7 +371,7 @@ def create_candlestick_chart(
                         symbol="diamond",
                         size=9,
                         color=pin_colors,
-                        line=dict(color="#F2EFE9", width=1.1),
+                        line=dict(color=pal["text_primary"], width=1.1),
                     ),
                     text=pin_hovers,
                     hovertemplate="%{text}<extra></extra>",
@@ -378,7 +381,7 @@ def create_candlestick_chart(
 
     # 3. İşlem Hacmi (Volume)
     colors = [
-        "#7FA665" if c >= o else "#C85A4A"
+        pal["semantic_pos"] if c >= o else pal["semantic_neg"]
         for c, o in zip(df["Close"], df["Open"])
     ]
     fig.add_trace(
@@ -391,19 +394,18 @@ def create_candlestick_chart(
         row=2, col=1
     )
 
-    # Düzen ve Kurumsal Dark Tema (Başlık, Range Butonları, Alt Lejant ve Araç Çubuğu Sıfır Çakışma)
     fig.update_layout(
         title=dict(
             text=f"<b>{company_name} ({ticker})</b> Fiyat & Hacim Grafiği",
-            font=dict(size=15, color="#F2EFE9", family="Inter, sans-serif"),
+            font=dict(size=15, color=pal["text_primary"], family="Inter, sans-serif"),
             x=0.01,
             xanchor="left",
             y=0.98,
             yanchor="top",
         ),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#161C15",
-        font=dict(color="#9B968D"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor=pal["plot_bg"],
+        font=dict(color=pal["text_muted"]),
         dragmode="pan",
         showlegend=True,
         legend=dict(
@@ -412,15 +414,15 @@ def create_candlestick_chart(
             y=-0.14,
             xanchor="center",
             x=0.5,
-            bgcolor="rgba(13, 20, 34, 0.85)",
-            bordercolor="#2D392A",
+            bgcolor="rgba(0,0,0,0)",
+            bordercolor=pal["border_subtle"],
             borderwidth=1,
-            font=dict(size=11, color="#CFCAC0"),
+            font=dict(size=11, color=pal["text_primary"]),
         ),
         margin=dict(l=45, r=55, t=105, b=72),
         height=560,
         xaxis=dict(
-            gridcolor="rgba(37, 49, 34, 0.6)",
+            gridcolor=pal["grid_color"],
             showgrid=True,
             rangeslider=dict(visible=False),
             rangeselector=dict(
@@ -435,24 +437,24 @@ def create_candlestick_chart(
                     dict(count=1, label="1 Yıl", step="year", stepmode="backward"),
                     dict(step="all", label="Tümü")
                 ],
-                bgcolor="#2D392A",
-                activecolor="#BB7125",
-                font=dict(color="#F2EFE9", size=10.5)
+                bgcolor=pal["bg_elevated"],
+                activecolor=pal["accent_primary"],
+                font=dict(color=pal["text_primary"], size=10.5)
             )
         ),
         xaxis2=dict(
-            gridcolor="rgba(37, 49, 34, 0.6)",
+            gridcolor=pal["grid_color"],
             showgrid=True
         ),
         yaxis=dict(
             title="Fiyat (TL)",
-            gridcolor="rgba(37, 49, 34, 0.6)",
+            gridcolor=pal["grid_color"],
             showgrid=True,
             side="right"
         ),
         yaxis2=dict(
             title="Hacim",
-            gridcolor="rgba(37, 49, 34, 0.3)",
+            gridcolor=pal["grid_color"],
             showgrid=True,
             side="right"
         ),
@@ -464,4 +466,4 @@ def create_candlestick_chart(
         pad_low = (y_max - y_min) * 0.04 if y_max > y_min else y_min * 0.02
         fig.update_yaxes(range=[max(0.0, y_min - pad_low), y_max * 1.07], row=1, col=1)
 
-    return fig
+    return apply_wada_plotly_theme(fig, pal)

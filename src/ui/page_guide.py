@@ -76,7 +76,7 @@ PAGE_GUIDES: Dict[str, List[Tuple[str, str]]] = {
 
 _BULB_SVG = (
     "<svg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' "
-    "fill='none' stroke='#D68C45' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round' "
+    "fill='none' stroke='currentColor' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round' "
     "style='vertical-align:-2px; margin-right:5px;'>"
     "<path d='M9 18h6'/><path d='M10 22h4'/>"
     "<path d='M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V18h6v-1.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z'/>"
@@ -121,16 +121,16 @@ def render_page_header_with_guide(
             st.markdown(
                 f"<div style='min-width:290px;'>"
                 f"<div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;'>"
-                f"<span style='font-size:0.76rem; font-weight:700; color:#D68C45; text-transform:uppercase; letter-spacing:0.05em;'>"
+                f"<span style='font-size:0.76rem; font-weight:700; color:var(--wada-accent-hi); text-transform:uppercase; letter-spacing:0.05em;'>"
                 f"{_BULB_SVG}Sayfa Rehberi</span>"
-                f"<span style='font-size:0.75rem; font-weight:700; color:#BCE4E5; background:#1A2219; border:1px solid #2D392A; "
+                f"<span style='font-size:0.75rem; font-weight:700; color:var(--wada-sec); background:var(--wada-elevated); border:1px solid var(--wada-border); "
                 f"padding:2px 8px; border-radius:999px;'>{idx + 1} / {total}</span>"
                 f"</div>"
-                f"<div style='height:4px; background:#1E271D; border-radius:999px; overflow:hidden; margin-bottom:10px;'>"
-                f"<div style='width:{pct}%; height:100%; background:linear-gradient(90deg,#BB7125,#7FA665);'></div>"
+                f"<div style='height:4px; background:var(--wada-elevated); border-radius:999px; overflow:hidden; margin-bottom:10px;'>"
+                f"<div style='width:{pct}%; height:100%; background:linear-gradient(90deg,var(--wada-accent),var(--wada-pos));'></div>"
                 f"</div>"
-                f"<div style='font-size:0.92rem; font-weight:700; color:#F2EFE9; margin-bottom:6px;'>{html_lib.escape(step_title)}</div>"
-                f"<div style='font-size:0.83rem; color:#CFCAC0; line-height:1.52; margin-bottom:10px;'>{html_lib.escape(step_body)}</div>"
+                f"<div style='font-size:0.92rem; font-weight:700; color:var(--wada-text); margin-bottom:6px;'>{html_lib.escape(step_title)}</div>"
+                f"<div style='font-size:0.83rem; color:var(--wada-text-sec); line-height:1.52; margin-bottom:10px;'>{html_lib.escape(step_body)}</div>"
                 f"</div>",
                 unsafe_allow_html=True,
             )

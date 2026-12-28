@@ -83,7 +83,7 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
             if data["accounting_standard"] == "BDDK":
                 data["driver"] = "Bankacılık Kaldıraç & Net Faiz Marjı (BDDK)"
                 data["growth_quality_tag"] = "Bankacılık Regüle Kaldıraç Modeli (BDDK)"
-                data["growth_quality_color"] = "#BCE4E5"
+                data["growth_quality_color"] = "#88B3CE"
                 data["quality_assessment"] = (
                     f"BDDK standartlarına göre {data['kap_period']} resmi KAP verisi: "
                     f"Özkaynak kârlılığı %{data['roe_pct']:.1f}, aktif/özkaynak çarpanı {data['equity_multiplier']:.1f}x."
@@ -91,7 +91,7 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
             elif data["roe_pct"] < 0:
                 data["driver"] = "Negatif Kârlılık (Zarar Baskısı)"
                 data["growth_quality_tag"] = "Zarar / Negatif Özkaynak Getirisi"
-                data["growth_quality_color"] = "#C85A4A"
+                data["growth_quality_color"] = "#CF6056"
                 data["quality_assessment"] = (
                     f"Şirket {data['kap_period']} döneminde negatif ROE (%{data['roe_pct']:.1f}) üretmektedir; "
                     f"marj daralması veya finansman giderleri özkaynağı aşındırıyor."
@@ -99,7 +99,7 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
             elif data["equity_multiplier"] >= 3.2 and data["roa_pct"] < 5.0:
                 data["driver"] = "Yüksek Finansal Kaldıraç (Borç Şişirmesi Riski)"
                 data["growth_quality_tag"] = f"Borç Şişirmesi Destekli ROE (Kaldıraç Payı %{lev_share:.0f})"
-                data["growth_quality_color"] = "#C85A4A"
+                data["growth_quality_color"] = "#CF6056"
                 data["quality_assessment"] = (
                     f"Dikkat: %{data['roe_pct']:.1f} ROE'nin yalnızca %{roa_share:.0f}'i gerçek aktif kârlılığından "
                     f"(ROA %{data['roa_pct']:.1f}) gelirken %{lev_share:.0f}'i {data['equity_multiplier']:.2f}x borç kaldıracından kaynaklanıyor."
@@ -107,7 +107,7 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
             elif data["asset_turnover"] > 1.3 and data["roa_pct"] >= 5.0:
                 data["driver"] = "Hızlı Varlık Devir Hızı (Operasyonel Hız)"
                 data["growth_quality_tag"] = f"Sağlıklı Operasyonel Büyüme (ROA Payı %{roa_share:.0f})"
-                data["growth_quality_color"] = "#7FA665"
+                data["growth_quality_color"] = "#5FA885"
                 data["quality_assessment"] = (
                     f"Sağlıklı Büyüme: Şirket borç şişirmesine dayanmadan ({data['equity_multiplier']:.2f}x kaldıraç) "
                     f"yüksek varlık devir hızıyla (%{data['roa_pct']:.1f} ROA) kaliteli ROE üretiyor."
@@ -115,7 +115,7 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
             elif data["roa_pct"] >= 6.0:
                 data["driver"] = "Güçlü Net Kâr Marjı (Fiyatlama Gücü)"
                 data["growth_quality_tag"] = f"Sağlıklı Operasyonel Büyüme (ROA Payı %{roa_share:.0f})"
-                data["growth_quality_color"] = "#7FA665"
+                data["growth_quality_color"] = "#5FA885"
                 data["quality_assessment"] = (
                     f"Sağlıklı Büyüme: Yüksek net marj (%{data['net_profit_margin_pct']:.1f}) ve güçlü ROA (%{data['roa_pct']:.1f}) "
                     f"sayesinde borç şişirmesi olmadan kaliteli özkaynak büyümesi sağlanıyor."
@@ -123,7 +123,7 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
             else:
                 data["driver"] = "Dengeli Operasyonel & Kaldıraç Karışımı"
                 data["growth_quality_tag"] = f"Dengeli Büyüme (Operasyon %{roa_share:.0f} · Kaldıraç %{lev_share:.0f})"
-                data["growth_quality_color"] = "#D49B4B"
+                data["growth_quality_color"] = "#D9A44E"
                 data["quality_assessment"] = (
                     f"Operasyonel aktif getirisi (ROA %{data['roa_pct']:.1f}) ve {data['equity_multiplier']:.2f}x kaldıraç "
                     f"dengeli bir yapıda ROE'yi (%{data['roe_pct']:.1f}) destekliyor."
@@ -219,7 +219,7 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
     data.setdefault("operational_share_pct", round(min(100.0, (abs(data["roa_pct"]) / max(abs(data["roe_pct"]), 0.1)) * 100.0), 1))
     data.setdefault("leverage_share_pct", round(max(0.0, 100.0 - data["operational_share_pct"]), 1))
     data.setdefault("growth_quality_tag", f"Dengeli Büyüme (Operasyon %{data['operational_share_pct']:.0f})")
-    data.setdefault("growth_quality_color", "#D49B4B")
+    data.setdefault("growth_quality_color", "#D9A44E")
     return data
 
 
@@ -307,13 +307,13 @@ def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, A
 
     if z_score >= safe_th:
         zone = "Güvenli Bölge (Safe Zone)"
-        zone_color = "#7FA665"
-        badge_html = f'<span style="background:rgba(127, 166, 101,0.18); color:#7FA665; border:1px solid #7FA665; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
+        zone_color = "#5FA885"
+        badge_html = f'<span style="background:rgba(95, 168, 133,0.18); color:#5FA885; border:1px solid #5FA885; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
         interpretation = f"{model_variant} eşiği ({safe_th:.2f}) üzerinde; finansal dayanıklılık yüksek ve temerrüt riski düşük."
     elif z_score >= grey_th:
         zone = "Gri Bölge (Grey Zone)"
-        zone_color = "#D49B4B"
-        badge_html = f'<span style="background:rgba(212, 155, 75,0.18); color:#D49B4B; border:1px solid #D49B4B; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
+        zone_color = "#D9A44E"
+        badge_html = f'<span style="background:rgba(212, 155, 75,0.18); color:#D9A44E; border:1px solid #D9A44E; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
         if use_z_double_prime and clean_sym in {"THYAO", "PGSUS", "TAVHL", "CLEBI"}:
             interpretation = (
                 f"{model_variant} ({grey_th:.2f}–{safe_th:.2f} bandı): Havacılık filo/kira kaldıracı nedeniyle "
@@ -323,14 +323,14 @@ def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, A
             interpretation = f"{model_variant} ({grey_th:.2f}–{safe_th:.2f} bandı): Finansal yapı dengeli ancak borç çevirme oranları izlenmeli."
     else:
         zone = "Stres Bölgesi (Distress Zone)"
-        zone_color = "#C85A4A"
-        badge_html = f'<span style="background:rgba(200, 90, 74,0.18); color:#C85A4A; border:1px solid #C85A4A; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
+        zone_color = "#CF6056"
+        badge_html = f'<span style="background:rgba(207, 96, 86,0.18); color:#CF6056; border:1px solid #CF6056; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
         interpretation = f"{model_variant} alt eşiğinin ({grey_th:.2f}) altında; yüksek borç yükü ve zayıf marj finansal kırılganlığı artırıyor."
 
     bank_note = ""
     if is_bank:
-        zone_color = "#BCE4E5"
-        badge_html = '<span style="background:rgba(188, 228, 229,0.16); color:#BCE4E5; border:1px solid #BCE4E5; padding:3px 10px; border-radius:9999px; font-weight:700;">BDDK Regüle Bilanço</span>'
+        zone_color = "#88B3CE"
+        badge_html = '<span style="background:rgba(136, 179, 206,0.16); color:#88B3CE; border:1px solid #88B3CE; padding:3px 10px; border-radius:9999px; font-weight:700;">BDDK Regüle Bilanço</span>'
         bank_note = (
             "BDDK Bankacılık Notu: Bankalarda mevduat kaldıracı doğaldır; sanayi Altman Z yerine "
             "BDDK Sermaye Yeterliliği ve Özkaynak Kârlılığı (ROE) esas alınır."
@@ -382,7 +382,7 @@ def create_dupont_breakdown_chart(dupont: Dict[str, Any], ticker: str) -> go.Fig
         f"{dupont.get('equity_multiplier', 2.0):.2f}x"
     ]
 
-    colors = ["#D68C45", "#7FA665", "#D49B4B", "#B59392"]
+    colors = ["#DF9E5B", "#5FA885", "#D9A44E", "#B89B96"]
 
     max_x_dup = max([abs(float(v)) for v in values] + [10.0])
     min_x_dup = min([float(v) for v in values] + [0.0])
@@ -394,18 +394,18 @@ def create_dupont_breakdown_chart(dupont: Dict[str, Any], ticker: str) -> go.Fig
             text=labels_display,
             textposition="outside",
             cliponaxis=False,
-            marker=dict(color=colors, line=dict(color="#161C15", width=1.5)),
-            textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif")
+            marker=dict(color=colors, line=dict(color="#151B28", width=1.5)),
+            textfont=dict(color="#F3EFE6", size=11, family="Inter, sans-serif")
         )
     )
 
     fig.update_layout(
         title=dict(
             text=f"<b>{ticker}</b> DuPont Ayrıştırma Modeli (ROE Sürücüleri)",
-            font=dict(size=13, color="#F2EFE9")
+            font=dict(size=13, color="#F3EFE6")
         ),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#161C15",
+        paper_bgcolor="#111622",
+        plot_bgcolor="#151B28",
         margin=dict(l=40, r=56, t=44, b=20),
         height=270,
         dragmode=False,
@@ -413,10 +413,10 @@ def create_dupont_breakdown_chart(dupont: Dict[str, Any], ticker: str) -> go.Fig
             fixedrange=True,
             range=[min_x_dup * 1.28 if min_x_dup < 0 else 0, max_x_dup * 1.32],
             showgrid=True,
-            gridcolor="rgba(37, 49, 34, 0.4)",
+            gridcolor="rgba(34, 43, 61, 0.4)",
             showticklabels=False,
         ),
-        yaxis=dict(fixedrange=True, autorange="reversed", tickfont=dict(color="#CFCAC0", size=11))
+        yaxis=dict(fixedrange=True, autorange="reversed", tickfont=dict(color="#D0CCC2", size=11))
     )
     return fig
 

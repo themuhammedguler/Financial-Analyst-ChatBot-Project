@@ -591,12 +591,20 @@ PORTFOLIO_TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
 
 def create_current_vs_optimal_weights_chart(analysis: Dict[str, Any]) -> go.Figure:
     """Mevcut portföy ağırlıkları ile Markowitz Max-Sharpe optimal ağırlıklarını yan yana temiz çubuk grafikte kıyaslar."""
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal = get_active_palette()
     holdings = analysis.get("holdings") or []
-    opt_weights = (analysis.get("optimization") or {}).get("max_sharpe", {}).get("weights") or {}
+    opt_ms = (analysis.get("optimization") or {}).get("max_sharpe") or {}
+    opt_weights_pct = opt_ms.get("weights_pct") or {}
+    opt_weights_raw = opt_ms.get("weights") or {}
 
     symbols = [h["symbol"] for h in holdings]
-    curr_vals = [round(float(h.get("weight", 0.0)) * 100.0, 1) for h in holdings]
-    opt_vals = [round(float(opt_weights.get(s, 0.0)) * 100.0, 1) for s in symbols]
+    curr_vals = [round(float(h.get("weight_pct", float(h.get("weight", 0.0)) * 100.0)), 1) for h in holdings]
+    opt_vals = [
+        round(float(opt_weights_pct.get(s, float(opt_weights_raw.get(s, 0.0)) * 100.0)), 1)
+        for s in symbols
+    ]
     max_y = max(curr_vals + opt_vals + [25.0]) * 1.24
 
     fig = go.Figure()
@@ -605,11 +613,11 @@ def create_current_vs_optimal_weights_chart(analysis: Dict[str, Any]) -> go.Figu
             name="Mevcut Ağırlık (%)",
             x=symbols,
             y=curr_vals,
-            marker_color="#D68C45",
+            marker_color=pal["accent_hover"],
             text=[f"%{v:.1f}" for v in curr_vals],
             textposition="outside",
             cliponaxis=False,
-            textfont=dict(color="#F2EFE9", size=11),
+            textfont=dict(color=pal["text_primary"], size=11),
             hovertemplate="<b>%{x}</b> · Mevcut: <b>%%{y:.1f}</b><extra></extra>".replace("%%", "%"),
         )
     )
@@ -618,32 +626,33 @@ def create_current_vs_optimal_weights_chart(analysis: Dict[str, Any]) -> go.Figu
             name="Max-Sharpe Optimal (%)",
             x=symbols,
             y=opt_vals,
-            marker_color="#7FA665",
+            marker_color=pal["semantic_pos"],
             text=[f"%{v:.1f}" for v in opt_vals],
             textposition="outside",
             cliponaxis=False,
-            textfont=dict(color="#F2EFE9", size=11),
+            textfont=dict(color=pal["text_primary"], size=11),
             hovertemplate="<b>%{x}</b> · Optimal: <b>%%{y:.1f}</b><extra></extra>".replace("%%", "%"),
         )
     )
     fig.update_layout(
         barmode="group",
-        title=dict(text="Mevcut Ağırlık vs Markowitz Optimal Dağılım (%)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
-        template="plotly_dark",
+        title=dict(text="Mevcut Ağırlık vs Markowitz Optimal Dağılım (%)", font=dict(size=13.5, color=pal["text_primary"]), x=0.01),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25, 0.42)",
+        plot_bgcolor=pal["plot_bg"],
         height=350,
         margin=dict(l=42, r=20, t=58, b=36),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11.5, color="#F2EFE9")),
-        yaxis=dict(fixedrange=True, range=[0, max_y], ticksuffix="%", gridcolor="rgba(188, 228, 229, 0.10)"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11.5, color=pal["text_primary"])),
+        yaxis=dict(fixedrange=True, range=[0, max_y], ticksuffix="%", gridcolor=pal["grid_color"]),
         xaxis=dict(fixedrange=True),
         dragmode=False,
-        hoverlabel=dict(bgcolor="#161C15", bordercolor="#BB7125", font=dict(color="#F2EFE9", size=12)),
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal)
 
 
 def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal = get_active_palette()
     opt = analysis.get("optimization", {})
     risk = analysis.get("risk", {})
     frontier = opt.get("frontier", [])
@@ -659,7 +668,7 @@ def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
                 marker=dict(
                     size=6,
                     color=[p["sharpe"] for p in frontier],
-                    colorscale=[[0.0, "#3E4E3A"], [0.5, "#D68C45"], [1.0, "#7FA665"]],
+                    colorscale=[[0.0, pal["border_strong"]], [0.5, pal["accent_hover"]], [1.0, pal["semantic_pos"]]],
                     opacity=0.72,
                     showscale=True,
                     colorbar=dict(title="Sharpe", thickness=12, len=0.75),
@@ -669,9 +678,9 @@ def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
         )
 
     markers = [
-        ("Mevcut Portföy", risk.get("annual_vol_pct", 0), risk.get("annual_return_pct", 0), "#D49B4B", "star", 16),
-        ("Max-Sharpe Optimal", opt.get("max_sharpe", {}).get("vol_pct", 0), opt.get("max_sharpe", {}).get("return_pct", 0), "#7FA665", "diamond", 14),
-        ("Min-Volatilite", opt.get("min_vol", {}).get("vol_pct", 0), opt.get("min_vol", {}).get("return_pct", 0), "#BCE4E5", "circle", 13),
+        ("Mevcut Portföy", risk.get("annual_vol_pct", 0), risk.get("annual_return_pct", 0), pal["semantic_warn"], "star", 16),
+        ("Max-Sharpe Optimal", opt.get("max_sharpe", {}).get("vol_pct", 0), opt.get("max_sharpe", {}).get("return_pct", 0), pal["semantic_pos"], "diamond", 14),
+        ("Min-Volatilite", opt.get("min_vol", {}).get("vol_pct", 0), opt.get("min_vol", {}).get("return_pct", 0), pal["accent_secondary"], "circle", 13),
     ]
     for label, vx, ry, color, sym, sz in markers:
         fig.add_trace(
@@ -682,29 +691,30 @@ def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
                 name=label,
                 text=[label.split(" ")[0]],
                 textposition="top center",
-                marker=dict(size=sz, color=color, symbol=sym, line=dict(width=1.5, color="#1A2219")),
+                marker=dict(size=sz, color=color, symbol=sym, line=dict(width=1.5, color=pal["bg_surface"])),
                 hovertemplate=f"<b>{label}</b><br>Volatilite: %{{x:.1f}}%<br>Beklenen Getiri: %{{y:.1f}}%<extra></extra>",
             )
         )
 
     fig.update_layout(
-        title=dict(text="Markowitz Etkin Sınır (Efficient Frontier — BIST + TEFAS)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
-        template="plotly_dark",
+        title=dict(text="Markowitz Etkin Sınır (Efficient Frontier — BIST + TEFAS)", font=dict(size=13.5, color=pal["text_primary"]), x=0.01),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25, 0.42)",
+        plot_bgcolor=pal["plot_bg"],
         height=370,
         margin=dict(l=45, r=30, t=65, b=45),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0.0, font=dict(size=11)),
         dragmode=False,
-        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
-    fig.update_xaxes(title_text="Yıllık Volatilite / Risk (%)", fixedrange=True, gridcolor="rgba(188, 228, 229, 0.12)")
-    fig.update_yaxes(title_text="Beklenen Yıllık Getiri (%)", fixedrange=True, gridcolor="rgba(188, 228, 229, 0.12)")
-    return fig
+    fig.update_xaxes(title_text="Yıllık Volatilite / Risk (%)", fixedrange=True, gridcolor=pal["grid_color"])
+    fig.update_yaxes(title_text="Beklenen Yıllık Getiri (%)", fixedrange=True, gridcolor=pal["grid_color"])
+    return apply_wada_plotly_theme(fig, pal)
 
 
 def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
     """Pasta grafiğindeki etiket taşmasını önlemek için yatay, sıfır-taşmalı efektif maruziyet barı çizer."""
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal = get_active_palette()
     buckets = exposure.get("exposures_pct", {})
     items = [(k, round(float(v), 1)) for k, v in buckets.items() if float(v) > 0.05]
     if not items:
@@ -712,7 +722,7 @@ def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
     items.sort(key=lambda x: x[1])
     labels = [x[0] for x in items]
     values = [x[1] for x in items]
-    palette = ["#7D7870", "#B59392", "#BCE4E5", "#7FA665", "#D68C45"]
+    palette = list(reversed(pal["series"][:5]))
     colors = [palette[i % len(palette)] for i in range(len(labels))]
     max_x = max(values + [25.0]) * 1.28
 
@@ -722,11 +732,11 @@ def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
                 y=labels,
                 x=values,
                 orientation="h",
-                marker=dict(color=colors, line=dict(color="#161C15", width=1.2)),
+                marker=dict(color=colors, line=dict(color=pal["bg_surface"], width=1.2)),
                 text=[f"%{v:.1f}" for v in values],
                 textposition="outside",
                 cliponaxis=False,
-                textfont=dict(size=11, color="#F2EFE9"),
+                textfont=dict(size=11, color=pal["text_primary"]),
                 hovertemplate="<b>%{y}</b><br>Efektif Ağırlık: <b>%{x:.1f}%</b><extra></extra>",
             )
         ]
@@ -734,29 +744,30 @@ def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"Efektif Varlık Maruziyeti (Döviz: %{exposure.get('fx_exposure_pct', 0):.0f} · TL: %{exposure.get('tl_exposure_pct', 0):.0f})",
-            font=dict(size=13.5, color="#F2EFE9"),
+            font=dict(size=13.5, color=pal["text_primary"]),
             x=0.01,
         ),
-        template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25, 0.42)",
+        plot_bgcolor=pal["plot_bg"],
         height=350,
         margin=dict(l=24, r=42, t=54, b=36),
         showlegend=False,
         dragmode=False,
-        xaxis=dict(fixedrange=True, range=[0, max_x], ticksuffix="%", gridcolor="rgba(188, 228, 229, 0.10)"),
+        xaxis=dict(fixedrange=True, range=[0, max_x], ticksuffix="%", gridcolor=pal["grid_color"]),
         yaxis=dict(fixedrange=True),
-        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal)
 
 
 def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal = get_active_palette()
     scenarios = risk.get("stress_scenarios", [])
     names = [s["name"] for s in scenarios]
     pcts = [float(s["impact_pct"]) for s in scenarios]
     tls = [float(s["impact_tl"]) for s in scenarios]
-    colors = ["#7FA665" if v >= 0 else "#C85A4A" for v in pcts]
+    colors = [pal["semantic_pos"] if v >= 0 else pal["semantic_neg"] for v in pcts]
 
     min_x = min(pcts + [0.0]) if pcts else -10.0
     max_x = max(pcts + [0.0]) if pcts else 10.0
@@ -772,7 +783,7 @@ def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
                 marker_color=colors,
                 text=[f"%{p:+.1f} ({t:+,.0f} TL)" for p, t in zip(pcts, tls)],
                 textposition="outside",
-                textfont=dict(color="#E5E0D7", size=11),
+                textfont=dict(color=pal["text_primary"], size=11),
                 cliponaxis=False,
                 customdata=tls,
                 hovertemplate="<b>%{y}</b><br>Tahmini Etki: %{x:+.1f}% (%{customdata:+,.0f} TL)<extra></extra>",
@@ -780,14 +791,12 @@ def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
         ]
     )
     fig.update_layout(
-        title=dict(text="Kurumsal Stres Testi — Beklenen Portföy Tepkisi", font=dict(size=14, color="#E5E0D7"), x=0.01),
-        template="plotly_dark",
+        title=dict(text="Kurumsal Stres Testi — Beklenen Portföy Tepkisi", font=dict(size=14, color=pal["text_primary"]), x=0.01),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25,0.35)",
+        plot_bgcolor=pal["plot_bg"],
         height=330,
         margin=dict(l=24, r=42, t=52, b=38),
         dragmode=False,
-        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
     fig.update_xaxes(
         title_text="Portföy Etkisi (%)",
@@ -795,8 +804,8 @@ def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
         range=x_range,
         ticksuffix="%",
         zeroline=True,
-        zerolinecolor="#475569",
-        gridcolor="rgba(188, 228, 229,0.14)",
+        zerolinecolor=pal["border_strong"],
+        gridcolor=pal["grid_color"],
     )
     fig.update_yaxes(fixedrange=True, autorange="reversed")
-    return fig
+    return apply_wada_plotly_theme(fig, pal)

@@ -142,16 +142,19 @@ def analyze_portfolio(
             "action": f"Ağırlığı %{abs(diff):.1f} {'ARTIR' if diff > 1.0 else ('AZALT' if diff < -1.0 else 'KORU')}"
         })
 
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal_b = get_active_palette()
     # Duygu Etiketi
     if weighted_sentiment >= 0.20:
         port_sentiment_label = "Pozitif"
-        port_badge_color = "#7FA665"
+        port_badge_color = pal_b["semantic_pos"]
     elif weighted_sentiment <= -0.20:
         port_sentiment_label = "Negatif"
-        port_badge_color = "#C85A4A"
+        port_badge_color = pal_b["semantic_neg"]
     else:
         port_sentiment_label = "Dengeli / Nötr"
-        port_badge_color = "#D49B4B"
+        port_badge_color = pal_b["semantic_warn"]
 
     return {
         "holdings": holdings_details,
@@ -167,13 +170,12 @@ def analyze_portfolio(
 
 def create_sector_donut_chart(sector_data: Dict[str, float]) -> go.Figure:
     """Sektörel yoğunlaşma ve çeşitlendirme dağılımını gösteren Plotly Donut grafiği."""
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal = get_active_palette()
     labels = list(sector_data.keys())
     values = list(sector_data.values())
-
-    palette = [
-        "#D68C45", "#7FA665", "#BCE4E5", "#B59392", "#D49B4B",
-        "#C85A4A", "#9B968D", "#A3C586", "#8FA98A", "#9A5A1C",
-    ]
+    palette = (pal["series"] * 2)[: max(len(labels), 1)]
 
     fig = go.Figure(
         data=[
@@ -182,9 +184,9 @@ def create_sector_donut_chart(sector_data: Dict[str, float]) -> go.Figure:
                 values=values,
                 hole=0.55,
                 textinfo="label+percent",
-                marker=dict(colors=palette[:len(labels)], line=dict(color="#161C15", width=2)),
+                marker=dict(colors=palette[: len(labels)], line=dict(color=pal["bg_surface"], width=2)),
                 hoverinfo="label+value+percent",
-                textfont=dict(size=11, color="#F2EFE9")
+                textfont=dict(size=11, color=pal["text_primary"]),
             )
         ]
     )
@@ -192,19 +194,22 @@ def create_sector_donut_chart(sector_data: Dict[str, float]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text="<b>Sektörel Portföy Dağılımı</b>",
-            font=dict(size=14, color="#F2EFE9", family="Inter, sans-serif")
+            font=dict(size=14, color=pal["text_primary"], family="Inter, sans-serif"),
         ),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#111611",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         showlegend=False,
         margin=dict(l=20, r=20, t=40, b=20),
-        height=320
+        height=320,
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal)
 
 
 def create_portfolio_radar_chart(weighted_5d: Dict[str, float]) -> go.Figure:
     """Portföyün ağırlıklı 5 boyutlu Finansal Sağlık Radarını üretir."""
+    from src.ui.theme import apply_wada_plotly_theme, get_active_palette
+
+    pal = get_active_palette()
     categories = ["Kârlılık", "Finansal Sağlık", "Büyüme Katalizörleri", "Piyasa Duygusu", "Risk Dayanıklılığı"]
     r_cats = categories + [categories[0]]
     r_vals = [weighted_5d.get(c, 50.0) for c in categories] + [weighted_5d.get(categories[0], 50.0)]
@@ -214,39 +219,38 @@ def create_portfolio_radar_chart(weighted_5d: Dict[str, float]) -> go.Figure:
         go.Scatterpolar(
             r=r_vals,
             theta=r_cats,
-            fill='toself',
-            fillcolor='rgba(187, 113, 37, 0.28)',
-            line=dict(color='#D68C45', width=2.6),
-            marker=dict(size=6, color='#D68C45'),
+            fill="toself",
+            fillcolor=pal["accent_soft_bg"],
+            line=dict(color=pal["accent_hover"], width=2.6),
+            marker=dict(size=6, color=pal["accent_hover"]),
             name="Portföy Ortalaması",
-            hoveron='points',
+            hoveron="points",
             hovertemplate="<b>Portföy</b> · %{theta}: <b>%{r:.0f}/100</b><extra></extra>",
-            hoverlabel=dict(bgcolor="#1A2219", bordercolor="#D68C45", font=dict(color="#F2EFE9", size=12)),
         )
     )
 
     fig.update_layout(
         polar=dict(
-            bgcolor="#161C15",
+            bgcolor=pal["bg_surface"],
             radialaxis=dict(
                 visible=True,
                 range=[0, 100],
                 showticklabels=True,
-                gridcolor="rgba(37, 49, 34, 0.6)",
-                linecolor="rgba(37, 49, 34, 0.6)",
-                tickfont=dict(color="#7D7870", size=8)
+                gridcolor=pal["grid_color"],
+                linecolor=pal["border_subtle"],
+                tickfont=dict(color=pal["text_muted"], size=8),
             ),
             angularaxis=dict(
-                tickfont=dict(size=11, color="#CFCAC0"),
-                gridcolor="rgba(37, 49, 34, 0.6)",
-                linecolor="rgba(37, 49, 34, 0.6)",
-            )
+                tickfont=dict(size=11, color=pal["text_primary"]),
+                gridcolor=pal["grid_color"],
+                linecolor=pal["border_strong"],
+            ),
         ),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#111611",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         showlegend=False,
         margin=dict(l=40, r=40, t=30, b=30),
-        height=320
+        height=320,
     )
-    return fig
+    return apply_wada_plotly_theme(fig, pal)
 

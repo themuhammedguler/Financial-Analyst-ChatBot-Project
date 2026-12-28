@@ -57,8 +57,8 @@ def generate_executive_html_report(
     logo_b64 = get_base64_logo()
     logo_img_tag = (
         f'<img src="data:image/png;base64,{logo_b64}" width="56" height="56" '
-        f'style="border-radius: 50%; border: 2px solid #D68C45; box-shadow: 0 0 10px rgba(187, 113, 37, 0.4);">'
-        if logo_b64 else '<span style="font-size: 1.5rem; font-weight: 800; color: #D68C45;">BA</span>'
+        f'style="border-radius: 50%; border: 2px solid #DF9E5B; box-shadow: 0 0 10px rgba(200, 135, 70, 0.4);">'
+        if logo_b64 else '<span style="font-size: 1.5rem; font-weight: 800; color: #DF9E5B;">BA</span>'
     )
 
     scores = get_5d_profile_scores(report)
@@ -73,7 +73,7 @@ def generate_executive_html_report(
     pb_str = f"{pb_val:.2f}" if pb_val else "N/A"
 
     # Duygu rozet rengi
-    sentiment_color = "#7FA665" if report.sentiment_score > 0.15 else ("#C85A4A" if report.sentiment_score < -0.15 else "#D49B4B")
+    sentiment_color = "#5FA885" if report.sentiment_score > 0.15 else ("#CF6056" if report.sentiment_score < -0.15 else "#D9A44E")
     sentiment_badge = f'<span style="background: {sentiment_color}22; color: {sentiment_color}; border: 1px solid {sentiment_color}; padding: 4px 12px; border-radius: 9999px; font-weight: 700; font-size: 0.85rem;">{report.sentiment_label.upper()} ({report.sentiment_score:+.2f})</span>'
 
     # Hibrit Karar (Hem dict hem Pydantic HybridSignalResponse tam uyumlu)
@@ -94,18 +94,18 @@ def generate_executive_html_report(
     disclosures_html = ""
     if report.recent_disclosures:
         disc_rows = "".join(
-            f"""<div style="background: #111A2E; border: 1px solid #2D392A; border-radius: 6px; padding: 10px 14px; margin-bottom: 8px;">
+            f"""<div style="background: #111A2E; border: 1px solid #2B364B; border-radius: 6px; padding: 10px 14px; margin-bottom: 8px;">
                 <div style="display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 4px;">
-                    <span style="color: #D68C45; font-weight: 600;">{d.Kategori}</span>
-                    <span style="color: #9B968D;">{d.Tarih} | Etki: <strong style="color: {'#7FA665' if d.Etki == 'Pozitif' else ('#C85A4A' if d.Etki == 'Negatif' else '#D49B4B')};">{d.Etki}</strong></span>
+                    <span style="color: #DF9E5B; font-weight: 600;">{d.Kategori}</span>
+                    <span style="color: #B8B4AC;">{d.Tarih} | Etki: <strong style="color: {'#5FA885' if d.Etki == 'Pozitif' else ('#CF6056' if d.Etki == 'Negatif' else '#D9A44E')};">{d.Etki}</strong></span>
                 </div>
-                <div style="font-size: 0.84rem; color: #E5E0D7;">{d.Başlık}</div>
+                <div style="font-size: 0.84rem; color: #EDE8DC;">{d.Başlık}</div>
             </div>"""
             for d in report.recent_disclosures
         )
         disclosures_html = f"""
         <div class="section-box" style="margin-top: 20px;">
-            <div class="section-header" style="color: #D68C45;">
+            <div class="section-header" style="color: #DF9E5B;">
                 <span></span> Son Dönem KAP Bildirimleri & Gelişmeler
             </div>
             {disc_rows}
@@ -115,14 +115,14 @@ def generate_executive_html_report(
     # 5 Boyutlu Karne Barları HTML
     score_bars_html = ""
     for dim_name, dim_val in scores.items():
-        bar_color = "#7FA665" if dim_val >= 75 else ("#D68C45" if dim_val >= 60 else "#D49B4B")
+        bar_color = "#5FA885" if dim_val >= 75 else ("#DF9E5B" if dim_val >= 60 else "#D9A44E")
         score_bars_html += f"""
         <div style="margin-bottom: 10px;">
-            <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px; color: #CFCAC0;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 3px; color: #D0CCC2;">
                 <span>{dim_name}</span>
                 <span style="font-weight: 700; color: {bar_color};">{dim_val:.0f}/100</span>
             </div>
-            <div style="width: 100%; background: #2D392A; height: 7px; border-radius: 4px; overflow: hidden;">
+            <div style="width: 100%; background: #2B364B; height: 7px; border-radius: 4px; overflow: hidden;">
                 <div style="width: {dim_val}%; background: {bar_color}; height: 100%; border-radius: 4px;"></div>
             </div>
         </div>
@@ -137,8 +137,8 @@ def generate_executive_html_report(
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         body {{
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: #111611;
-            color: #F2EFE9;
+            background-color: #111622;
+            color: #F3EFE6;
             margin: 0;
             padding: 30px;
             line-height: 1.55;
@@ -146,8 +146,8 @@ def generate_executive_html_report(
         .report-card {{
             max-width: 900px;
             margin: 0 auto;
-            background: #161C15;
-            border: 1px solid #2D392A;
+            background: #151B28;
+            border: 1px solid #2B364B;
             border-radius: 14px;
             padding: 36px 40px;
             box-shadow: 0 10px 30px rgba(0,0,0,0.5);
@@ -156,7 +156,7 @@ def generate_executive_html_report(
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1px solid #2D392A;
+            border-bottom: 1px solid #2B364B;
             padding-bottom: 20px;
             margin-bottom: 24px;
         }}
@@ -182,26 +182,26 @@ def generate_executive_html_report(
         }}
         .metric-tile {{
             background: #111A2E;
-            border: 1px solid #2D392A;
+            border: 1px solid #2B364B;
             border-radius: 8px;
             padding: 12px 14px;
             text-align: center;
         }}
         .metric-title {{
             font-size: 0.73rem;
-            color: #9B968D;
+            color: #B8B4AC;
             font-weight: 500;
             margin-bottom: 4px;
             text-transform: uppercase;
         }}
         .metric-val {{
             font-size: 1.15rem;
-            color: #F2EFE9;
+            color: #F3EFE6;
             font-weight: 700;
         }}
         .section-box {{
             background: #111A2E;
-            border: 1px solid #2D392A;
+            border: 1px solid #2B364B;
             border-radius: 10px;
             padding: 18px 20px;
             margin-bottom: 20px;
@@ -209,7 +209,7 @@ def generate_executive_html_report(
         .section-header {{
             font-size: 0.95rem;
             font-weight: 700;
-            color: #D68C45;
+            color: #DF9E5B;
             margin-bottom: 12px;
             display: flex;
             align-items: center;
@@ -218,12 +218,12 @@ def generate_executive_html_report(
         ul {{
             margin: 0;
             padding-left: 18px;
-            color: #CFCAC0;
+            color: #D0CCC2;
             font-size: 0.88rem;
         }}
         .decision-banner {{
-            background: linear-gradient(135deg, #253122 0%, #253122 100%);
-            border: 1px solid #D68C45;
+            background: linear-gradient(135deg, #222B3D 0%, #222B3D 100%);
+            border: 1px solid #DF9E5B;
             border-radius: 10px;
             padding: 16px 20px;
             display: flex;
@@ -232,7 +232,7 @@ def generate_executive_html_report(
             margin-top: 24px;
         }}
         .footer {{
-            border-top: 1px solid #2D392A;
+            border-top: 1px solid #2B364B;
             margin-top: 30px;
             padding-top: 16px;
             font-size: 0.72rem;
@@ -243,7 +243,7 @@ def generate_executive_html_report(
         @media print {{
             body {{
                 background-color: #FFFFFF !important;
-                color: #1A2219 !important;
+                color: #1A2130 !important;
                 padding: 0 !important;
             }}
             .report-card {{
@@ -253,20 +253,20 @@ def generate_executive_html_report(
                 background: #FFFFFF !important;
             }}
             .metric-tile, .section-box {{
-                background: #F2EFE9 !important;
-                border: 1px solid #E5E0D7 !important;
-                color: #1A2219 !important;
+                background: #F3EFE6 !important;
+                border: 1px solid #EDE8DC !important;
+                color: #1A2130 !important;
             }}
             .metric-val, .section-header {{
-                color: #1A2219 !important;
+                color: #1A2130 !important;
             }}
             ul, p {{
-                color: #3E4E3A !important;
+                color: #3B4963 !important;
             }}
             .decision-banner {{
                 background: #EFF6FF !important;
-                border: 1px solid #BB7125 !important;
-                color: #253122 !important;
+                border: 1px solid #C88746 !important;
+                color: #222B3D !important;
             }}
         }}
     </style>
@@ -278,16 +278,16 @@ def generate_executive_html_report(
             <div class="brand">
                 {logo_img_tag}
                 <div>
-                    <h1 style="margin:0; font-size: 1.45rem; font-weight: 800; color: #F2EFE9; letter-spacing: -0.02em;">
+                    <h1 style="margin:0; font-size: 1.45rem; font-weight: 800; color: #F3EFE6; letter-spacing: -0.02em;">
                         {report.company_name} ({report.ticker})
                     </h1>
-                    <div style="font-size: 0.80rem; color: #D68C45; font-weight: 600;">
+                    <div style="font-size: 0.80rem; color: #DF9E5B; font-weight: 600;">
                         BIST Finansal Analist Araştırma Notu & RAG Değerlemesi
                     </div>
                 </div>
             </div>
             <div class="badge-box">
-                <div style="font-size: 0.78rem; color: #9B968D; margin-bottom: 6px;">
+                <div style="font-size: 0.78rem; color: #B8B4AC; margin-bottom: 6px;">
                     Rapor Tarihi: {report.report_date or datetime.now().strftime("%Y-%m-%d")}
                 </div>
                 {sentiment_badge}
@@ -320,10 +320,10 @@ def generate_executive_html_report(
                 <div class="section-header">
                     <span></span> Yönetici Özeti (Executive Summary)
                 </div>
-                <p style="margin:0; font-size: 0.88rem; color: #CFCAC0; line-height: 1.6;">
+                <p style="margin:0; font-size: 0.88rem; color: #D0CCC2; line-height: 1.6;">
                     {report.fundamental_summary}
                 </p>
-                <div style="margin-top: 14px; font-size: 0.78rem; color: #9B968D;">
+                <div style="margin-top: 14px; font-size: 0.78rem; color: #B8B4AC;">
                     <strong>Kâr Marjı Trendi:</strong> {report.key_metrics.net_profit_margin_trend} &nbsp;|&nbsp;
                     <strong>Borçluluk:</strong> {report.key_metrics.debt_to_equity}
                 </div>
@@ -332,7 +332,7 @@ def generate_executive_html_report(
             <div class="section-box" style="margin-bottom:0;">
                 <div class="section-header" style="justify-content: space-between;">
                     <span>5 Boyutlu Finansal Sağlık Profili</span>
-                    <span style="font-size: 0.80rem; color: #D68C45;">Genel: {avg_score:.0f}/100</span>
+                    <span style="font-size: 0.80rem; color: #DF9E5B;">Genel: {avg_score:.0f}/100</span>
                 </div>
                 {score_bars_html}
             </div>
@@ -340,8 +340,8 @@ def generate_executive_html_report(
 
         <!-- 2 Sütun: Katalizörler ve Riskler -->
         <div class="grid-2" style="margin-top: 20px;">
-            <div class="section-box" style="margin-bottom:0; border-left: 3px solid #7FA665;">
-                <div class="section-header" style="color: #A3C586;">
+            <div class="section-box" style="margin-bottom:0; border-left: 3px solid #5FA885;">
+                <div class="section-header" style="color: #7DC4A0;">
                     <span></span> Büyüme Katalizörleri & Fırsatlar
                 </div>
                 <ul>
@@ -349,8 +349,8 @@ def generate_executive_html_report(
                 </ul>
             </div>
 
-            <div class="section-box" style="margin-bottom:0; border-left: 3px solid #C85A4A;">
-                <div class="section-header" style="color: #E08679;">
+            <div class="section-box" style="margin-bottom:0; border-left: 3px solid #CF6056;">
+                <div class="section-header" style="color: #E58278;">
                     <span></span> Risk Faktörleri & Tehditler
                 </div>
                 <ul>
@@ -365,12 +365,12 @@ def generate_executive_html_report(
         <!-- Decision Banner -->
         <div class="decision-banner">
             <div>
-                <div style="font-size: 0.78rem; color: #BCE4E5; font-weight: 600;">HİBRİT YATIRIM KARAR MOTORU (RAG + XGBOOST)</div>
+                <div style="font-size: 0.78rem; color: #88B3CE; font-weight: 600;">HİBRİT YATIRIM KARAR MOTORU (RAG + XGBOOST)</div>
                 <div style="font-size: 1.15rem; font-weight: 800; color: #FFFFFF; margin-top: 2px;">{decision_verdict}</div>
             </div>
             <div style="text-align: right;">
-                <div style="font-size: 0.75rem; color: #BCE4E5;">KELLY KRİTERİ TAHSİS PAYI</div>
-                <div style="font-size: 1.25rem; font-weight: 800; color: #D68C45;">{kelly_str}</div>
+                <div style="font-size: 0.75rem; color: #88B3CE;">KELLY KRİTERİ TAHSİS PAYI</div>
+                <div style="font-size: 1.25rem; font-weight: 800; color: #DF9E5B;">{kelly_str}</div>
             </div>
         </div>
 

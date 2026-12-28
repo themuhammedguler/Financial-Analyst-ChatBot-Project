@@ -79,27 +79,27 @@ def render_llmops_dpo_view(render_chart_fn: Callable) -> None:
     total_comp = max(1, len(health_rows))
     health_pct = round((healthy_cnt / total_comp) * 100.0)
     sla_success_pct = round(max(0.0, 100.0 - float(kpis["error_rate_pct"])), 2)
-    health_color = "#7FA665" if health_pct >= 80 else ("#D49B4B" if health_pct >= 55 else "#C85A4A")
+    health_color = "var(--wada-pos)" if health_pct >= 80 else ("var(--wada-warn)" if health_pct >= 55 else "var(--wada-neg)")
     role_pill = (
-        "<span style='background:rgba(127, 166, 101,0.16); color:#A3C586; border:1px solid rgba(127, 166, 101,0.35); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:700;'>ADMIN YETKİSİ AKTİF</span>"
+        "<span style='background:rgba(95,168,133,0.16); color:var(--wada-pos); border:1px solid var(--wada-pos); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:700;'>ADMIN YETKİSİ AKTİF</span>"
         if ops_is_admin
-        else "<span style='background:rgba(188, 228, 229,0.14); color:#CFCAC0; border:1px solid rgba(188, 228, 229,0.28); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:600;'>Salt İzleme Modu</span>"
+        else "<span style='background:var(--wada-sec-bg); color:var(--wada-text-sec); border:1px solid var(--wada-border-strong); padding:3px 10px; border-radius:999px; font-size:0.74rem; font-weight:600;'>Salt İzleme Modu</span>"
     )
 
     banner_html = (
         "<div style='display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; "
         "padding:14px 18px; margin:4px 0 14px 0; border-radius:12px; "
-        "background:linear-gradient(135deg, rgba(26, 34, 25,0.92), rgba(37, 49, 34,0.72)); "
-        "border:1px solid rgba(187, 113, 37,0.24);'>"
+        "background:linear-gradient(135deg, var(--wada-surface), var(--wada-elevated)); "
+        "border:1px solid var(--wada-accent-border);'>"
         "<div style='display:flex; align-items:center; gap:16px; flex-wrap:wrap;'>"
-        f"<div><div style='font-size:0.72rem; color:#9B968D; text-transform:uppercase; letter-spacing:0.05em;'>Sistem Sağlık Skoru</div>"
-        f"<div style='font-size:1.35rem; font-weight:800; color:{health_color};'>%{health_pct} <span style='font-size:0.78rem; font-weight:600; color:#CFCAC0;'>({healthy_cnt}/{total_comp} bileşen sağlıklı)</span></div></div>"
-        "<div style='height:28px; width:1px; background:rgba(188, 228, 229,0.22);'></div>"
-        f"<div><div style='font-size:0.72rem; color:#9B968D; text-transform:uppercase; letter-spacing:0.05em;'>SLA Başarı Oranı</div>"
-        f"<div style='font-size:1.15rem; font-weight:700; color:#D68C45;'>%{sla_success_pct:.1f}</div></div>"
-        "<div style='height:28px; width:1px; background:rgba(188, 228, 229,0.22);'></div>"
-        f"<div><div style='font-size:0.72rem; color:#9B968D; text-transform:uppercase; letter-spacing:0.05em;'>DPO Flywheel Havuzu</div>"
-        f"<div style='font-size:1.15rem; font-weight:700; color:#B59392;'>{kpis['curated_dpo_pairs']} Çift</div></div>"
+        f"<div><div style='font-size:0.72rem; color:var(--wada-text-muted); text-transform:uppercase; letter-spacing:0.05em;'>Sistem Sağlık Skoru</div>"
+        f"<div style='font-size:1.35rem; font-weight:800; color:{health_color};'>%{health_pct} <span style='font-size:0.78rem; font-weight:600; color:var(--wada-text-sec);'>({healthy_cnt}/{total_comp} bileşen sağlıklı)</span></div></div>"
+        "<div style='height:28px; width:1px; background:var(--wada-border-strong);'></div>"
+        f"<div><div style='font-size:0.72rem; color:var(--wada-text-muted); text-transform:uppercase; letter-spacing:0.05em;'>SLA Başarı Oranı</div>"
+        f"<div style='font-size:1.15rem; font-weight:700; color:var(--wada-accent-hi);'>%{sla_success_pct:.1f}</div></div>"
+        "<div style='height:28px; width:1px; background:var(--wada-border-strong);'></div>"
+        f"<div><div style='font-size:0.72rem; color:var(--wada-text-muted); text-transform:uppercase; letter-spacing:0.05em;'>DPO Flywheel Havuzu</div>"
+        f"<div style='font-size:1.15rem; font-weight:700; color:var(--wada-sec);'>{kpis['curated_dpo_pairs']} Çift</div></div>"
         f"</div><div>{role_pill}</div></div>"
     )
     st.markdown(banner_html, unsafe_allow_html=True)
@@ -184,21 +184,21 @@ def render_llmops_dpo_view(render_chart_fn: Callable) -> None:
         for idx_h, h_row in enumerate(health_rows):
             status_txt = str(h_row.get("Durum", ""))
             if _is_ops_healthy(status_txt):
-                border_c, pill_bg, pill_c = "rgba(127, 166, 101,0.30)", "rgba(127, 166, 101,0.14)", "#A3C586"
+                border_c, pill_bg, pill_c = "var(--wada-pos)", "rgba(95, 168, 133, 0.14)", "var(--wada-pos)"
             elif _is_ops_warning(status_txt):
-                border_c, pill_bg, pill_c = "rgba(212, 155, 75,0.32)", "rgba(212, 155, 75,0.14)", "#E0B36B"
+                border_c, pill_bg, pill_c = "var(--wada-warn)", "rgba(217, 164, 78, 0.14)", "var(--wada-warn)"
             else:
-                border_c, pill_bg, pill_c = "rgba(200, 90, 74,0.35)", "rgba(200, 90, 74,0.15)", "#E08679"
+                border_c, pill_bg, pill_c = "var(--wada-neg)", "rgba(207, 96, 86, 0.15)", "var(--wada-neg)"
 
             detail_text = str(h_row["Detay"]) if ops_is_admin else "Altyapı yapılandırma detayı yalnızca Admin oturumunda görüntülenir."
             card_html = (
                 f"<div style='padding:12px 14px; margin-bottom:10px; border-radius:10px; "
-                f"background:rgba(26, 34, 25,0.72); border:1px solid {border_c};'>"
+                f"background:var(--wada-surface); border:1px solid {border_c};'>"
                 f"<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;'>"
-                f"<span style='font-weight:700; font-size:0.86rem; color:#F2EFE9;'>{html_lib.escape(str(h_row['Bileşen']))}</span>"
+                f"<span style='font-weight:700; font-size:0.86rem; color:var(--wada-text);'>{html_lib.escape(str(h_row['Bileşen']))}</span>"
                 f"<span style='background:{pill_bg}; color:{pill_c}; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; white-space:nowrap;'>{html_lib.escape(status_txt)}</span>"
                 f"</div>"
-                f"<div style='font-size:0.76rem; color:#9B968D;'>{html_lib.escape(detail_text)}</div>"
+                f"<div style='font-size:0.76rem; color:var(--wada-text-muted);'>{html_lib.escape(detail_text)}</div>"
                 f"</div>"
             )
             with (hc1 if idx_h % 2 == 0 else hc2):
@@ -262,10 +262,10 @@ def render_llmops_dpo_view(render_chart_fn: Callable) -> None:
         dpo_top1, dpo_top2 = st.columns([2.3, 1.0])
         with dpo_top1:
             dpo_banner = (
-                "<div style='padding:12px 15px; border-radius:10px; background:rgba(181, 147, 146,0.16); "
-                "border:1px solid rgba(181, 147, 146,0.32); margin-bottom:8px;'>"
-                f"<div style='font-weight:700; font-size:0.90rem; color:#F2EFE9; margin-bottom:3px;'>MG LLM v2 Kapalı Döngü DPO Havuzu — {curated_cnt} / {target_pairs} Hedef Çift</div>"
-                "<div style='font-size:0.76rem; color:#D4B5B4;'>Tüm dışa aktarımlar e-posta, telefon ve API anahtarlarını otomatik maskeler (PII-Safe) ve doğrudan Unsloth <code>DPOTrainer</code> ile uyumludur.</div>"
+                "<div style='padding:12px 15px; border-radius:10px; background:var(--wada-surface); "
+                "border:1px solid var(--wada-border-strong); margin-bottom:8px;'>"
+                f"<div style='font-weight:700; font-size:0.90rem; color:var(--wada-text); margin-bottom:3px;'>MG LLM v3 Kapalı Döngü DPO Havuzu — {curated_cnt} / {target_pairs} Hedef Çift</div>"
+                "<div style='font-size:0.76rem; color:var(--wada-text-sec);'>Tüm dışa aktarımlar e-posta, telefon ve API anahtarlarını otomatik maskeler (PII-Safe) ve doğrudan <code>DPOTrainer</code> ile uyumludur.</div>"
                 "</div>"
             )
             st.markdown(dpo_banner, unsafe_allow_html=True)

@@ -64,9 +64,9 @@ def render_macro_whatif_view(
 
     preset_cfg = MACRO_REGIME_PRESETS[selected_preset]
     st.markdown(
-        f"<div style='background:#161C15; border:1px solid #2D392A; border-left:4px solid #D68C45; "
-        f"border-radius:10px; padding:11px 15px; margin:4px 0 12px 0; font-size:0.85rem; color:#E5E0D7;'>"
-        f"<b style='color:#D68C45;'>Aktif Senaryo:</b> {html_lib.escape(str(preset_cfg['description']))}</div>",
+        f"<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-left:4px solid var(--wada-accent-hi); "
+        f"border-radius:10px; padding:11px 15px; margin:4px 0 12px 0; font-size:0.85rem; color:var(--wada-text);'>"
+        f"<b style='color:var(--wada-accent-hi);'>Aktif Senaryo:</b> {html_lib.escape(str(preset_cfg['description']))}</div>",
         unsafe_allow_html=True,
     )
 
@@ -153,28 +153,28 @@ def render_macro_whatif_view(
 
     def _channel_card(title: str, shock_txt: str, sc_obj: Dict[str, Any]) -> str:
         imp = float(sc_obj.get("impact_pct", 0.0))
-        color = "#7FA665" if imp > 0.05 else ("#C85A4A" if imp < -0.05 else "#D49B4B")
+        color = "var(--wada-pos)" if imp > 0.05 else ("var(--wada-neg)" if imp < -0.05 else "var(--wada-warn)")
         dir_txt = "Pozitif Katkı" if imp > 0.05 else ("Negatif Baskı" if imp < -0.05 else "Nötr Etki")
         drv = html_lib.escape(str(sc_obj.get("driver", "")))
         return (
-            f"<div style='background:#182017; border:1px solid #2D392A; border-top:3px solid {color}; "
+            f"<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-top:3px solid {color}; "
             f"border-radius:10px; padding:13px 15px;'>"
             f"<div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;'>"
-            f"<span style='font-size:0.84rem; font-weight:700; color:#F2EFE9;'>{html_lib.escape(title)}</span>"
-            f"<span style='font-size:0.72rem; color:#9B968D;'>Şok: {html_lib.escape(shock_txt)}</span>"
+            f"<span style='font-size:0.84rem; font-weight:700; color:var(--wada-text);'>{html_lib.escape(title)}</span>"
+            f"<span style='font-size:0.72rem; color:var(--wada-text-muted);'>Şok: {html_lib.escape(shock_txt)}</span>"
             f"</div>"
             f"<div style='font-size:1.15rem; font-weight:800; color:{color}; margin-bottom:6px;'>"
             f"{imp:+.2f}% Net Kâr Etkisi <span style='font-size:0.74rem; font-weight:600;'>({dir_txt})</span></div>"
-            f"<div style='font-size:0.79rem; color:#CFCAC0; line-height:1.45;'>{drv}</div>"
+            f"<div style='font-size:0.79rem; color:var(--wada-text-sec); line-height:1.45;'>{drv}</div>"
             f"</div>"
         )
 
     st.markdown(
-        f"<div style='background:#161C15; border:1px solid #2D392A; border-left:4px solid {sim_res['badge_color']}; "
+        f"<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-left:4px solid {sim_res['badge_color']}; "
         f"padding:13px 16px; border-radius:10px; margin:6px 0 12px 0;'>"
-        f"<div style='font-size:0.94rem; font-weight:700; color:#F2EFE9; margin-bottom:4px;'>"
+        f"<div style='font-size:0.94rem; font-weight:700; color:var(--wada-text); margin-bottom:4px;'>"
         f"{html_lib.escape(str(sim_res['resilience_badge']))} — Bileşik Bilanço Sonucu ({d_data['net_profit_change_pct']:+.2f}%)</div>"
-        f"<div style='font-size:0.85rem; color:#CFCAC0; line-height:1.5;'>{html_lib.escape(str(sim_res['verdict']))}</div>"
+        f"<div style='font-size:0.85rem; color:var(--wada-text-sec); line-height:1.5;'>{html_lib.escape(str(sim_res['verdict']))}</div>"
         f"</div>",
         unsafe_allow_html=True,
     )

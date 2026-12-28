@@ -105,7 +105,7 @@ def render_kap_feed_view(*, get_cached_kap_fn: Callable) -> None:
         src_badge = "Yedek Arşiv Modu (KAP API geçici erişilemedi)"
 
     st.markdown(
-        f"<div style='font-size:0.78rem; color:#9B968D; margin-bottom:10px;'>"
+        f"<div style='font-size:0.78rem; color:var(--wada-text-muted); margin-bottom:10px;'>"
         f"<b>{src_badge}</b> &nbsp;•&nbsp; Kapsam: <b>{html_lib.escape(kap_scope)}</b> ({html_lib.escape(kap_days_label)}) "
         f"&nbsp;•&nbsp; Listelenen: <b>{len(disclosures)} bildirim</b>"
         f"</div>",
@@ -120,18 +120,18 @@ def render_kap_feed_view(*, get_cached_kap_fn: Callable) -> None:
                 else f"{item['ticker']} Resmi KAP Bildirimleri ↗"
             )
             st.markdown(
-                f"<div style='background:#161C15; border:1px solid #2D392A; border-radius:10px; padding:14px 16px; margin-bottom:10px;'>"
+                f"<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-radius:10px; padding:14px 16px; margin-bottom:10px;'>"
                 f"<div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;'>"
                 f"<div style='display:flex; align-items:center; gap:8px; flex-wrap:wrap;'>"
-                f"<span style='font-weight:800; font-size:0.95rem; color:#D68C45;'>{html_lib.escape(str(item['ticker']))}</span>"
-                f"<span style='color:#9B968D; font-size:0.82rem;'>{html_lib.escape(str(item['company_name']))}</span>"
-                f"<span style='background:rgba(188,228,229,0.1); color:#9B968D; padding:2px 8px; border-radius:4px; font-size:0.72rem;'>{html_lib.escape(str(item['category']))}</span>"
+                f"<span style='font-weight:800; font-size:0.95rem; color:var(--wada-accent-hi);'>{html_lib.escape(str(item['ticker']))}</span>"
+                f"<span style='color:var(--wada-text-muted); font-size:0.82rem;'>{html_lib.escape(str(item['company_name']))}</span>"
+                f"<span style='background:var(--wada-sec-bg); color:var(--wada-sec); padding:2px 8px; border-radius:4px; font-size:0.72rem;'>{html_lib.escape(str(item['category']))}</span>"
                 f"</div><div>{item['badge_html']}</div></div>"
-                f"<div style='font-weight:600; font-size:0.88rem; color:#F2EFE9; margin-bottom:6px;'>{html_lib.escape(str(item['title']))}</div>"
-                f"<div style='color:#CFCAC0; font-size:0.82rem; line-height:1.5; margin-bottom:8px;'>{html_lib.escape(str(item['summary']))}</div>"
-                f"<div style='display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:#7D7870;'>"
+                f"<div style='font-weight:600; font-size:0.88rem; color:var(--wada-text); margin-bottom:6px;'>{html_lib.escape(str(item['title']))}</div>"
+                f"<div style='color:var(--wada-text-sec); font-size:0.82rem; line-height:1.5; margin-bottom:8px;'>{html_lib.escape(str(item['summary']))}</div>"
+                f"<div style='display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:var(--wada-text-muted);'>"
                 f"<span>Bildirim Tarihi: {html_lib.escape(str(item['time_str']))}</span>"
-                f"<a href='{html_lib.escape(str(item['kap_url']))}' target='_blank' style='color:#D68C45; text-decoration:none; font-weight:600; background:rgba(187,113,37,0.08); padding:4px 10px; border-radius:6px; border:1px solid rgba(187,113,37,0.25);'>{html_lib.escape(btn_label)}</a>"
+                f"<a href='{html_lib.escape(str(item['kap_url']))}' target='_blank' style='color:var(--wada-accent-hi); text-decoration:none; font-weight:600; background:var(--wada-accent-bg); padding:4px 10px; border-radius:6px; border:1px solid var(--wada-accent-border);'>{html_lib.escape(btn_label)}</a>"
                 f"</div></div>",
                 unsafe_allow_html=True,
             )

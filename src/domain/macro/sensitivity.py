@@ -165,11 +165,11 @@ def analyze_macro_sensitivity(
     # Risk & Dayanıklılık Sınıflandırması
     if total_impact >= 3.0:
         resilience_badge = "Makro Pozitif / Kur Korunaklı"
-        badge_color = "#7FA665"
+        badge_color = "#5FA885"
         verdict = f"{clean_sym}, mevcut senaryodaki kur ve emtia hareketlerinden net pozitif ayrışma potansiyeline sahiptir."
     elif total_impact >= -2.0:
         resilience_badge = "Dengeli & Dayanıklı Yapı"
-        badge_color = "#D68C45"
+        badge_color = "#DF9E5B"
         verdict = f"{clean_sym}, karşıt makro güçlerin birbirini dengelemesi sayesinde şoklara karşı yüksek bağışıklık göstermektedir."
     else:
         resilience_badge = "Makro Baskı / Yüksek Maliyet Riski"
@@ -213,7 +213,7 @@ def create_sensitivity_tornado_chart(sensitivity_data: Dict[str, Any], ticker: s
     ]
 
     colors = [
-        "#7FA665" if imp > 0 else ("#C85A4A" if imp < 0 else "#7D7870")
+        "#5FA885" if imp > 0 else ("#CF6056" if imp < 0 else "#7D7870")
         for imp in impacts
     ]
 
@@ -230,36 +230,36 @@ def create_sensitivity_tornado_chart(sensitivity_data: Dict[str, Any], ticker: s
             text=texts,
             textposition="outside",
             cliponaxis=False,
-            marker=dict(color=colors, line=dict(color="#161C15", width=1.5)),
-            textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif")
+            marker=dict(color=colors, line=dict(color="#151B28", width=1.5)),
+            textfont=dict(color="#F3EFE6", size=11, family="Inter, sans-serif")
         )
     )
 
     # 0 çizgisi
-    fig.add_vline(x=0, line_width=1.5, line_dash="dash", line_color="#9B968D")
+    fig.add_vline(x=0, line_width=1.5, line_dash="dash", line_color="#B8B4AC")
 
     fig.update_layout(
         title=dict(
             text=f"<b>{ticker}</b> Makro Şok Duyarlılık Analizi (Tornado)",
-            font=dict(size=13, color="#F2EFE9")
+            font=dict(size=13, color="#F3EFE6")
         ),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#161C15",
+        paper_bgcolor="#111622",
+        plot_bgcolor="#151B28",
         margin=dict(l=24, r=42, t=44, b=24),
         height=290,
         dragmode=False,
         xaxis=dict(
-            title=dict(text="Net Kâr & Marj Etkisi (%)", font=dict(color="#9B968D", size=11)),
+            title=dict(text="Net Kâr & Marj Etkisi (%)", font=dict(color="#B8B4AC", size=11)),
             fixedrange=True,
             range=[round(min_i - span_i * 0.38, 1), round(max_i + span_i * 0.38, 1)],
             ticksuffix="%",
-            tickfont=dict(color="#CFCAC0", size=10),
+            tickfont=dict(color="#D0CCC2", size=10),
             showgrid=True,
-            gridcolor="rgba(37, 49, 34, 0.4)"
+            gridcolor="rgba(34, 43, 61, 0.4)"
         ),
         yaxis=dict(
             fixedrange=True,
-            tickfont=dict(color="#CFCAC0", size=10),
+            tickfont=dict(color="#D0CCC2", size=10),
             autorange="reversed"
         )
     )

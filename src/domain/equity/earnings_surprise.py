@@ -104,7 +104,7 @@ def analyze_earnings_surprise(ticker: str, allow_live_yfinance: bool = True) -> 
         "ebitda_margin_pct": None,
         "margin_trend": "Bilinmiyor",
         "surprise_category": "Veri Bekleniyor",
-        "surprise_badge_color": "#9B968D",
+        "surprise_badge_color": "#B8B4AC",
         "analyst_takeaway": f"{clean_sym} için karşılaştırmalı yıllık gelir/kâr tablosu verisi bulunamadı.",
     }
 
@@ -173,28 +173,28 @@ def analyze_earnings_surprise(ticker: str, allow_live_yfinance: bool = True) -> 
 
     if np_growth >= 25.0 and rev_growth >= 15.0:
         res["surprise_category"] = "Güçlü Pozitif Büyüme"
-        res["surprise_badge_color"] = "#7FA665"
+        res["surprise_badge_color"] = "#5FA885"
         res["analyst_takeaway"] = (
             f"Net kâr aynı dönem bazında %{np_growth:+.1f} ve hasılat %{rev_growth:+.1f} artarak{std_note} "
             "güçlü operasyonel ivme ortaya koymuştur."
         )
     elif np_growth >= 5.0:
         res["surprise_category"] = "Dengeli / Pozitif Büyüme"
-        res["surprise_badge_color"] = "#D49B4B"
+        res["surprise_badge_color"] = "#D9A44E"
         res["analyst_takeaway"] = (
             f"Net kâr yıllık %{np_growth:+.1f}, hasılat %{rev_growth:+.1f} ile{std_note} "
             "dengeli büyüme ve kârlılık koruması göstermiştir."
         )
     elif np_growth >= -10.0:
         res["surprise_category"] = "Yatay / Sınırlı Baskı"
-        res["surprise_badge_color"] = "#D49B4B"
+        res["surprise_badge_color"] = "#D9A44E"
         res["analyst_takeaway"] = (
             f"Net kâr değişimi (%{np_growth:+.1f}) yatay/sınırlı baskı bandındadır{std_note}; "
             "sonraki çeyrek marj seyri izlenmelidir."
         )
     else:
         res["surprise_category"] = "Kâr Daralması / Negatif Sürpriz"
-        res["surprise_badge_color"] = "#C85A4A"
+        res["surprise_badge_color"] = "#CF6056"
         res["analyst_takeaway"] = (
             f"Yıllık net kâr değişimi (%{np_growth:+.1f}) belirgin daralma göstermektedir{std_note}; "
             "maliyet baskısı veya finansman giderleri kârlılığı törpülemiştir."
@@ -225,11 +225,11 @@ def create_growth_comparison_chart(data: Dict[str, Any], ticker: str) -> go.Figu
             x=categories,
             y=prev_vals,
             name="Önceki Aynı Dönem",
-            marker=dict(color="#64748B", line=dict(color="#161C15", width=1.5)),
+            marker=dict(color="#64748B", line=dict(color="#151B28", width=1.5)),
             text=[f"{v:,.1f} Mlr" for v in prev_vals],
             textposition="outside",
             cliponaxis=False,
-            textfont=dict(color="#CFCAC0", size=10.5),
+            textfont=dict(color="#D0CCC2", size=10.5),
             hovertemplate="<b>%{x}</b> (Önceki): %{y:,.2f} Mlr TL<extra></extra>",
         )
     )
@@ -238,11 +238,11 @@ def create_growth_comparison_chart(data: Dict[str, Any], ticker: str) -> go.Figu
             x=categories,
             y=cur_vals,
             name=f"Güncel ({data.get('period_key', 'Son')})",
-            marker=dict(color="#D68C45", line=dict(color="#161C15", width=1.5)),
+            marker=dict(color="#DF9E5B", line=dict(color="#151B28", width=1.5)),
             text=[f"{v:,.1f} Mlr" for v in cur_vals],
             textposition="outside",
             cliponaxis=False,
-            textfont=dict(color="#F2EFE9", size=11, family="Inter, sans-serif"),
+            textfont=dict(color="#F3EFE6", size=11, family="Inter, sans-serif"),
             hovertemplate="<b>%{x}</b> (Güncel): %{y:,.2f} Mlr TL<extra></extra>",
         )
     )
@@ -250,11 +250,11 @@ def create_growth_comparison_chart(data: Dict[str, Any], ticker: str) -> go.Figu
     fig.update_layout(
         title=dict(
             text=f"<b>{ticker}</b> Aynı Dönem Bilanço Büyümesi (YoY · {data.get('source', 'KAP')})",
-            font=dict(size=13, color="#F2EFE9"),
+            font=dict(size=13, color="#F3EFE6"),
             x=0.01,
         ),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25, 0.35)",
+        plot_bgcolor="rgba(26, 33, 48, 0.35)",
         barmode="group",
         bargap=0.28,
         bargroupgap=0.12,
@@ -267,16 +267,16 @@ def create_growth_comparison_chart(data: Dict[str, Any], ticker: str) -> go.Figu
             y=1.02,
             xanchor="right",
             x=1.0,
-            font=dict(color="#CFCAC0", size=10.5),
+            font=dict(color="#D0CCC2", size=10.5),
         ),
-        xaxis=dict(fixedrange=True, tickfont=dict(color="#CFCAC0", size=11)),
+        xaxis=dict(fixedrange=True, tickfont=dict(color="#D0CCC2", size=11)),
         yaxis=dict(
             fixedrange=True,
             range=[y_min, y_max],
             showgrid=True,
-            gridcolor="rgba(188, 228, 229, 0.12)",
-            tickfont=dict(color="#9B968D", size=10),
+            gridcolor="rgba(136, 179, 206, 0.12)",
+            tickfont=dict(color="#B8B4AC", size=10),
         ),
-        hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
+        hoverlabel=dict(bgcolor="#1A2130", bordercolor="#3B4963", font=dict(color="#F3EFE6", size=12)),
     )
     return fig

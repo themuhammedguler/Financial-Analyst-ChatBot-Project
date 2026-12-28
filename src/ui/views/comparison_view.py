@@ -26,6 +26,7 @@ from src.domain.equity.comparison import (
 from src.domain.financials.multi_period_xray import get_standard_comparison_warning
 from src.services.api.schemas import FundamentalReport
 from src.ui.page_guide import render_page_header_with_guide
+from src.ui.theme import get_active_palette
 
 _NONE_OPTION = "Yok (2'li Düello)"
 
@@ -110,7 +111,7 @@ def render_peer_comparison_view(
     col_c1, col_sw, col_c2, col_c3 = st.columns([2.0, 0.45, 2.0, 2.0])
     with col_c1:
         ticker_a = st.selectbox(
-            "1. Şirket (Raw Sienna)",
+            "1. Şirket",
             options=all_tickers,
             format_func=lambda x: f"{x} — {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
             key="compare_ticker_a",
@@ -120,14 +121,14 @@ def render_peer_comparison_view(
         st.button("⇄", key="btn_swap_peers", help="İlk iki şirketin yerini değiştir", use_container_width=True, on_click=_swap_peers)
     with col_c2:
         ticker_b = st.selectbox(
-            "2. Şirket (Nile Blue)",
+            "2. Şirket",
             options=all_tickers,
             format_func=lambda x: f"{x} — {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
             key="compare_ticker_b",
         )
     with col_c3:
         ticker_c_raw = st.selectbox(
-            "3. Şirket (Opsiyonel — Sage Green)",
+            "3. Şirket (Opsiyonel)",
             options=[_NONE_OPTION] + all_tickers,
             format_func=lambda x: x if x == _NONE_OPTION else f"{x} — {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
             key="compare_ticker_c",
@@ -216,21 +217,26 @@ def render_peer_comparison_view(
         pb = f"{s['pb_ratio']:.2f}x" if isinstance(s.get("pb_ratio"), (int, float)) else "—"
         return f"F/K {pe} · PD/DD {pb}"
 
-    def _peer_hero_card(s: Dict[str, Any], accent: str, border_rgba: str, badge_bg: str, extra_score: str) -> str:
+    _pal = get_active_palette()
+    _c_a = _pal["series"][0]
+    _c_b = _pal["series"][1]
+    _c_c = _pal["series"][2]
+
+    def _peer_hero_card(s: Dict[str, Any], accent: str, extra_score: str) -> str:
         return (
-            f"<div style='background:linear-gradient(145deg, #182017 0%, #253122 100%); border:1px solid {border_rgba}; "
+            f"<div style='background:linear-gradient(145deg, var(--wada-surface) 0%, var(--wada-elevated) 100%); border:1px solid var(--wada-border-strong); "
             f"border-top:3px solid {accent}; border-radius:12px; padding:14px 16px; min-width:0;'>"
             "<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;'>"
             f"<span style='font-size:1.2rem; font-weight:800; color:{accent};'>{html_lib.escape(s['ticker'])}</span>"
-            f"<span style='font-size:0.70rem; font-weight:700; color:#F2EFE9; background:{badge_bg}; border:1px solid {border_rgba}; "
+            f"<span style='font-size:0.70rem; font-weight:700; color:var(--wada-text); background:var(--wada-bg); border:1px solid {accent}; "
             f"padding:2px 8px; border-radius:999px; white-space:nowrap; flex-shrink:0;'>{html_lib.escape(s['accounting_standard'])} · {html_lib.escape(s['latest_period'])}</span>"
             "</div>"
-            f"<div style='font-size:0.82rem; color:#CFCAC0; margin-bottom:9px;'>{html_lib.escape(s['company_name'])} · <span style='color:#9B968D;'>{html_lib.escape(s['sector'])}</span></div>"
-            "<div style='display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:0.84rem; color:#F2EFE9; font-weight:700; margin-bottom:4px;'>"
+            f"<div style='font-size:0.82rem; color:var(--wada-text-sec); margin-bottom:9px;'>{html_lib.escape(s['company_name'])} · <span style='color:var(--wada-text-muted);'>{html_lib.escape(s['sector'])}</span></div>"
+            "<div style='display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:0.84rem; color:var(--wada-text); font-weight:700; margin-bottom:4px;'>"
             f"<span>{_fmt_px(s)}</span>"
             f"<span style='white-space:nowrap;'>{html_lib.escape(s['market_cap_str'])}</span>"
             "</div>"
-            "<div style='display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:0.76rem; color:#9B968D;'>"
+            "<div style='display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:0.76rem; color:var(--wada-text-muted);'>"
             f"<span>{_fmt_mult(s)}</span>"
             f"<span style='white-space:nowrap;'>{extra_score}</span>"
             "</div>"
@@ -243,44 +249,41 @@ def render_peer_comparison_view(
         else "DENGELİ DÜELLO"
     )
     win_color = (
-        "#D68C45"
+        _c_a
         if h2h["overall_winner"] == ticker_a
-        else ("#BCE4E5" if h2h["overall_winner"] == ticker_b else ("#7FA665" if ticker_c and h2h["overall_winner"] == ticker_c else "#B59392"))
+        else (_c_b if h2h["overall_winner"] == ticker_b else (_c_c if ticker_c and h2h["overall_winner"] == ticker_c else _pal["accent_tertiary"]))
     )
 
     score_line = (
-        f"<span style='color:#D68C45;'>{h2h['wins_a']}</span>"
-        "<span style='color:#7D7870; font-size:1.05rem; margin:0 5px;'>–</span>"
-        f"<span style='color:#BCE4E5;'>{h2h['wins_b']}</span>"
+        f"<span style='color:{_c_a};'>{h2h['wins_a']}</span>"
+        "<span style='color:var(--wada-text-muted); font-size:1.05rem; margin:0 5px;'>–</span>"
+        f"<span style='color:{_c_b};'>{h2h['wins_b']}</span>"
     )
     if snap_c is not None:
         score_line += (
-            "<span style='color:#7D7870; font-size:1.05rem; margin:0 5px;'>–</span>"
-            f"<span style='color:#7FA665;'>{h2h['wins_c']}</span>"
+            "<span style='color:var(--wada-text-muted); font-size:1.05rem; margin:0 5px;'>–</span>"
+            f"<span style='color:{_c_c};'>{h2h['wins_c']}</span>"
         )
 
     card_a_html = _peer_hero_card(
-        snap_a, "#D68C45", "rgba(187,113,37,0.48)", "rgba(187,113,37,0.22)",
-        f"ROE: <b style='color:#D68C45;'>%{snap_a['roe_pct']:.1f}</b>",
+        snap_a, _c_a, f"ROE: <b style='color:{_c_a};'>%{snap_a['roe_pct']:.1f}</b>"
     )
     card_b_html = _peer_hero_card(
-        snap_b, "#BCE4E5", "rgba(188,228,229,0.40)", "rgba(188,228,229,0.16)",
-        f"ROE: <b style='color:#BCE4E5;'>%{snap_b['roe_pct']:.1f}</b>",
+        snap_b, _c_b, f"ROE: <b style='color:{_c_b};'>%{snap_b['roe_pct']:.1f}</b>"
     )
     score_box_html = (
-        "<div style='background:#161C15; border:1px solid #2D392A; border-radius:12px; padding:12px 10px; "
+        "<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-radius:12px; padding:12px 10px; "
         "display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; min-width:0;'>"
-        "<div style='font-size:0.68rem; color:#9B968D; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:4px;'>10 KRİTER DÜELLO</div>"
-        f"<div style='font-size:1.55rem; font-weight:800; color:#F2EFE9; letter-spacing:0.03em; margin-bottom:6px;'>{score_line}</div>"
-        f"<span style='font-size:0.70rem; font-weight:700; color:{win_color}; background:rgba(37,49,34,0.85); border:1px solid {win_color}; "
+        "<div style='font-size:0.68rem; color:var(--wada-text-muted); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:4px;'>10 KRİTER DÜELLO</div>"
+        f"<div style='font-size:1.55rem; font-weight:800; color:var(--wada-text); letter-spacing:0.03em; margin-bottom:6px;'>{score_line}</div>"
+        f"<span style='font-size:0.70rem; font-weight:700; color:{win_color}; background:var(--wada-elevated); border:1px solid {win_color}; "
         f"padding:3px 10px; border-radius:999px; white-space:nowrap;'>{html_lib.escape(winner_txt)}</span>"
         "</div>"
     )
 
     if snap_c is not None:
         card_c_html = _peer_hero_card(
-            snap_c, "#7FA665", "rgba(127,166,101,0.42)", "rgba(127,166,101,0.18)",
-            f"ROE: <b style='color:#7FA665;'>%{snap_c['roe_pct']:.1f}</b>",
+            snap_c, _c_c, f"ROE: <b style='color:{_c_c};'>%{snap_c['roe_pct']:.1f}</b>"
         )
         hero_html = (
             "<div style='display:grid; grid-template-columns:1fr 1fr 1fr 0.72fr; gap:12px; align-items:stretch; margin:10px 0 16px 0;'>"
@@ -302,8 +305,8 @@ def render_peer_comparison_view(
         llm_col_l, llm_col_r = st.columns([3.2, 1.4])
         with llm_col_l:
             st.markdown(
-                "<div style='font-size:0.84rem; color:#CFCAC0; padding-top:6px;'>"
-                "<b style='color:#D68C45;'>MG LLM v3.1 Objektif Düello Özeti</b> · "
+                "<div style='font-size:0.84rem; color:var(--wada-text-sec); padding-top:6px;'>"
+                "<b style='color:var(--wada-accent-hi);'>MG LLM v3.1 Objektif Düello Özeti</b> · "
                 "Tüm doğrulanmış F/K, PD/DD, TMS 29 Reel ROE, Altman Z ve 6A getiri verilerini tek tıkla kurumsal özet haline getirir."
                 "</div>",
                 unsafe_allow_html=True,
@@ -331,9 +334,9 @@ def render_peer_comparison_view(
         saved_duel = st.session_state.get("peer_duel_llm_summary")
         if isinstance(saved_duel, dict) and saved_duel.get("key") == duel_key and saved_duel.get("text"):
             st.markdown(
-                f"<div style='background:#161C15; border:1px solid #2D392A; border-left:4px solid #7FA665; "
+                f"<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-left:4px solid var(--wada-pos); "
                 f"border-radius:10px; padding:16px 18px; margin:6px 0 14px 0;'>"
-                f"<div style='font-size:0.74rem; color:#7FA665; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:6px;'>"
+                f"<div style='font-size:0.74rem; color:var(--wada-pos); font-weight:700; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:6px;'>"
                 f"MG LLM Objektif Karşılaştırma Özeti ({html_lib.escape(duel_title)})</div>"
                 f"{saved_duel['text']}</div>",
                 unsafe_allow_html=True,
@@ -359,9 +362,9 @@ def render_peer_comparison_view(
             + (f", <b>{html_lib.escape(ticker_c)}</b> <b>{h2h['wins_c']}</b>" if ticker_c else "")
         )
         st.markdown(
-            f"<div style='background:#1A2219; border:1px solid #2D392A; border-left:4px solid #BB7125; border-radius:9px; padding:12px 16px; margin-top:6px;'>"
-            f"<div style='font-size:0.78rem; color:#D68C45; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;'>Analitik Mukayese Sentezi</div>"
-            f"<div style='font-size:0.88rem; color:#E5E0D7; line-height:1.55;'>{html_lib.escape(comp_summary['verdict_text'].replace('**', ''))}"
+            f"<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-left:4px solid var(--wada-accent); border-radius:9px; padding:12px 16px; margin-top:6px;'>"
+            f"<div style='font-size:0.78rem; color:var(--wada-accent-hi); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:4px;'>Analitik Mukayese Sentezi</div>"
+            f"<div style='font-size:0.88rem; color:var(--wada-text); line-height:1.55;'>{html_lib.escape(comp_summary['verdict_text'].replace('**', ''))}"
             f"&nbsp;·&nbsp; 10 kriterlik kantitatif kıyaslamada {extra_score_txt} kategoride öne çıkmaktadır.</div></div>",
             unsafe_allow_html=True,
         )
@@ -379,55 +382,55 @@ def render_peer_comparison_view(
             nd_s = f"{s['net_debt_to_ebitda']:.2f}x" if isinstance(s.get("net_debt_to_ebitda"), (int, float)) else "—"
             cr_s = f"{s['current_ratio']:.2f}x" if isinstance(s.get("current_ratio"), (int, float)) else "—"
             return (
-                f"<div style='background:#182017; border:1px solid #2D392A; border-left:3px solid {accent}; "
+                f"<div style='background:var(--wada-surface); border:1px solid var(--wada-border); border-left:3px solid {accent}; "
                 f"border-radius:10px; padding:14px 16px;'>"
                 f"<div style='font-weight:700; color:{accent}; font-size:0.94rem; margin-bottom:10px;'>"
                 f"{html_lib.escape(s['ticker'])} — Resmi KAP ({html_lib.escape(s['latest_period'])} · {html_lib.escape(s['accounting_standard'])})</div>"
-                f"<div style='display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.82rem; color:#CFCAC0;'>"
-                f"<div>Hasılat: <b style='color:#F2EFE9;'>{rev_s}</b></div>"
-                f"<div>Net Kâr: <b style='color:#F2EFE9;'>{ni_s}</b></div>"
-                f"<div>Özkaynak: <b style='color:#F2EFE9;'>{eq_s}</b></div>"
-                f"<div>Net Borç / FAVÖK: <b style='color:#F2EFE9;'>{nd_s}</b></div>"
-                f"<div>Cari Oran: <b style='color:#F2EFE9;'>{cr_s}</b></div>"
-                f"<div>Aktif Devir / Kaldıraç: <b style='color:#F2EFE9;'>{s['asset_turnover']:.2f}x / {s['equity_multiplier']:.2f}x</b></div>"
+                f"<div style='display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.82rem; color:var(--wada-text-sec);'>"
+                f"<div>Hasılat: <b style='color:var(--wada-text);'>{rev_s}</b></div>"
+                f"<div>Net Kâr: <b style='color:var(--wada-text);'>{ni_s}</b></div>"
+                f"<div>Özkaynak: <b style='color:var(--wada-text);'>{eq_s}</b></div>"
+                f"<div>Net Borç / FAVÖK: <b style='color:var(--wada-text);'>{nd_s}</b></div>"
+                f"<div>Cari Oran: <b style='color:var(--wada-text);'>{cr_s}</b></div>"
+                f"<div>Aktif Devir / Kaldıraç: <b style='color:var(--wada-text);'>{s['asset_turnover']:.2f}x / {s['equity_multiplier']:.2f}x</b></div>"
                 f"</div></div>"
             )
 
         if snap_c is not None:
             kb1, kb2, kb3 = st.columns(3)
-            kb1.markdown(_kap_card_html(snap_a, "#D68C45"), unsafe_allow_html=True)
-            kb2.markdown(_kap_card_html(snap_b, "#BCE4E5"), unsafe_allow_html=True)
-            kb3.markdown(_kap_card_html(snap_c, "#7FA665"), unsafe_allow_html=True)
+            kb1.markdown(_kap_card_html(snap_a, _c_a), unsafe_allow_html=True)
+            kb2.markdown(_kap_card_html(snap_b, _c_b), unsafe_allow_html=True)
+            kb3.markdown(_kap_card_html(snap_c, _c_c), unsafe_allow_html=True)
         else:
             kb1, kb2 = st.columns(2)
-            kb1.markdown(_kap_card_html(snap_a, "#D68C45"), unsafe_allow_html=True)
-            kb2.markdown(_kap_card_html(snap_b, "#BCE4E5"), unsafe_allow_html=True)
+            kb1.markdown(_kap_card_html(snap_a, _c_a), unsafe_allow_html=True)
+            kb2.markdown(_kap_card_html(snap_b, _c_b), unsafe_allow_html=True)
 
     with cmp_t3:
         h2h_df = pd.DataFrame(h2h["rows"])
         st.dataframe(h2h_df, use_container_width=True, hide_index=True)
 
-        def _cat_risk_card(sym: str, rep: FundamentalReport, accent: str, border_rgba: str) -> str:
+        def _cat_risk_card(sym: str, rep: FundamentalReport, accent: str) -> str:
             cats = "".join(f"<li style='margin:4px 0;'>{html_lib.escape(c)}</li>" for c in (rep.catalysts or ["Operasyonel verimlilik"])[:3])
             risks = "".join(f"<li style='margin:4px 0;'>{html_lib.escape(r)}</li>" for r in (rep.risk_factors or ["Makroekonomik dalgalanma"])[:3])
             return (
-                f"<div style='background:#182017; border:1px solid {border_rgba}; border-radius:10px; padding:14px 16px;'>"
+                f"<div style='background:var(--wada-surface); border:1px solid var(--wada-border-strong); border-top:2.5px solid {accent}; border-radius:10px; padding:14px 16px;'>"
                 f"<div style='font-weight:700; color:{accent}; font-size:0.92rem; margin-bottom:8px;'>{html_lib.escape(sym)} — Katalizörler & Riskler</div>"
-                f"<div style='font-size:0.76rem; color:#A3C586; font-weight:700; text-transform:uppercase;'>Büyüme Katalizörleri</div>"
-                f"<ul style='margin:4px 0 10px 16px; padding:0; font-size:0.82rem; color:#CFCAC0;'>{cats}</ul>"
-                f"<div style='font-size:0.76rem; color:#E08679; font-weight:700; text-transform:uppercase;'>İzlenecek Riskler</div>"
-                f"<ul style='margin:4px 0 0 16px; padding:0; font-size:0.82rem; color:#CFCAC0;'>{risks}</ul></div>"
+                f"<div style='font-size:0.76rem; color:var(--wada-pos); font-weight:700; text-transform:uppercase;'>Büyüme Katalizörleri</div>"
+                f"<ul style='margin:4px 0 10px 16px; padding:0; font-size:0.82rem; color:var(--wada-text-sec);'>{cats}</ul>"
+                f"<div style='font-size:0.76rem; color:var(--wada-neg); font-weight:700; text-transform:uppercase;'>İzlenecek Riskler</div>"
+                f"<ul style='margin:4px 0 0 16px; padding:0; font-size:0.82rem; color:var(--wada-text-sec);'>{risks}</ul></div>"
             )
 
         if rep_c is not None and ticker_c:
             cr_a, cr_b, cr_c = st.columns(3)
-            cr_a.markdown(_cat_risk_card(ticker_a, rep_a, "#D68C45", "rgba(187,113,37,0.38)"), unsafe_allow_html=True)
-            cr_b.markdown(_cat_risk_card(ticker_b, rep_b, "#BCE4E5", "rgba(188,228,229,0.34)"), unsafe_allow_html=True)
-            cr_c.markdown(_cat_risk_card(ticker_c, rep_c, "#7FA665", "rgba(127,166,101,0.38)"), unsafe_allow_html=True)
+            cr_a.markdown(_cat_risk_card(ticker_a, rep_a, _c_a), unsafe_allow_html=True)
+            cr_b.markdown(_cat_risk_card(ticker_b, rep_b, _c_b), unsafe_allow_html=True)
+            cr_c.markdown(_cat_risk_card(ticker_c, rep_c, _c_c), unsafe_allow_html=True)
         else:
             cr_a, cr_b = st.columns(2)
-            cr_a.markdown(_cat_risk_card(ticker_a, rep_a, "#D68C45", "rgba(187,113,37,0.38)"), unsafe_allow_html=True)
-            cr_b.markdown(_cat_risk_card(ticker_b, rep_b, "#BCE4E5", "rgba(188,228,229,0.34)"), unsafe_allow_html=True)
+            cr_a.markdown(_cat_risk_card(ticker_a, rep_a, _c_a), unsafe_allow_html=True)
+            cr_b.markdown(_cat_risk_card(ticker_b, rep_b, _c_b), unsafe_allow_html=True)
 
         st.download_button(
             f"Kıyaslama Matrisini İndir ({duel_key}.csv)",

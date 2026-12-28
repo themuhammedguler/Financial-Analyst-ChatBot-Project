@@ -147,7 +147,7 @@ def export_chat_history_html(
         # Markdown linkler [metin](url) — yalnızca güvenli http/https bağlantıları
         s = re.sub(
             r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
-            r"<a href='\2' target='_blank' rel='noopener' style='color:#D68C45; text-decoration:none;'>\1</a>",
+            r"<a href='\2' target='_blank' rel='noopener' style='color:#DF9E5B; text-decoration:none;'>\1</a>",
             s,
         )
         s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
@@ -191,7 +191,7 @@ def export_chat_history_html(
                 t_html.append(
                     "<thead><tr>"
                     + "".join(
-                        f"<th style='text-align:left; padding:8px 10px; background:#1A2219; border:1px solid #2D392A; color:#D68C45;'>{_inline_md(c)}</th>"
+                        f"<th style='text-align:left; padding:8px 10px; background:#1A2130; border:1px solid #2B364B; color:#DF9E5B;'>{_inline_md(c)}</th>"
                         for c in rows[0]
                     )
                     + "</tr></thead><tbody>"
@@ -200,7 +200,7 @@ def export_chat_history_html(
                     t_html.append(
                         "<tr>"
                         + "".join(
-                            f"<td style='padding:7px 10px; border:1px solid #2D392A; color:#E5E0D7;'>{_inline_md(c)}</td>"
+                            f"<td style='padding:7px 10px; border:1px solid #2B364B; color:#EDE8DC;'>{_inline_md(c)}</td>"
                             for c in r
                         )
                         + "</tr>"
@@ -222,13 +222,13 @@ def export_chat_history_html(
             _flush_table()
             if re.fullmatch(r"(?:-{3,}|\*{3,}|_{3,})", line):
                 _flush_list()
-                paragraphs.append("<hr style='border:none; border-top:1px solid #2D392A; margin:14px 0;'>")
+                paragraphs.append("<hr style='border:none; border-top:1px solid #2B364B; margin:14px 0;'>")
             elif line.startswith("- ") or line.startswith("* ") or line.startswith("● ") or line.startswith("• "):
                 list_items.append(f"<li style='margin:4px 0; line-height:1.55;'>{_inline_md(line[2:].strip())}</li>")
             elif line.startswith("#"):
                 _flush_list()
                 clean_h = _inline_md(line.lstrip("#").strip())
-                paragraphs.append(f"<h4 style='color: #D68C45; margin-top: 14px; margin-bottom: 6px;'>{clean_h}</h4>")
+                paragraphs.append(f"<h4 style='color: #DF9E5B; margin-top: 14px; margin-bottom: 6px;'>{clean_h}</h4>")
             else:
                 _flush_list()
                 paragraphs.append(f"<p style='margin: 6px 0; line-height: 1.6;'>{_inline_md(line)}</p>")
@@ -250,15 +250,15 @@ def export_chat_history_html(
             std = html.escape(str(s.get("accounting_standard") or s.get("standard") or ""))
             url = str(s.get("kap_url") or s.get("url") or "").strip()
             link_tag = (
-                f" <a href='{html.escape(url)}' target='_blank' rel='noopener' style='color:#D68C45; text-decoration:none;'>[Resmi KAP PDF ↗]</a>"
+                f" <a href='{html.escape(url)}' target='_blank' rel='noopener' style='color:#DF9E5B; text-decoration:none;'>[Resmi KAP PDF ↗]</a>"
                 if url.startswith(("http://", "https://"))
                 else ""
             )
             meta_bits = " | ".join(b for b in (fn, f"Sayfa: {pg}" if pg else "", " · ".join(x for x in (period, std) if x)) if b)
             items_html.append(
-                f"<li style='margin:4px 0; font-size:12px; color:#CFCAC0;'>"
+                f"<li style='margin:4px 0; font-size:12px; color:#D0CCC2;'>"
                 f"<strong>PDF Kaynak {idx}:</strong> {comp}{link_tag}"
-                f"<div style='color:#9B968D; font-size:11px;'>{meta_bits}</div></li>"
+                f"<div style='color:#B8B4AC; font-size:11px;'>{meta_bits}</div></li>"
             )
         for ss in struct_list[:4]:
             badge = html.escape(str(ss.get("badge") or "Kaynak"))
@@ -266,25 +266,25 @@ def export_chat_history_html(
             detail = html.escape(str(ss.get("detail") or "")[:140])
             url = str(ss.get("url") or "").strip()
             link_tag = (
-                f" <a href='{html.escape(url)}' target='_blank' rel='noopener' style='color:#D68C45; text-decoration:none;'>[Kaynağa Git ↗]</a>"
+                f" <a href='{html.escape(url)}' target='_blank' rel='noopener' style='color:#DF9E5B; text-decoration:none;'>[Kaynağa Git ↗]</a>"
                 if url.startswith(("http://", "https://"))
                 else ""
             )
             detail_div = (
-                f"<div style='color:#9B968D; font-size:11px;'>{detail}</div>"
+                f"<div style='color:#B8B4AC; font-size:11px;'>{detail}</div>"
                 if detail
                 else ""
             )
             items_html.append(
-                f"<li style='margin:4px 0; font-size:12px; color:#CFCAC0;'>"
+                f"<li style='margin:4px 0; font-size:12px; color:#D0CCC2;'>"
                 f"<strong>{badge}:</strong> {title}{link_tag}"
                 f"{detail_div}</li>"
             )
         if not items_html:
             return ""
         return (
-            "<div style='margin-top:14px; padding:12px 14px; background:#161C15; border:1px solid #2D392A; border-radius:8px;'>"
-            "<div style='font-size:12px; font-weight:600; color:#D68C45; margin-bottom:6px;'>Referans Alınan KAP Raporları &amp; Canlı Kaynaklar</div>"
+            "<div style='margin-top:14px; padding:12px 14px; background:#151B28; border:1px solid #2B364B; border-radius:8px;'>"
+            "<div style='font-size:12px; font-weight:600; color:#DF9E5B; margin-bottom:6px;'>Referans Alınan KAP Raporları &amp; Canlı Kaynaklar</div>"
             "<ul style='margin:0; padding-left:18px;'>" + "".join(items_html) + "</ul></div>"
         )
 
@@ -332,13 +332,13 @@ def export_chat_history_html(
     <title>BIST Finansal Analiz Raporu - {clean_ticker}</title>
     <style>
         :root {{
-            --bg: #111611;
-            --surface: #161C15;
-            --card-border: #2D392A;
-            --text-primary: #F2EFE9;
-            --text-secondary: #9B968D;
-            --accent: #D68C45;
-            --accent-green: #7FA665;
+            --bg: #111622;
+            --surface: #151B28;
+            --card-border: #2B364B;
+            --text-primary: #F3EFE6;
+            --text-secondary: #B8B4AC;
+            --accent: #DF9E5B;
+            --accent-green: #5FA885;
         }}
         body {{
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -354,7 +354,7 @@ def export_chat_history_html(
             width: 100%;
         }}
         .header {{
-            background: linear-gradient(135deg, #1A2219 0%, #2D392A 100%);
+            background: linear-gradient(135deg, #1A2130 0%, #2B364B 100%);
             border: 1px solid var(--card-border);
             border-radius: 12px;
             padding: 24px;
@@ -367,7 +367,7 @@ def export_chat_history_html(
             margin-bottom: 12px;
         }}
         .badge {{
-            background: rgba(187, 113, 37, 0.15);
+            background: rgba(200, 135, 70, 0.15);
             color: var(--accent);
             padding: 4px 10px;
             border-radius: 6px;
@@ -395,11 +395,11 @@ def export_chat_history_html(
             border: 1px solid var(--card-border);
         }}
         .user-card {{
-            background-color: #1A2219;
+            background-color: #1A2130;
             border-left: 4px solid var(--accent);
         }}
         .assistant-card {{
-            background-color: #161C15;
+            background-color: #151B28;
             border-left: 4px solid var(--accent-green);
         }}
         .card-header {{
@@ -424,13 +424,13 @@ def export_chat_history_html(
         .card-body {{
             font-size: 14px;
             line-height: 1.65;
-            color: #E5E0D7;
+            color: #EDE8DC;
         }}
         .card-body strong {{
             color: #FFFFFF;
         }}
         .disclaimer {{
-            background: rgba(26, 34, 25, 0.7);
+            background: rgba(26, 33, 48, 0.7);
             border: 1px dashed var(--card-border);
             border-radius: 8px;
             padding: 16px;
@@ -464,7 +464,7 @@ def export_chat_history_html(
         <div class="header">
             <div class="badge-bar">
                 <span class="badge">BIST RESEARCH MEMO</span>
-                <span class="badge" style="background: rgba(127, 166, 101, 0.15); color: #7FA665;">{clean_ticker}</span>
+                <span class="badge" style="background: rgba(95, 168, 133, 0.15); color: #5FA885;">{clean_ticker}</span>
             </div>
             <h1>BIST Finansal Araştırma & Sohbet Raporu</h1>
             <div class="meta-info">
