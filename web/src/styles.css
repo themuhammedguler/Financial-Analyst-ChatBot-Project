@@ -490,7 +490,7 @@ table.wada-table tr:hover td {
 }
 
 .chat-hero {
-  margin: 2.5vh auto 20px auto;
+  margin: 10vh auto 20px auto;
   text-align: center;
   width: 100%;
   padding: 8px 0 12px 0;
@@ -850,7 +850,7 @@ table.wada-table tr:hover td {
     min-height: calc(100vh - 140px);
   }
   .chat-hero {
-    margin: 6px auto 14px auto;
+    margin: 24px auto 16px auto;
     padding: 4px 0 8px 0;
   }
   .chat-hero-avatar {
