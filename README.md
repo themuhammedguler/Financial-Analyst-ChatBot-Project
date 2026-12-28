@@ -6,8 +6,7 @@
 
 ### [Uygulamaya Git — Canlı Web Terminali (Google Cloud Run)](https://financial-analyst-chatbot-5201579901.europe-west1.run.app/)
 
-[![Cloud Run](https://img.shields.io/badge/Canl%C4%B1%20Uygulama-Google%20Cloud%20Run-C88746?style=for-the-badge&logo=googlecloud&logoColor=white)](https://financial-analyst-chatbot-5201579901.europe-west1.run.app/)
-[![Streamlit Backup](https://img.shields.io/badge/Yedek%20Aray%C3%BCz-Streamlit%20Cloud-1A2130?style=for-the-badge&logo=streamlit&logoColor=white)](https://financial-analyst-chatbot-project.streamlit.app/)
+**Borsa İstanbul (BIST 100) şirketleri ve TEFAS yatırım fonları için geliştirilmiş, resmi KAP XBRL bilançolarını canlı piyasa verileriyle birleştiren kurumsal finansal analiz platformu.**
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-38BDF8?logo=python&logoColor=white)](https://python.org)
 [![Models](https://img.shields.io/badge/LLM-MG%20LLM%20v3.1%20(Qwen3--8B)%20%7C%20Gemini-C88746)](deploy/modal_vllm_server.py)
@@ -18,8 +17,6 @@
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 <br/>
-
-**Borsa İstanbul (BIST 100) şirketleri ve TEFAS yatırım fonları için geliştirilmiş, resmi KAP XBRL bilançolarını canlı piyasa verileriyle birleştiren kurumsal finansal analiz platformu.**
 
 Kendi eğittiğimiz **MG LLM v3.1** (`Qwen/Qwen3-8B` · Modal Serverless L4) ve **Gemini** hibrit yapay zekâ motoruyla; enflasyon muhasebesi (TMS 29) ile banka (BDDK) kârlarını ayıran, 4'lü bilanço tuzaklarını tarayan ve mobil/PWA uyumlu hızlı karar deneyimi sunar.
 
