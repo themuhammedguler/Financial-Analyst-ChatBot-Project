@@ -10,6 +10,7 @@ import streamlit as st
 from src.data_providers.kap_downloader import BIST_100_COMPANIES
 from src.domain.market.heatmap import create_bist_treemap
 from src.domain.market.screener import filter_and_rank_screener
+from src.ui.page_guide import render_page_header_with_guide
 
 
 def _fmt_pct(val: Any) -> str:
@@ -27,10 +28,11 @@ def render_market_heatmap_and_screener_view(
     render_chart_fn: Callable,
 ) -> None:
     """BIST 100 Sektörel Treemap ve dürüst rasyo/temettü formatlı Screener ekranını render eder."""
-    st.markdown("### BIST 100 Sektörel Piyasa Isı Haritası & Hisse Tarayıcı")
-    st.caption(
+    render_page_header_with_guide(
+        "screener",
+        "BIST 100 Sektörel Piyasa Isı Haritası & Hisse Tarayıcı",
         "Piyasa değeri ağırlıklı sektörel ısı haritası (Treemap) ve DuPont ROE, Altman Z-Skoru "
-        "ile çarpanlara dayalı liderlik tarayıcısı."
+        "ile çarpanlara dayalı liderlik tarayıcısı.",
     )
 
     col_t_title, col_t_btn = st.columns([3, 1])

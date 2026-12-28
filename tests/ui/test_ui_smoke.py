@@ -272,3 +272,7 @@ def test_ui_smoke_tefas_and_portfolio_risk_desk():
         at.session_state["active_module"] = "Portföy Risk Simülatörü"
         at.run()
         assert not at.exception, f"Portfolio Risk screen exception: {at.exception}"
+
+        at.session_state["active_module"] = "Hızlı Karar & Fırsat Özeti"
+        at.run()
+        assert not at.exception, f"Quick Decision screen exception: {at.exception}"

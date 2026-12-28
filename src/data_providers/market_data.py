@@ -135,26 +135,49 @@ def fetch_ticker_market_data(
         "status": "ok"
     }
 
+    _fetch_period_map = {
+        "1mo": "2y",
+        "3mo": "2y",
+        "6mo": "2y",
+        "1y": "2y",
+        "2y": "5y",
+        "5y": "5y",
+    }
+    _visible_bars_map = {
+        "1mo": 22,
+        "3mo": 66,
+        "6mo": 132,
+        "1y": 252,
+        "2y": 504,
+    }
+
     try:
         t = yf.Ticker(norm_sym)
-        df = t.history(period=period)
-        if df is None or df.empty:
+        fetch_p = _fetch_period_map.get(period, period)
+        df_full = t.history(period=fetch_p)
+        if df_full is None or df_full.empty:
+            df_full = t.history(period=period)
+        if df_full is None or df_full.empty:
             metrics["status"] = "no_data"
             return None, metrics
 
-        # İndeksi datetime formatına garanti et ve boş/NaN kapanış satırlarını (seans öncesi/gece yarısı) temizle
-        df.index = pd.to_datetime(df.index)
-        if "Close" in df.columns:
-            df = df.dropna(subset=["Close"])
-        if df.empty:
+        # İndeksi datetime formatına garanti et ve boş/NaN kapanış satırlarını temizle
+        df_full.index = pd.to_datetime(df_full.index)
+        if "Close" in df_full.columns:
+            df_full = df_full.dropna(subset=["Close"])
+        if df_full.empty:
             metrics["status"] = "no_data"
             return None, metrics
 
-        # Teknik göstergeler
-        df["SMA20"] = df["Close"].rolling(window=20).mean()
-        df["SMA50"] = df["Close"].rolling(window=50).mean()
-        df["SMA200"] = df["Close"].rolling(window=200).mean()
-        df["RSI"] = calculate_rsi(df["Close"], 14)
+        # Teknik göstergeleri TAM seri üzerinde hesapla (SMA 200 ilk günden itibaren kesintisiz çizilsin!)
+        df_full["SMA20"] = df_full["Close"].rolling(window=20, min_periods=1).mean()
+        df_full["SMA50"] = df_full["Close"].rolling(window=50, min_periods=1).mean()
+        df_full["SMA200"] = df_full["Close"].rolling(window=200, min_periods=30).mean()
+        df_full["RSI"] = calculate_rsi(df_full["Close"], 14)
+
+        df_52w = df_full.tail(252)
+        vis_bars = _visible_bars_map.get(period)
+        df = df_full.tail(vis_bars).copy() if (vis_bars and len(df_full) > vis_bars) else df_full.copy()
 
         # Son gün değerleri
         last_row = df.iloc[-1]
@@ -172,8 +195,8 @@ def fetch_ticker_market_data(
         metrics["volume"] = int(last_row["Volume"])
 
         # 52 Haftalık aralık
-        metrics["fifty_two_week_low"] = float(df["Low"].min())
-        metrics["fifty_two_week_high"] = float(df["High"].max())
+        metrics["fifty_two_week_low"] = float(df_52w["Low"].min())
+        metrics["fifty_two_week_high"] = float(df_52w["High"].max())
 
         # Son RSI ve SMA değerleri
         metrics["rsi_14"] = float(df["RSI"].dropna().iloc[-1]) if not df["RSI"].dropna().empty else None

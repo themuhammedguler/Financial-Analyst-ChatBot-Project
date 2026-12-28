@@ -505,29 +505,32 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
         )
 
     fig_growth.update_layout(
-        title=dict(text="Baz 100 Kümülatif Getiri Kıyaslaması (TL)", font=dict(size=13, color="# F8FAFC")),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#161C15",
+        title=dict(text="Baz 100 Kümülatif Getiri Yarışı (TL · Başlangıç = 100)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(26, 34, 25, 0.45)",
         font=dict(color="#E5E0D7", size=11),
-        xaxis=dict(gridcolor="#2D392A"),
-        yaxis=dict(title="Baz 100 Değer", gridcolor="#2D392A"),
-        legend=dict(orientation="h", y=-0.22, x=0.5, xanchor="center"),
-        margin=dict(l=45, r=20, t=42, b=55),
-        height=360,
+        xaxis=dict(gridcolor="rgba(188, 228, 229, 0.10)", fixedrange=True),
+        yaxis=dict(title="Endeks (Baz 100)", gridcolor="rgba(188, 228, 229, 0.10)", fixedrange=True),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11)),
+        margin=dict(l=45, r=20, t=58, b=38),
+        height=370,
+        dragmode=False,
+        hovermode="x unified",
     )
     fig_dd.update_layout(
-        title=dict(text="Sualtı Düşüş (Underwater Drawdown %) Analizi", font=dict(size=13, color="# F8FAFC")),
-        paper_bgcolor="#111611",
-        plot_bgcolor="#161C15",
+        title=dict(text="Sualtı Düşüş (Underwater Drawdown %) Analizi", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(26, 34, 25, 0.45)",
         font=dict(color="#E5E0D7", size=11),
-        xaxis=dict(gridcolor="#2D392A"),
-        yaxis=dict(title="Tepeden Düşüş (%)", gridcolor="#2D392A"),
-        legend=dict(orientation="h", y=-0.22, x=0.5, xanchor="center"),
-        margin=dict(l=45, r=20, t=42, b=55),
+        xaxis=dict(gridcolor="rgba(188, 228, 229, 0.10)", fixedrange=True),
+        yaxis=dict(title="Tepeden Düşüş (%)", gridcolor="rgba(188, 228, 229, 0.10)", fixedrange=True),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11)),
+        margin=dict(l=45, r=20, t=58, b=38),
         height=340,
+        dragmode=False,
     )
 
-    # Korelasyon Matrisi Isı Haritası
+    # Korelasyon Matrisi Isı Haritası (Sanzo Wada #268 uyumlu)
     corr_map = comp.get("correlation_matrix", {})
     z_vals = [[corr_map.get(r, {}).get(c, 0.0) for c in valid] for r in valid]
     text_vals = [[f"{val:.2f}" for val in row] for row in z_vals]
@@ -539,18 +542,142 @@ def create_fund_comparison_charts(fund_codes: List[str]) -> Tuple[go.Figure, go.
             text=text_vals,
             texttemplate="%{text}",
             textfont=dict(color="#F2EFE9", size=12),
-            colorscale=[[0.0, "#0F766E"], [0.5, "#2D392A"], [0.8, "#D49B4B"], [1.0, "#C85A4A"]],
+            colorscale=[[0.0, "#253122"], [0.5, "#3E4E3A"], [0.8, "#D68C45"], [1.0, "#C85A4A"]],
             zmin=-0.2,
             zmax=1.0,
             colorbar=dict(title="r", tickfont=dict(color="#CFCAC0")),
         )
     )
     fig_corr.update_layout(
-        title=dict(text="Fonlar Arası Korelasyon & Örtüşme Matrisi (r ≥ 0.80 = Yüksek Örtüşme)", font=dict(size=13, color="# F8FAFC")),
-        paper_bgcolor="#111611",
+        title=dict(text="Fonlar Arası Korelasyon Matrisi (r ≥ 0.80 = Yüksek Örtüşme)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
+        paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="#161C15",
         font=dict(color="#E5E0D7", size=11),
-        margin=dict(l=45, r=20, t=45, b=40),
+        margin=dict(l=45, r=20, t=48, b=40),
         height=340,
+        dragmode=False,
     )
     return fig_growth, fig_dd, fig_corr
+
+
+def create_fund_net_yield_vs_macro_chart(fund_codes: List[str]) -> go.Figure:
+    """Seçilen TEFAS fonlarının Stopaj Sonrası 1Y Net Getirisini PPF ve Yıllık TÜFE eşikleriyle kıyaslar."""
+    from src.ai.agents.fund_agent import FundQuantAgent
+    from src.data_providers.macro_data import get_live_macro_snapshot
+
+    comp = FundQuantAgent.compare_funds_quant(fund_codes, allow_live_tefas=False)
+    valid = comp["codes"]
+    macro = get_live_macro_snapshot() or {}
+    cpi_pct = float(macro.get("cpi_annual_pct", 30.6))
+    ppf_pct = float(macro.get("ppf_annual_yield_pct", 46.1))
+
+    labels, net_vals, colors, hover_texts = [], [], [], []
+    for code in valid:
+        p = comp["profiles"][code]
+        net_v = round(float(p.get("net_after_stopaj_1y_pct", 0.0)), 1)
+        stopaj = int(float(p.get("stopaj_pct", 15)))
+        labels.append(f"{code} (%0 Stopaj)" if stopaj == 0 else code)
+        net_vals.append(net_v)
+        if net_v >= ppf_pct:
+            colors.append("#7FA665")
+        elif net_v >= cpi_pct:
+            colors.append("#D68C45")
+        else:
+            colors.append("#C85A4A")
+        hover_texts.append(
+            f"<b>{code} — {p.get('name', code)}</b><br>"
+            f"1Y Stopaj Sonrası Net: <b>%{net_v:.1f}</b> (Stopaj: %{stopaj})<br>"
+            f"Sharpe: <b>{float(p.get('sharpe_ratio', 0.0)):.2f}</b> · Risk: {p.get('risk_level', '-')}/7"
+        )
+
+    max_y = max(net_vals + [ppf_pct, cpi_pct, 30.0]) * 1.24
+    min_y = min(net_vals + [0.0]) * 1.2
+
+    fig = go.Figure(
+        data=[
+            go.Bar(
+                x=labels,
+                y=net_vals,
+                marker=dict(color=colors, line=dict(color="#161C15", width=1.4)),
+                text=[f"%{v:.1f}" for v in net_vals],
+                textposition="outside",
+                cliponaxis=False,
+                textfont=dict(color="#F2EFE9", size=11.5),
+                customdata=hover_texts,
+                hovertemplate="%{customdata}<extra></extra>",
+            )
+        ]
+    )
+    fig.add_hline(
+        y=ppf_pct,
+        line_dash="dash",
+        line_color="#BCE4E5",
+        line_width=1.6,
+        annotation_text=f"PPF Eşiği (%{ppf_pct:.1f})",
+        annotation_position="top right",
+        annotation_font=dict(color="#BCE4E5", size=10.5),
+    )
+    fig.add_hline(
+        y=cpi_pct,
+        line_dash="dot",
+        line_color="#D49B4B",
+        line_width=1.5,
+        annotation_text=f"Yıllık TÜFE (%{cpi_pct:.1f})",
+        annotation_position="bottom right",
+        annotation_font=dict(color="#D49B4B", size=10.5),
+    )
+    fig.update_layout(
+        title=dict(text="Stopaj Sonrası 1Y Net Getiri vs PPF & Enflasyon Eşiği (%)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(26, 34, 25, 0.45)",
+        height=370,
+        margin=dict(l=44, r=24, t=54, b=38),
+        yaxis=dict(fixedrange=True, range=[min_y, max_y], ticksuffix="%", gridcolor="rgba(188, 228, 229, 0.10)"),
+        xaxis=dict(fixedrange=True),
+        dragmode=False,
+        hoverlabel=dict(bgcolor="#161C15", bordercolor="#BB7125", font=dict(color="#F2EFE9", size=12)),
+    )
+    return fig
+
+
+def build_dupont_tree_html(dupont: Dict[str, Any], ticker: str) -> str:
+    """Kötü görünen Sankey şeması yerine gerçek 2026 KAP verisiyle temiz Görsel DuPont Çarpım Ağacı HTML'i üretir."""
+    import html as _h
+
+    npm = float(dupont.get("net_profit_margin_pct", 0.0))
+    ato = float(dupont.get("asset_turnover", 0.0))
+    roa = float(dupont.get("roa_pct", round(npm * ato, 2)))
+    lev = float(dupont.get("equity_multiplier", 1.0))
+    roe = float(dupont.get("roe_pct", 0.0))
+    op_sh = float(dupont.get("operational_share_pct", 60.0))
+    lv_sh = float(dupont.get("leverage_share_pct", 40.0))
+    q_tag = _h.escape(str(dupont.get("growth_quality_tag") or dupont.get("driver") or "DuPont Analizi"))
+    q_col = str(dupont.get("growth_quality_color") or "#D68C45")
+    std = _h.escape(str(dupont.get("accounting_standard") or "TMS29"))
+    per = _h.escape(str(dupont.get("kap_period") or "Güncel KAP"))
+
+    box_style = (
+        "background:#182017; border:1px solid #2D392A; border-radius:10px; padding:12px 14px; "
+        "text-align:center; min-width:0;"
+    )
+    op_style = "font-size:1.25rem; font-weight:800; color:#D68C45; display:flex; align-items:center; justify-content:center;"
+    return (
+        f"<div style='background:#141A13; border:1px solid #2D392A; border-radius:12px; padding:16px 18px; margin:8px 0 14px 0;'>"
+        f"<div style='display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;'>"
+        f"<div style='font-size:0.92rem; font-weight:700; color:#F2EFE9;'>{_h.escape(ticker)} — Gerçek KAP DuPont ROE Çarpım Ağacı ({per} · {std})</div>"
+        f"<span style='font-size:0.74rem; font-weight:700; color:{q_col}; background:rgba(24,32,23,0.9); border:1px solid {q_col}; padding:3px 11px; border-radius:999px;'>{q_tag}</span>"
+        f"</div>"
+        f"<div style='display:grid; grid-template-columns:1fr 26px 1fr 26px 1.05fr 26px 1fr 26px 1.15fr; gap:6px; align-items:stretch;'>"
+        f"<div style='{box_style} border-top:3px solid #7FA665;'><div style='font-size:0.72rem; color:#9B968D;'>1. Net Kâr Marjı</div><div style='font-size:1.18rem; font-weight:800; color:#F2EFE9; margin:4px 0;'>%{npm:.1f}</div><div style='font-size:0.69rem; color:#9B968D;'>Fiyatlama Gücü</div></div>"
+        f"<div style='{op_style}'>×</div>"
+        f"<div style='{box_style} border-top:3px solid #BCE4E5;'><div style='font-size:0.72rem; color:#9B968D;'>2. Aktif Devir</div><div style='font-size:1.18rem; font-weight:800; color:#F2EFE9; margin:4px 0;'>{ato:.2f}x</div><div style='font-size:0.69rem; color:#9B968D;'>Ciro / Varlık</div></div>"
+        f"<div style='{op_style}'>=</div>"
+        f"<div style='{box_style} border-top:3px solid #D49B4B; background:#1B241A;'><div style='font-size:0.72rem; color:#D49B4B; font-weight:700;'>Operasyonel ROA</div><div style='font-size:1.22rem; font-weight:800; color:#F2EFE9; margin:4px 0;'>%{roa:.1f}</div><div style='font-size:0.69rem; color:#CFCAC0;'>Borçsuz Kârlılık</div></div>"
+        f"<div style='{op_style}'>×</div>"
+        f"<div style='{box_style} border-top:3px solid #B59392;'><div style='font-size:0.72rem; color:#9B968D;'>3. Kaldıraç</div><div style='font-size:1.18rem; font-weight:800; color:#F2EFE9; margin:4px 0;'>{lev:.2f}x</div><div style='font-size:0.69rem; color:#9B968D;'>Varlık / Özkaynak</div></div>"
+        f"<div style='{op_style}'>=</div>"
+        f"<div style='{box_style} border:1.5px solid {q_col}; background:linear-gradient(145deg,#1A2319,#243022);'><div style='font-size:0.72rem; color:{q_col}; font-weight:700;'>Özkaynak ROE</div><div style='font-size:1.28rem; font-weight:800; color:{q_col}; margin:4px 0;'>%{roe:.1f}</div><div style='font-size:0.69rem; color:#E5E0D7;'>Op %{op_sh:.0f} · Borç %{lv_sh:.0f}</div></div>"
+        f"</div>"
+        f"</div>"
+    )

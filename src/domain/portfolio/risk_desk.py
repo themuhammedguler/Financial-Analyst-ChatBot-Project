@@ -566,6 +566,83 @@ def analyze_unified_portfolio(
 # GÖRSELLEŞTİRME BİLEŞENLERİ (Tümü fixedrange=True zoom-kilitli & dark hover)
 # ==============================================================================
 
+PORTFOLIO_TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
+    "Dengeli BIST + Altın + PPF": [
+        {"symbol": "ASELS", "asset_type": "BIST", "weight": 0.25},
+        {"symbol": "THYAO", "asset_type": "BIST", "weight": 0.20},
+        {"symbol": "BIMAS", "asset_type": "BIST", "weight": 0.15},
+        {"symbol": "AFO", "asset_type": "TEFAS", "weight": 0.20},
+        {"symbol": "PPN", "asset_type": "TEFAS", "weight": 0.20},
+    ],
+    "İhracat & Büyüme Liderleri": [
+        {"symbol": "FROTO", "asset_type": "BIST", "weight": 0.25},
+        {"symbol": "ASELS", "asset_type": "BIST", "weight": 0.25},
+        {"symbol": "TUPRS", "asset_type": "BIST", "weight": 0.25},
+        {"symbol": "IIH", "asset_type": "TEFAS", "weight": 0.25},
+    ],
+    "%0 Stopaj Fon & Defansif Sepet": [
+        {"symbol": "IIH", "asset_type": "TEFAS", "weight": 0.35},
+        {"symbol": "MAC", "asset_type": "TEFAS", "weight": 0.30},
+        {"symbol": "PPN", "asset_type": "TEFAS", "weight": 0.20},
+        {"symbol": "TCELL", "asset_type": "BIST", "weight": 0.15},
+    ],
+}
+
+
+def create_current_vs_optimal_weights_chart(analysis: Dict[str, Any]) -> go.Figure:
+    """Mevcut portföy ağırlıkları ile Markowitz Max-Sharpe optimal ağırlıklarını yan yana temiz çubuk grafikte kıyaslar."""
+    holdings = analysis.get("holdings") or []
+    opt_weights = (analysis.get("optimization") or {}).get("max_sharpe", {}).get("weights") or {}
+
+    symbols = [h["symbol"] for h in holdings]
+    curr_vals = [round(float(h.get("weight", 0.0)) * 100.0, 1) for h in holdings]
+    opt_vals = [round(float(opt_weights.get(s, 0.0)) * 100.0, 1) for s in symbols]
+    max_y = max(curr_vals + opt_vals + [25.0]) * 1.24
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            name="Mevcut Ağırlık (%)",
+            x=symbols,
+            y=curr_vals,
+            marker_color="#D68C45",
+            text=[f"%{v:.1f}" for v in curr_vals],
+            textposition="outside",
+            cliponaxis=False,
+            textfont=dict(color="#F2EFE9", size=11),
+            hovertemplate="<b>%{x}</b> · Mevcut: <b>%%{y:.1f}</b><extra></extra>".replace("%%", "%"),
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            name="Max-Sharpe Optimal (%)",
+            x=symbols,
+            y=opt_vals,
+            marker_color="#7FA665",
+            text=[f"%{v:.1f}" for v in opt_vals],
+            textposition="outside",
+            cliponaxis=False,
+            textfont=dict(color="#F2EFE9", size=11),
+            hovertemplate="<b>%{x}</b> · Optimal: <b>%%{y:.1f}</b><extra></extra>".replace("%%", "%"),
+        )
+    )
+    fig.update_layout(
+        barmode="group",
+        title=dict(text="Mevcut Ağırlık vs Markowitz Optimal Dağılım (%)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(26, 34, 25, 0.42)",
+        height=350,
+        margin=dict(l=42, r=20, t=58, b=36),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0.0, font=dict(size=11.5, color="#F2EFE9")),
+        yaxis=dict(fixedrange=True, range=[0, max_y], ticksuffix="%", gridcolor="rgba(188, 228, 229, 0.10)"),
+        xaxis=dict(fixedrange=True),
+        dragmode=False,
+        hoverlabel=dict(bgcolor="#161C15", bordercolor="#BB7125", font=dict(color="#F2EFE9", size=12)),
+    )
+    return fig
+
+
 def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
     opt = analysis.get("optimization", {})
     risk = analysis.get("risk", {})
@@ -582,19 +659,19 @@ def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
                 marker=dict(
                     size=6,
                     color=[p["sharpe"] for p in frontier],
-                    colorscale="Viridis",
-                    opacity=0.65,
+                    colorscale=[[0.0, "#3E4E3A"], [0.5, "#D68C45"], [1.0, "#7FA665"]],
+                    opacity=0.72,
                     showscale=True,
                     colorbar=dict(title="Sharpe", thickness=12, len=0.75),
                 ),
-                hovertemplate="Volatilite: %%{x:.1f}<br>Yıllık Getiri: %%{y:.1f}<extra></extra>",
+                hovertemplate="Volatilite: %{x:.1f}%<br>Yıllık Getiri: %{y:.1f}%<extra></extra>",
             )
         )
 
     markers = [
-        ("Mevcut Portföy", risk.get("annual_vol_pct", 0), risk.get("annual_return_pct", 0), "# F59E0B", "star", 16),
+        ("Mevcut Portföy", risk.get("annual_vol_pct", 0), risk.get("annual_return_pct", 0), "#D49B4B", "star", 16),
         ("Max-Sharpe Optimal", opt.get("max_sharpe", {}).get("vol_pct", 0), opt.get("max_sharpe", {}).get("return_pct", 0), "#7FA665", "diamond", 14),
-        ("Min-Volatilite", opt.get("min_vol", {}).get("vol_pct", 0), opt.get("min_vol", {}).get("return_pct", 0), "#D68C45", "circle", 13),
+        ("Min-Volatilite", opt.get("min_vol", {}).get("vol_pct", 0), opt.get("min_vol", {}).get("return_pct", 0), "#BCE4E5", "circle", 13),
     ]
     for label, vx, ry, color, sym, sz in markers:
         fig.add_trace(
@@ -606,56 +683,69 @@ def create_efficient_frontier_chart(analysis: Dict[str, Any]) -> go.Figure:
                 text=[label.split(" ")[0]],
                 textposition="top center",
                 marker=dict(size=sz, color=color, symbol=sym, line=dict(width=1.5, color="#1A2219")),
-                hovertemplate=f"<b>{label}</b><br>Volatilite: %%{{x:.1f}}<br>Beklenen Getiri: %%{{y:.1f}}<extra></extra>",
+                hovertemplate=f"<b>{label}</b><br>Volatilite: %{{x:.1f}}%<br>Beklenen Getiri: %{{y:.1f}}%<extra></extra>",
             )
         )
 
     fig.update_layout(
-        title=dict(text="Markowitz Etkin Sınır (Efficient Frontier — BIST + TEFAS)", font=dict(size=14, color="#E5E0D7"), x=0.01),
+        title=dict(text="Markowitz Etkin Sınır (Efficient Frontier — BIST + TEFAS)", font=dict(size=13.5, color="#F2EFE9"), x=0.01),
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(26, 34, 25,0.35)",
-        height=380,
+        plot_bgcolor="rgba(26, 34, 25, 0.42)",
+        height=370,
         margin=dict(l=45, r=30, t=65, b=45),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0.0, font=dict(size=11)),
         dragmode=False,
         hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
-    fig.update_xaxes(title_text="Yıllık Volatilite / Risk (%)", fixedrange=True, gridcolor="rgba(188, 228, 229,0.14)")
-    fig.update_yaxes(title_text="Beklenen Yıllık Getiri (%)", fixedrange=True, gridcolor="rgba(188, 228, 229,0.14)")
+    fig.update_xaxes(title_text="Yıllık Volatilite / Risk (%)", fixedrange=True, gridcolor="rgba(188, 228, 229, 0.12)")
+    fig.update_yaxes(title_text="Beklenen Yıllık Getiri (%)", fixedrange=True, gridcolor="rgba(188, 228, 229, 0.12)")
     return fig
 
 
 def create_effective_exposure_chart(exposure: Dict[str, Any]) -> go.Figure:
+    """Pasta grafiğindeki etiket taşmasını önlemek için yatay, sıfır-taşmalı efektif maruziyet barı çizer."""
     buckets = exposure.get("exposures_pct", {})
-    labels = list(buckets.keys())
-    values = list(buckets.values())
-    colors = ["#D68C45", "#B59392", "#D49B4B", "#7FA665", "#7D7870"][: len(labels)]
+    items = [(k, round(float(v), 1)) for k, v in buckets.items() if float(v) > 0.05]
+    if not items:
+        items = [("Yerli BIST Hisse", 100.0)]
+    items.sort(key=lambda x: x[1])
+    labels = [x[0] for x in items]
+    values = [x[1] for x in items]
+    palette = ["#7D7870", "#B59392", "#BCE4E5", "#7FA665", "#D68C45"]
+    colors = [palette[i % len(palette)] for i in range(len(labels))]
+    max_x = max(values + [25.0]) * 1.28
 
     fig = go.Figure(
         data=[
-            go.Pie(
-                labels=labels,
-                values=values,
-                hole=0.52,
-                marker=dict(colors=colors, line=dict(color="#161C15", width=2)),
-                textinfo="label+percent",
+            go.Bar(
+                y=labels,
+                x=values,
+                orientation="h",
+                marker=dict(color=colors, line=dict(color="#161C15", width=1.2)),
+                text=[f"%{v:.1f}" for v in values],
+                textposition="outside",
+                cliponaxis=False,
                 textfont=dict(size=11, color="#F2EFE9"),
-                hovertemplate="<b>%{label}</b><br>Efektif Ağırlık: %%{value:.1f}<extra></extra>",
+                hovertemplate="<b>%{y}</b><br>Efektif Ağırlık: <b>%{x:.1f}%</b><extra></extra>",
             )
         ]
     )
     fig.update_layout(
         title=dict(
-            text=f"Gerçek Efektif Varlık Maruziyeti (Döviz: %{exposure.get('fx_exposure_pct', 0):.0f} · TL: %{exposure.get('tl_exposure_pct', 0):.0f})",
-            font=dict(size=13.5, color="#E5E0D7"),
+            text=f"Efektif Varlık Maruziyeti (Döviz: %{exposure.get('fx_exposure_pct', 0):.0f} · TL: %{exposure.get('tl_exposure_pct', 0):.0f})",
+            font=dict(size=13.5, color="#F2EFE9"),
             x=0.01,
         ),
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(26, 34, 25, 0.42)",
         height=350,
-        margin=dict(l=20, r=20, t=55, b=20),
+        margin=dict(l=24, r=42, t=54, b=36),
         showlegend=False,
+        dragmode=False,
+        xaxis=dict(fixedrange=True, range=[0, max_x], ticksuffix="%", gridcolor="rgba(188, 228, 229, 0.10)"),
+        yaxis=dict(fixedrange=True),
         hoverlabel=dict(bgcolor="#1A2219", bordercolor="#3E4E3A", font=dict(color="#F2EFE9", size=12)),
     )
     return fig
@@ -685,7 +775,7 @@ def create_stress_test_bar_chart(risk: Dict[str, Any]) -> go.Figure:
                 textfont=dict(color="#E5E0D7", size=11),
                 cliponaxis=False,
                 customdata=tls,
-                hovertemplate="<b>%{y}</b><br>Tahmini Etki: %%{x:+.1f} (%{customdata:+,.0f} TL)<extra></extra>",
+                hovertemplate="<b>%{y}</b><br>Tahmini Etki: %{x:+.1f}% (%{customdata:+,.0f} TL)<extra></extra>",
             )
         ]
     )

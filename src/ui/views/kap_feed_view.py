@@ -9,14 +9,16 @@ import streamlit as st
 
 from src.data_providers.kap_downloader import BIST_100_COMPANIES
 from src.data_providers.kap_feed import get_recent_kap_disclosures
+from src.ui.page_guide import render_page_header_with_guide
 
 
 def render_kap_feed_view(*, get_cached_kap_fn: Callable) -> None:
     """Resmi kap.org.tr canlı bildirimlerini kapsam, tarih ve kategori filtresiyle listeler."""
-    st.markdown("### Canlı KAP Bildirimleri & Fırsat Radarı")
-    st.caption(
+    render_page_header_with_guide(
+        "kap_feed",
+        "Canlı KAP Bildirimleri & Fırsat Radarı",
         "Kamuyu Aydınlatma Platformu (kap.org.tr) resmi API'sinden gerçek zamanlı şirket, "
-        "özel durum (ÖDA), finansal rapor ve TEFAS fon bildirimleri."
+        "özel durum (ÖDA), finansal rapor ve TEFAS fon bildirimleri.",
     )
 
     top_k1, top_k2, top_k3 = st.columns([1.4, 1.0, 0.8])

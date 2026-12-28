@@ -75,21 +75,59 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
             data["yoy_revenue_growth_pct"] = ratios.get("yoy_revenue_growth_pct")
             data["yoy_net_income_growth_pct"] = ratios.get("yoy_net_income_growth_pct")
 
+            roa_share = round(min(100.0, (abs(data["roa_pct"]) / max(abs(data["roe_pct"]), 0.1)) * 100.0), 1)
+            lev_share = round(max(0.0, 100.0 - roa_share), 1)
+            data["operational_share_pct"] = roa_share
+            data["leverage_share_pct"] = lev_share
+
             if data["accounting_standard"] == "BDDK":
                 data["driver"] = "Bankacılık Kaldıraç & Net Faiz Marjı (BDDK)"
+                data["growth_quality_tag"] = "Bankacılık Regüle Kaldıraç Modeli (BDDK)"
+                data["growth_quality_color"] = "#BCE4E5"
                 data["quality_assessment"] = (
                     f"BDDK standartlarına göre {data['kap_period']} resmi KAP verisi: "
                     f"Özkaynak kârlılığı %{data['roe_pct']:.1f}, aktif/özkaynak çarpanı {data['equity_multiplier']:.1f}x."
                 )
-            elif data["equity_multiplier"] > 3.5:
-                data["driver"] = "Yüksek Finansal Kaldıraç (Borç Riski)"
-                data["quality_assessment"] = "Özkaynak kârlılığı yüksek borçluluk ve finansal kaldıraç ile destekleniyor. Faiz riski yakından izlenmeli."
-            elif data["asset_turnover"] > 1.3:
+            elif data["roe_pct"] < 0:
+                data["driver"] = "Negatif Kârlılık (Zarar Baskısı)"
+                data["growth_quality_tag"] = "Zarar / Negatif Özkaynak Getirisi"
+                data["growth_quality_color"] = "#C85A4A"
+                data["quality_assessment"] = (
+                    f"Şirket {data['kap_period']} döneminde negatif ROE (%{data['roe_pct']:.1f}) üretmektedir; "
+                    f"marj daralması veya finansman giderleri özkaynağı aşındırıyor."
+                )
+            elif data["equity_multiplier"] >= 3.2 and data["roa_pct"] < 5.0:
+                data["driver"] = "Yüksek Finansal Kaldıraç (Borç Şişirmesi Riski)"
+                data["growth_quality_tag"] = f"Borç Şişirmesi Destekli ROE (Kaldıraç Payı %{lev_share:.0f})"
+                data["growth_quality_color"] = "#C85A4A"
+                data["quality_assessment"] = (
+                    f"Dikkat: %{data['roe_pct']:.1f} ROE'nin yalnızca %{roa_share:.0f}'i gerçek aktif kârlılığından "
+                    f"(ROA %{data['roa_pct']:.1f}) gelirken %{lev_share:.0f}'i {data['equity_multiplier']:.2f}x borç kaldıracından kaynaklanıyor."
+                )
+            elif data["asset_turnover"] > 1.3 and data["roa_pct"] >= 5.0:
                 data["driver"] = "Hızlı Varlık Devir Hızı (Operasyonel Hız)"
-                data["quality_assessment"] = "Şirket varlıklarını çok verimli bir şekilde ciroya dönüştürüyor; operasyonel hacim ana itici güç."
-            else:
+                data["growth_quality_tag"] = f"Sağlıklı Operasyonel Büyüme (ROA Payı %{roa_share:.0f})"
+                data["growth_quality_color"] = "#7FA665"
+                data["quality_assessment"] = (
+                    f"Sağlıklı Büyüme: Şirket borç şişirmesine dayanmadan ({data['equity_multiplier']:.2f}x kaldıraç) "
+                    f"yüksek varlık devir hızıyla (%{data['roa_pct']:.1f} ROA) kaliteli ROE üretiyor."
+                )
+            elif data["roa_pct"] >= 6.0:
                 data["driver"] = "Güçlü Net Kâr Marjı (Fiyatlama Gücü)"
-                data["quality_assessment"] = "Yüksek net kâr marjı şirketin güçlü pazar payı ve fiyatlama gücüne sahip olduğunu gösteriyor."
+                data["growth_quality_tag"] = f"Sağlıklı Operasyonel Büyüme (ROA Payı %{roa_share:.0f})"
+                data["growth_quality_color"] = "#7FA665"
+                data["quality_assessment"] = (
+                    f"Sağlıklı Büyüme: Yüksek net marj (%{data['net_profit_margin_pct']:.1f}) ve güçlü ROA (%{data['roa_pct']:.1f}) "
+                    f"sayesinde borç şişirmesi olmadan kaliteli özkaynak büyümesi sağlanıyor."
+                )
+            else:
+                data["driver"] = "Dengeli Operasyonel & Kaldıraç Karışımı"
+                data["growth_quality_tag"] = f"Dengeli Büyüme (Operasyon %{roa_share:.0f} · Kaldıraç %{lev_share:.0f})"
+                data["growth_quality_color"] = "#D49B4B"
+                data["quality_assessment"] = (
+                    f"Operasyonel aktif getirisi (ROA %{data['roa_pct']:.1f}) ve {data['equity_multiplier']:.2f}x kaldıraç "
+                    f"dengeli bir yapıda ROE'yi (%{data['roe_pct']:.1f}) destekliyor."
+                )
 
             return data
 
@@ -178,25 +216,43 @@ def calculate_dupont_model(ticker: str, use_live_yfinance: bool = True) -> Dict[
         except Exception:
             pass
 
+    data.setdefault("operational_share_pct", round(min(100.0, (abs(data["roa_pct"]) / max(abs(data["roe_pct"]), 0.1)) * 100.0), 1))
+    data.setdefault("leverage_share_pct", round(max(0.0, 100.0 - data["operational_share_pct"]), 1))
+    data.setdefault("growth_quality_tag", f"Dengeli Büyüme (Operasyon %{data['operational_share_pct']:.0f})")
+    data.setdefault("growth_quality_color", "#D49B4B")
     return data
+
+
+_SERVICE_AVIATION_TICKERS = {
+    "THYAO", "PGSUS", "TAVHL", "CLEBI", "RYSAS", "GRSEL", "PASEU",
+    "TCELL", "TTKOM", "LOGO", "MIATK", "ARDYZ", "INDES", "MPARK",
+    "TURSG", "AGESA", "ANSGR", "ISMEN", "KCHOL", "SAHOL", "DOHOL", "AGHOL", "ALARK",
+}
+_SERVICE_AVIATION_KEYWORDS = (
+    "havac", "ulaştırma", "ulastirma", "lojistik", "telekom", "yazılım", "yazilim",
+    "bilişim", "bilisim", "hizmet", "sağlık", "saglik", "holding", "gyo", "gayrimenkul",
+)
 
 
 def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Sanayi ve gelişmekte olan piyasalar için uyarlanmış Altman Z-Skorunu hesaplar.
-    Z = 1.2*X1 + 1.4*X2 + 3.3*X3 + 0.6*X4 + 1.0*X5
-    Resmi KAP XBRL bilanço kalemleri mevcutsa gerçek X1..X5 bileşenleriyle hesaplar.
+    Sektöre duyarlı Altman Finansal Dayanıklılık Modelini hesaplar:
+    - Sanayi / İmalat / Enerji / Perakende -> Klasik Altman Z (1.2*X1 + 1.4*X2 + 3.3*X3 + 0.6*X4 + 1.0*X5, eşik 1.80 / 2.90)
+    - Havacılık / Ulaştırma / Hizmet / Telekom / Yazılım / Holding -> Altman Z'' (6.56*X1 + 3.26*X2 + 6.72*X3 + 1.05*X4, eşik 1.10 / 2.60)
+    - Bankacılık / Sigorta (BDDK / SEDDK) -> BDDK Sektörel Sermaye Karnesi
     """
     clean_sym = ticker.upper().replace(".IS", "").strip()
 
-    # Öncelik 1: Gerçek KAP XBRL bilanço kalemlerinden doğrudan X1..X5 hesabı
     kap_snap = get_company_latest_financials(clean_sym, min_confidence=0.65)
     real_components = False
     x1 = x2 = x3 = x4 = x5 = None
     is_bank = False
+    sector_str = ""
 
     if kap_snap:
-        is_bank = kap_snap.get("accounting_standard") == "BDDK"
+        acct_std_raw = str(kap_snap.get("accounting_standard", "TMS29")).upper()
+        is_bank = acct_std_raw in {"BDDK", "KATILIM", "SEDDK"}
+        sector_str = str(kap_snap.get("sector") or "")
         m = kap_snap.get("latest", {}).get("metrics_million_tl", {})
         ann = float(kap_snap.get("latest", {}).get("annualize_factor", 1.0) or 1.0)
         ta = m.get("total_assets")
@@ -214,7 +270,6 @@ def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, A
             x3 = ((ebit * ann) / ta) if ebit is not None else max(-0.1, min(0.35, dupont.get("roa_pct", 7.0) / 100.0 * 1.25))
             x4 = min(6.0, eq / tl)
             x5 = min(4.0, (rev * ann) / ta) if (rev and rev > 0) else dupont.get("asset_turnover", 0.85)
-            # Aşırı uç değerleri makul finansal banda kırp
             x1 = max(-0.5, min(0.8, x1))
             x2 = max(-0.5, min(0.9, x2))
             x3 = max(-0.5, min(0.8, x3))
@@ -231,35 +286,63 @@ def calculate_altman_z_score(ticker: str, dupont: Dict[str, Any]) -> Dict[str, A
         x4 = max(0.3, min(3.5, 4.0 / max(1.1, lev)))
         x5 = turnover
 
-    z_score = round(1.2 * x1 + 1.4 * x2 + 3.3 * x3 + 0.6 * x4 + 1.0 * x5, 2)
+    sec_low = sector_str.lower()
+    use_z_double_prime = (not is_bank) and (
+        clean_sym in _SERVICE_AVIATION_TICKERS
+        or any(kw in sec_low for kw in _SERVICE_AVIATION_KEYWORDS)
+    )
 
-    if z_score >= 2.90:
+    if is_bank:
+        model_variant = "BDDK / Finans Sektörel Modeli"
+        z_score = round(1.2 * x1 + 1.4 * x2 + 3.3 * x3 + 0.6 * x4 + 1.0 * x5, 2)
+        safe_th, grey_th = 2.90, 1.80
+    elif use_z_double_prime:
+        model_variant = "Altman Z'' (Hizmet & Havacılık Modeli)"
+        z_score = round(6.56 * x1 + 3.26 * x2 + 6.72 * x3 + 1.05 * x4, 2)
+        safe_th, grey_th = 2.60, 1.10
+    else:
+        model_variant = "Altman Z (Sanayi & Üretim Modeli)"
+        z_score = round(1.2 * x1 + 1.4 * x2 + 3.3 * x3 + 0.6 * x4 + 1.0 * x5, 2)
+        safe_th, grey_th = 2.90, 1.80
+
+    if z_score >= safe_th:
         zone = "Güvenli Bölge (Safe Zone)"
         zone_color = "#7FA665"
         badge_html = f'<span style="background:rgba(127, 166, 101,0.18); color:#7FA665; border:1px solid #7FA665; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
-        interpretation = "Finansal dayanıklılık çok yüksek; kısa ve orta vadeli iflas veya temerrüt riski bulunmuyor."
-    elif z_score >= 1.80:
+        interpretation = f"{model_variant} eşiği ({safe_th:.2f}) üzerinde; finansal dayanıklılık yüksek ve temerrüt riski düşük."
+    elif z_score >= grey_th:
         zone = "Gri Bölge (Grey Zone)"
         zone_color = "#D49B4B"
         badge_html = f'<span style="background:rgba(212, 155, 75,0.18); color:#D49B4B; border:1px solid #D49B4B; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
-        interpretation = "Finansal yapı dengeli ancak işletme sermayesi ve borç çevirme oranları dikkatle takip edilmeli."
+        if use_z_double_prime and clean_sym in {"THYAO", "PGSUS", "TAVHL", "CLEBI"}:
+            interpretation = (
+                f"{model_variant} ({grey_th:.2f}–{safe_th:.2f} bandı): Havacılık filo/kira kaldıracı nedeniyle "
+                "beklenen orta bantta; nakit üretimi ve döviz gelirleri borç servisini destekliyor."
+            )
+        else:
+            interpretation = f"{model_variant} ({grey_th:.2f}–{safe_th:.2f} bandı): Finansal yapı dengeli ancak borç çevirme oranları izlenmeli."
     else:
         zone = "Stres Bölgesi (Distress Zone)"
         zone_color = "#C85A4A"
         badge_html = f'<span style="background:rgba(200, 90, 74,0.18); color:#C85A4A; border:1px solid #C85A4A; padding:3px 10px; border-radius:9999px; font-weight:700;">{zone}</span>'
-        interpretation = "Yüksek borç yükü ve zayıf kârlılık marjı finansal kırılganlığı artırıyor."
+        interpretation = f"{model_variant} alt eşiğinin ({grey_th:.2f}) altında; yüksek borç yükü ve zayıf marj finansal kırılganlığı artırıyor."
 
     bank_note = ""
     if is_bank:
+        zone_color = "#BCE4E5"
+        badge_html = '<span style="background:rgba(188, 228, 229,0.16); color:#BCE4E5; border:1px solid #BCE4E5; padding:3px 10px; border-radius:9999px; font-weight:700;">BDDK Regüle Bilanço</span>'
         bank_note = (
-            "BDDK Bankacılık Notu: Bankalarda yüksek mevduat kaldıracı doğaldır; klasik sanayi "
-            "Altman Z-Skoru yerine BDDK Sermaye Yeterliliği ve ROE esas alınmalıdır."
+            "BDDK Bankacılık Notu: Bankalarda mevduat kaldıracı doğaldır; sanayi Altman Z yerine "
+            "BDDK Sermaye Yeterliliği ve Özkaynak Kârlılığı (ROE) esas alınır."
         )
         interpretation = bank_note
 
     return {
         "ticker": clean_sym,
         "z_score": z_score,
+        "model_variant": model_variant,
+        "safe_threshold": safe_th,
+        "grey_threshold": grey_th,
         "zone": zone,
         "zone_color": zone_color,
         "badge_html": badge_html,

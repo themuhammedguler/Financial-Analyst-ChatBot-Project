@@ -185,7 +185,9 @@ def build_multi_period_xray(
             else:
                 row_dict[pr["label"]] = _fmt_pct(val, signed=True)
 
-        # TTM sütunu varsa akım kalemlerini ekle
+        # TTM sütunu varsa akım kalemlerini ekle; stok/YoY kalemlerinde neden TTM olmadığını açıkça belirt
+        _stock_fields = {"total_assets_m", "equity_m", "cash_m", "net_debt_m"}
+        _yoy_fields = {"yoy_revenue_growth_pct", "yoy_net_income_growth_pct"}
         if ttm:
             ttm_val: Optional[float] = None
             if field == "revenue_m":
@@ -198,8 +200,12 @@ def build_multi_period_xray(
                 ttm_val = ttm.get("roe_pct")
             if ttm_val is not None:
                 row_dict["TTM (Son 12A)"] = _fmt_billion(ttm_val) if fmt == "bn" else _fmt_pct(ttm_val)
+            elif field in _stock_fields:
+                row_dict["TTM (Son 12A)"] = "Dönem Sonu Stok"
+            elif field in _yoy_fields:
+                row_dict["TTM (Son 12A)"] = "Baz Dönem Kıyaslı"
             else:
-                row_dict["TTM (Son 12A)"] = "—"
+                row_dict["TTM (Son 12A)"] = "KAP Dipnot Bekleniyor"
 
         if has_any:
             table_records.append(row_dict)
@@ -217,6 +223,13 @@ def build_multi_period_xray(
         if e_now and e_prev and e_prev > 0:
             equity_growth_pct = round(((e_now - e_prev) / e_prev) * 100.0, 1)
 
+    lp_code = hist.get("latest_period") or latest_row["period_key"]
+    next_expected = "2026-12A (Yıl Sonu)" if str(lp_code).startswith("2026-9A") else "Sonraki Çeyrek"
+    ttm_status_note = (
+        f"Son yayımlanan resmi KAP tablosu: {lp_code}. {next_expected} finansal raporu henüz KAP'ta yayımlanmamıştır. "
+        "Bilanço stok kalemlerinde (Varlıklar, Özkaynak, Nakit, Borç) 12 aylık toplama yapılmaz ('Dönem Sonu Stok')."
+    )
+
     return {
         "available": True,
         "ticker": sym,
@@ -226,6 +239,7 @@ def build_multi_period_xray(
         "standard_meta": std_meta,
         "fx_functional": fx_func,
         "latest_period": hist.get("latest_period"),
+        "ttm_status_note": ttm_status_note,
         "periods": period_rows,
         "ttm": ttm,
         "comparison_df": comparison_df,

@@ -47,16 +47,18 @@ def _fmt_lat(val_ms: float) -> str:
 
 def render_llmops_dpo_view(render_chart_fn: Callable) -> None:
     """LLMOps & DPO Merkezi ekranını 4 sekmeli kurumsal kontrol düzlemi olarak render eder."""
+    from src.ui.page_guide import render_page_header_with_guide
+
     ops_user = st.session_state.get("auth_user") or {}
     ops_is_admin = (not ops_user.get("is_guest", True)) and str(ops_user.get("role", "")).lower() == "admin"
 
-    hdr_l, hdr_r1, hdr_r2 = st.columns([3.2, 1.1, 0.8])
-    with hdr_l:
-        st.markdown("### Canlı LLMOps Kontrol Merkezi & DPO Data Flywheel")
-        st.caption(
-            "Gerçek zamanlı çıkarım telemetrisi (TTFT / P95), LangSmith tarzı Trace Gezgini, "
-            "altyapı sağlık matrisi ve MG LLM v2 kapalı döngü DPO stüdyosu."
-        )
+    render_page_header_with_guide(
+        "llmops",
+        "Canlı LLMOps Kontrol Merkezi & DPO Data Flywheel",
+        "Gerçek zamanlı çıkarım telemetrisi (TTFT / P95), LangSmith tarzı Trace Gezgini, "
+        "altyapı sağlık matrisi ve MG LLM v3 kapalı döngü DPO stüdyosu.",
+    )
+    _, hdr_r1, hdr_r2 = st.columns([3.2, 1.1, 0.8])
     with hdr_r1:
         ops_window = st.selectbox(
             "Zaman Penceresi",

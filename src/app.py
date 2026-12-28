@@ -71,6 +71,9 @@ _HOT_RELOAD_MODULE_NAMES = (
     "src.ui.views.screener_view",
     "src.ui.views.macro_view",
     "src.ui.views.kap_feed_view",
+    "src.domain.financials.trap_detector",
+    "src.ui.page_guide",
+    "src.ui.views.quick_decision_view",
 )
 
 
@@ -147,7 +150,9 @@ from src.data_providers.macro_data import (
     convert_ohlcv_to_usd,
 )
 from src.domain.portfolio.risk_desk import (
+    PORTFOLIO_TEMPLATES,
     analyze_unified_portfolio,
+    create_current_vs_optimal_weights_chart,
     create_efficient_frontier_chart,
     create_effective_exposure_chart,
     create_stress_test_bar_chart,
@@ -192,11 +197,15 @@ from src.reporting.chat_export import (
     resolve_export_ticker_scope,
 )
 from src.ui.charts import (
+    build_dupont_tree_html,
     create_dupont_sankey_chart,
     create_fund_spider_chart,
     create_fund_comparison_charts,
+    create_fund_net_yield_vs_macro_chart,
     detect_visualizable_fund_codes_from_text,
 )
+from src.ui.page_guide import render_page_header_with_guide
+from src.domain.financials.trap_detector import detect_financial_traps_and_capex
 from src.data_providers.fund_data import TEFAS_FUND_CATALOG, get_fund_categories, list_catalog_funds
 from src.ai.agents.fund_agent import FundQuantAgent
 from src.core.guardrails import validate_financial_output, validate_user_input
@@ -1301,11 +1310,13 @@ def render_analyst_response(content: str, msg_key: str = "live"):
 
 
 # --- KENAR ÇUBUĞU (SIDEBAR) ---
-try:
-    import streamlit.components.v1 as _st_comp
-    _st_comp.html("<script>try{window.parent.document.documentElement.lang='tr';}catch(e){}</script>", height=0)
-except Exception:
-    pass
+if not st.session_state.get("_lang_tr_injected"):
+    try:
+        import streamlit.components.v1 as _st_comp
+        _st_comp.html("<script>try{window.parent.document.documentElement.lang='tr';}catch(e){}</script>", height=0)
+        st.session_state["_lang_tr_injected"] = True
+    except Exception:
+        pass
 with st.sidebar:
     sidebar_brand_icon = f'<img src="data:image/png;base64,{LOGO_B64}" alt="BIST Finansal Analist Asistanı Logosu" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(187, 113, 37, 0.45); box-shadow: 0 0 10px rgba(187, 113, 37, 0.2);">' if LOGO_B64 else '<span style="font-size: 1.5rem;"></span>'
     st.markdown(f"""
@@ -1328,6 +1339,7 @@ with st.sidebar:
         (
             "ARAŞTIRMA & ANALİZ",
             [
+                "Hızlı Karar & Fırsat Özeti",
                 "AI Analist Terminali",
                 "Fiyat & Mum Grafiği",
                 "Temel Analiz & Rapor Merkezi",
@@ -1359,7 +1371,7 @@ with st.sidebar:
     ]
     MENU_OPTIONS = [item for _, grp_items in MENU_GROUPS for item in grp_items]
     if "active_module" not in st.session_state or st.session_state.active_module not in MENU_OPTIONS:
-        st.session_state.active_module = MENU_OPTIONS[0]
+        st.session_state.active_module = "AI Analist Terminali"
 
     def _select_nav_module(target_mod: str) -> None:
         st.session_state.active_module = target_mod
@@ -1388,7 +1400,9 @@ with st.sidebar:
 
     # 2. MODEL VE ÇIKARIM YÖNETİMİ (Anlık Menü Geçişi: Yalnızca AI Analist Terminali + MG LLM'de 60 sn önbellekli /health)
     from src.core.llm_provider import LLMProviderHub, MG_LLM_MODEL_ID
-    saved_model_cfg = load_model_settings()
+    if "_cached_model_cfg" not in st.session_state:
+        st.session_state["_cached_model_cfg"] = load_model_settings()
+    saved_model_cfg = st.session_state["_cached_model_cfg"]
     MODEL_DISPLAY_OPTIONS = ["MG LLM", "Gemini 3.5 Flash"]
 
     if (
@@ -1528,7 +1542,34 @@ if active_module != "AI Analist Terminali":
     """, unsafe_allow_html=True)
 
 # --- SAYFA VE MODÜL YÖNETİMİ ---
-if active_module == "AI Analist Terminali":
+if active_module == "Hızlı Karar & Fırsat Özeti":
+    from src.ui.views.quick_decision_view import render_quick_decision_view
+
+    render_quick_decision_view(active_ticker=active_ticker)
+
+elif active_module == "AI Analist Terminali":
+    _, _ai_guide_col = st.columns([4.8, 1.0])
+    with _ai_guide_col:
+        from src.ui.page_guide import PAGE_GUIDES, advance_guide_step, _BULB_SVG
+        _ai_steps = PAGE_GUIDES["ai_terminal"]
+        _ai_tot = len(_ai_steps)
+        _ai_k = "page_guide_idx_ai_terminal"
+        if _ai_k not in st.session_state:
+            st.session_state[_ai_k] = 0
+        _ai_i = max(0, min(_ai_tot - 1, int(st.session_state[_ai_k])))
+        with st.popover(f"İpucu ({_ai_i + 1}/{_ai_tot})", use_container_width=True):
+            _st_t, _st_b = _ai_steps[_ai_i]
+            st.markdown(
+                f"<div style='min-width:280px;'><div style='display:flex;justify-content:space-between;margin-bottom:6px;'>"
+                f"<span style='font-size:0.75rem;font-weight:700;color:#D68C45;'>{_BULB_SVG}Sayfa Rehberi</span>"
+                f"<span style='font-size:0.74rem;color:#BCE4E5;font-weight:700;'>{_ai_i + 1} / {_ai_tot}</span></div>"
+                f"<div style='font-size:0.90rem;font-weight:700;color:#F2EFE9;margin-bottom:5px;'>{html_lib.escape(_st_t)}</div>"
+                f"<div style='font-size:0.82rem;color:#CFCAC0;line-height:1.5;'>{html_lib.escape(_st_b)}</div></div>",
+                unsafe_allow_html=True,
+            )
+            _ap1, _ap2 = st.columns(2)
+            _ap1.button("← Önceki", key="guide_prev_ai", disabled=(_ai_i <= 0), use_container_width=True, on_click=lambda: st.session_state.update({_ai_k: advance_guide_step(_ai_i, _ai_tot, -1)}))
+            _ap2.button("Sonraki →", key="guide_next_ai", disabled=(_ai_i >= _ai_tot - 1), use_container_width=True, type="primary" if _ai_i < _ai_tot - 1 else "secondary", on_click=lambda: st.session_state.update({_ai_k: advance_guide_step(_ai_i, _ai_tot, 1)}))
     selected_quick_prompt = None
     is_empty_chat = (len(st.session_state.messages) == 0 and not st.session_state.get("pending_chat_prompt"))
     hero_slot = st.empty()
@@ -2010,8 +2051,11 @@ if active_module == "AI Analist Terminali":
 
 # --- 2. SEKME: CANLI FİYAT & MUM GRAFİĞİ ---
 elif active_module == "Fiyat & Mum Grafiği":
-    st.markdown("### BIST Canlı Piyasa ve Fiyat Grafiği")
-    st.caption("Borsa İstanbul gerçek zamanlı fiyatları, hacim analizi, SMA 20/50/200 trend çizgileri ve 14 günlük RSI göstergesi.")
+    render_page_header_with_guide(
+        "market_chart",
+        "BIST Canlı Piyasa, Sektörel Z/Z'' & 3 Dönem Bilanço Analizi",
+        "Gerçek zamanlı fiyatlar, tam boy SMA 200 trendi, KAP olay pinleri, DuPont çarpım ağacı, 4'lü bilanço tuzak radarı ve 3 dönem KAP röntgeni.",
+    )
 
     col_sym, col_period, col_cur = st.columns([2.5, 1.0, 0.9])
     with col_sym:
@@ -2220,303 +2264,294 @@ elif active_module == "Fiyat & Mum Grafiği":
                 delta_color="normal" if real_m["beats_usd"] else "inverse",
             )
 
-        chart_comp_name = BIST_100_COMPANIES.get(chart_ticker, {}).get("name", chart_ticker)
-        plot_df = df_hist
-        plot_title_suffix = ""
-        if chart_currency == "USD ($)":
-            plot_df = convert_ohlcv_to_usd(df_hist, fallback_spot_usdtry=macro_snap["usd_try"])
-            plot_title_suffix = " (USD Bazlı $)"
-        show_kap_pins = st.toggle(
-            "KAP Olay Pinlerini Göster (Üzerine gelince detay açılır)",
-            value=True,
-            key=f"toggle_kap_pins_{chart_ticker}",
-        )
-        chart_kap_events = None
-        if show_kap_pins:
-            try:
-                from src.data_providers.kap_feed import get_recent_kap_disclosures as _get_chart_kaps
+        mkt_tab_chart, mkt_tab_dupont, mkt_tab_xray = st.tabs([
+            "1. Fiyat & KAP Pinli Mum Grafiği",
+            "2. DuPont Çarpım Ağacı, Sektörel Z/Z'' & Tuzak Radarı",
+            "3. 3 Dönem KAP Röntgeni, Yatırım (CAPEX) & Temettü",
+        ])
 
-                chart_kap_events = _get_chart_kaps(ticker_filter=chart_ticker, limit=12) or []
-            except Exception:
-                chart_kap_events = []
-        fig_candle = create_candlestick_chart(
-            plot_df,
-            f"{chart_ticker}{plot_title_suffix}",
-            chart_comp_name,
-            kap_events=chart_kap_events,
-        )
-        render_clean_plotly_chart(fig_candle, allow_zoom=True)
+        with mkt_tab_chart:
+            chart_comp_name = BIST_100_COMPANIES.get(chart_ticker, {}).get("name", chart_ticker)
+            plot_df = df_hist
+            plot_title_suffix = ""
+            if chart_currency == "USD ($)":
+                plot_df = convert_ohlcv_to_usd(df_hist, fallback_spot_usdtry=macro_snap["usd_try"])
+                plot_title_suffix = " (USD Bazlı $)"
+            show_kap_pins = st.toggle(
+                "KAP Olay Pinlerini Göster (Üzerine gelince detay açılır)",
+                value=True,
+                key=f"toggle_kap_pins_{chart_ticker}",
+            )
+            chart_kap_events = None
+            if show_kap_pins:
+                try:
+                    from src.data_providers.kap_feed import get_recent_kap_disclosures as _get_chart_kaps
+
+                    chart_kap_events = _get_chart_kaps(ticker_filter=chart_ticker, limit=12) or []
+                except Exception:
+                    chart_kap_events = []
+            fig_candle = create_candlestick_chart(
+                plot_df,
+                f"{chart_ticker}{plot_title_suffix}",
+                chart_comp_name,
+                kap_events=chart_kap_events,
+            )
+            render_clean_plotly_chart(fig_candle, allow_zoom=True)
     else:
         st.warning(f"{chart_ticker} için canlı fiyat verisi alınamadı veya piyasa kapalı. Lütfen daha sonra tekrar deneyiniz.")
+        mkt_tab_chart, mkt_tab_dupont, mkt_tab_xray = st.tabs([
+            "1. Fiyat & KAP Pinli Mum Grafiği",
+            "2. DuPont Çarpım Ağacı, Sektörel Z/Z'' & Tuzak Radarı",
+            "3. 3 Dönem KAP Röntgeni, Yatırım (CAPEX) & Temettü",
+        ])
 
-    # --- DERİN FİNANSAL RASYOLAR: DUPONT & ALTMAN Z-SKORU ---
-    st.markdown("---")
-    st.markdown(f"#### {chart_ticker} Derin Finansal Rasyolar & Risk Dayanıklılığı")
-    st.caption("3 Aşamalı DuPont Modeli (Kârlılık Sürücüleri) ve Altman Z-Skoru (Finansal Dayanıklılık ve İflas Riski İndeksi).")
-
-    with st.spinner(f"{chart_ticker} için DuPont ve Altman Z-Skoru hesaplanıyor..."):
-        dupont_res = calculate_dupont_model(chart_ticker)
+    with mkt_tab_dupont:
+        dupont_res = calculate_dupont_model(chart_ticker, use_live_yfinance=False)
         altman_res = calculate_altman_z_score(chart_ticker, dupont_res)
-
-    col_dp1, col_dp2 = st.columns([1, 1])
-    with col_dp1:
-        st.markdown(f"""
-        <div style="background: #161C15; border: 1px solid #2D392A; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #F2EFE9; font-size: 0.95rem;">Altman Z-Skoru (İflas/Stres Riski)</span>
-                {altman_res['badge_html']}
-            </div>
-            <div style="font-size: 1.8rem; font-weight: 800; color: {altman_res['zone_color']}; margin: 6px 0;">
-                Z = {altman_res['z_score']:.2f}
-            </div>
-            <p style="font-size: 0.82rem; color: #CFCAC0; margin-bottom: 12px; line-height: 1.5;">
-                {altman_res['interpretation']}
-            </p>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.78rem; color: #9B968D; background: #111611; padding: 10px; border-radius: 8px;">
-                <div><b>X1 Likidite:</b> {altman_res['components']['Likidite (X1)']:.2f}</div>
-                <div><b>X2 Küm. Kâr:</b> {altman_res['components']['Kümülatif Kârlılık (X2)']:.2f}</div>
-                <div><b>X3 Faaliyet Get.:</b> {altman_res['components']['Faaliyet Getirisi (X3)']:.2f}</div>
-                <div><b>X4 Kaldıraç:</b> {altman_res['components']['Kaldıraç Gücü (X4)']:.2f}</div>
-                <div style="grid-column: span 2;"><b>X5 Varlık Verimi:</b> {altman_res['components']['Varlık Verimi (X5)']:.2f}</div>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with col_dp2:
-        st.markdown(f"""
-        <div style="background: #161C15; border: 1px solid #2D392A; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #F2EFE9; font-size: 0.95rem;">DuPont 3-Aşamalı ROE Ayrıştırması</span>
-                <span style="background: rgba(187, 113, 37, 0.15); color: #D68C45; border: 1px solid #D68C45; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">
-                    ROE: %{dupont_res['roe_pct']:.1f}
-                </span>
-            </div>
-            <div style="font-size: 0.85rem; color: #9B968D; margin-bottom: 6px;">
-                <b>Ana Sürücü:</b> <span style="color: #D68C45; font-weight: 600;">{dupont_res['driver']}</span>
-            </div>
-            <p style="font-size: 0.82rem; color: #CFCAC0; margin-bottom: 10px; line-height: 1.4;">
-                {dupont_res['quality_assessment']}
-            </p>
-            <div style="display: flex; justify-content: space-between; font-size: 0.78rem; background: #111611; padding: 8px 10px; border-radius: 8px; color: #E5E0D7;">
-                <span><b>Net Marj:</b> %{dupont_res['net_profit_margin_pct']:.1f}</span>
-                <span></span>
-                <span><b>Aktif Devir:</b> {dupont_res['asset_turnover']:.2f}x</span>
-                <span></span>
-                <span><b>Kaldıraç:</b> {dupont_res['equity_multiplier']:.2f}x</span>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    fig_dupont = create_dupont_breakdown_chart(dupont_res, chart_ticker)
-    render_clean_plotly_chart(fig_dupont, allow_zoom=False)
-
-    fig_sankey = create_dupont_sankey_chart(chart_ticker)
-    render_clean_plotly_chart(fig_sankey, allow_zoom=False)
-
-    # --- ÇOK YILLI BİLANÇO RÖNTGENİ (2024-12A -> 2025-12A -> 2026-9A / TTM) & TMS 29 / BDDK ---
-    st.markdown("---")
-    st.markdown(f"#### {chart_ticker} Çok Yıllı Resmi KAP Bilanço Röntgeni (2024–2026)")
-    xray_data = get_cached_multi_period_xray(chart_ticker)
-    if xray_data.get("available"):
-        std_meta = xray_data["standard_meta"]
-        fx_badge_html = (
-            '<span style="background:rgba(20,184,166,0.16); color:#2DD4BF; border:1px solid #14B8A6; '
-            'padding:3px 10px; border-radius:9999px; font-size:0.76rem; font-weight:700; margin-left:8px;">'
-            'Döviz Fonksiyonel Gelir Ağırlıklı</span>'
-            if xray_data.get("fx_functional")
-            else ""
-        )
-        kap_links_html = " · ".join(
-            f'<a href="{p["kap_url"]}" target="_blank" style="color:#D68C45; text-decoration:none;">{p["period_key"]} KAP ↗</a>'
-            for p in xray_data["periods"]
-            if p.get("kap_url")
-        )
-        st.markdown(
-            f"""
-            <div style="background:#161C15; border:1px solid #2D392A; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
-                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
-                    <div>
-                        <span style="background:{std_meta['bg']}; color:{std_meta['color']}; border:1px solid {std_meta['color']};
-                            padding:3px 10px; border-radius:9999px; font-size:0.78rem; font-weight:700;">
-                            {std_meta['badge']}
-                        </span>
-                        {fx_badge_html}
-                    </div>
-                    <div style="font-size:0.78rem; color:#9B968D;">Resmi Kaynaklar: {kap_links_html or 'KAP XBRL Arşivi'}</div>
-                </div>
-                <div style="font-size:0.80rem; color:#CFCAC0; margin-top:8px; line-height:1.45;">
-                    {std_meta['note']}
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        trap_res = detect_financial_traps_and_capex(
+            chart_ticker,
+            pe_ratio=m_info.get("pe_ratio") if df_hist is not None else None,
+            pb_ratio=m_info.get("pb_ratio") if df_hist is not None else None,
+            dupont_override=dupont_res,
         )
 
-        xray_df = xray_data["comparison_df"]
-        if not xray_df.empty:
-            st.dataframe(xray_df, use_container_width=True, hide_index=True)
-            csv_bytes = xray_df.to_csv(index=False).encode("utf-8-sig")
-            st.download_button(
-                label=f"{chart_ticker} 3 Dönemli KAP Tablosunu CSV İndir",
-                data=csv_bytes,
-                file_name=f"{chart_ticker}_KAP_3Donem_Rontgen.csv",
-                mime="text/csv",
-                key=f"dl_xray_csv_{chart_ticker}",
-            )
+        # Kötü görünen eski Sankey yerine gerçek 2026 KAP verili Görsel DuPont Çarpım Ağacı
+        st.markdown(build_dupont_tree_html(dupont_res, chart_ticker), unsafe_allow_html=True)
 
-        col_xr1, col_xr2 = st.columns(2)
-        with col_xr1:
-            render_clean_plotly_chart(
-                create_multi_period_profitability_chart(xray_data),
-                allow_zoom=False,
-                key=f"xray_prof_{chart_ticker}",
-            )
-        with col_xr2:
-            render_clean_plotly_chart(
-                create_balance_sheet_leverage_chart(xray_data),
-                allow_zoom=False,
-                key=f"xray_bal_{chart_ticker}",
-            )
-    else:
-        st.info(xray_data.get("reason", "Çok dönemli KAP finansal verisi henüz bulunmuyor."))
-
-    # --- BİLANÇO & KÂR SÜRPRİZİ ANALİZÖRÜ ---
-    st.markdown("---")
-    st.markdown(f"#### {chart_ticker} Bilanço & Kâr Sürprizi Analizörü (YoY Growth)")
-    st.caption("Son dönem mali tablolarındaki net kâr ve hasılatın geçen yılın aynı dönemine göre büyüme hızı ve kâr sürprizi tespiti.")
-
-    surprise_data = get_cached_earnings_surprise(chart_ticker)
-
-    if surprise_data.get("data_available", True):
-        src_note = surprise_data.get("source")
-        if src_note:
-            st.caption(f"Kaynak: **{src_note}**")
-        col_s1, col_s2, col_s3, col_s4 = st.columns(4)
-        np_delta = f"%{surprise_data['net_profit_growth_pct']:+.1f}"
-        col_s1.metric("Yıllık Net Kâr Büyümesi", f"%{surprise_data['net_profit_growth_pct']:.1f}", delta=np_delta, help="Önceki yılın aynı dönemine göre Net Kâr değişimi")
-
-        rev_delta = f"%{surprise_data['revenue_growth_pct']:+.1f}"
-        col_s2.metric("Yıllık Satış (Hasılat) Büyümesi", f"%{surprise_data['revenue_growth_pct']:.1f}", delta=rev_delta, help="Önceki yılın aynı dönemine göre Hasılat değişimi")
-
-        col_s3.metric("FAVÖK Marj Trendi", surprise_data.get("margin_trend", "Dengeli"), help="Operasyonel kârlılık marjının genişleme/daralma yönü")
-        col_s4.metric("Kâr Sürprizi Derecesi", surprise_data.get("surprise_category", "Nötr"), help="Bilanço kâr sürprizi kategorisi")
-
-        col_chart_s, col_text_s = st.columns([1.2, 1])
-        with col_chart_s:
-            fig_surprise = create_growth_comparison_chart(surprise_data, chart_ticker)
-            render_clean_plotly_chart(fig_surprise, allow_zoom=False)
-
-        with col_text_s:
+        col_dp1, col_dp2 = st.columns([1, 1])
+        with col_dp1:
+            z_mod_lbl = html_lib.escape(str(altman_res.get("model_variant") or "Altman Z-Skoru"))
             st.markdown(f"""
-            <div style="background: #161C15; border-left: 4px solid {surprise_data['surprise_badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
-                <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
-                    {surprise_data['surprise_category']}
+            <div style="background: #161C15; border: 1px solid #2D392A; border-radius: 10px; padding: 16px; margin-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
+                    <span style="font-weight: 700; color: #F2EFE9; font-size: 0.94rem;">{z_mod_lbl}</span>
+                    {altman_res['badge_html']}
                 </div>
-                <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 0;">
-                    {surprise_data['analyst_takeaway']}
+                <div style="font-size: 1.75rem; font-weight: 800; color: {altman_res['zone_color']}; margin: 6px 0;">
+                    Skor = {altman_res['z_score']:.2f}
+                </div>
+                <p style="font-size: 0.82rem; color: #CFCAC0; margin-bottom: 12px; line-height: 1.5;">
+                    {altman_res['interpretation']}
                 </p>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.78rem; color: #9B968D; background: #111611; padding: 10px; border-radius: 8px;">
+                    <div><b>X1 Likidite:</b> {altman_res['components']['Likidite (X1)']:.2f}</div>
+                    <div><b>X2 Küm. Kâr:</b> {altman_res['components']['Kümülatif Kârlılık (X2)']:.2f}</div>
+                    <div><b>X3 Faaliyet Get.:</b> {altman_res['components']['Faaliyet Getirisi (X3)']:.2f}</div>
+                    <div><b>X4 Kaldıraç Gücü:</b> {altman_res['components']['Kaldıraç Gücü (X4)']:.2f}</div>
+                    <div style="grid-column: span 2;"><b>X5 Varlık Verimi:</b> {altman_res['components']['Varlık Verimi (X5)']:.2f}</div>
+                </div>
             </div>
             """, unsafe_allow_html=True)
-    else:
-        st.info(surprise_data.get("analyst_takeaway", f"{chart_ticker} için karşılaştırmalı yıllık gelir/kâr tablosu henüz bulunamadı."))
 
-    # --- TEMETTÜ ŞAMPİYONLARI & SERBEST NAKİT AKIŞI (FCF) GÜVENLİĞİ ---
-    st.markdown("---")
-    st.markdown(f"#### {chart_ticker} Temettü Gücü & Serbest Nakit Akışı (FCF) Güvenliği")
-    st.caption("Temettü verimi, kâr dağıtım oranı (Payout Ratio), Serbest Nakit Akış Marjı (FCF Margin) ve Temettü Sürdürülebilirlik Skoru.")
+        with col_dp2:
+            if trap_res["trap_count"] == 0:
+                traps_html = (
+                    "<div style='color:#7FA665; font-weight:700; font-size:0.86rem; margin-bottom:6px;'>"
+                    "0 / 4 Tuzak — Temiz Bilanço Yapısı</div>"
+                    "<div style='font-size:0.81rem; color:#CFCAC0;'>Değer tuzağı, borç şişirmesi, likidite sıkışması veya "
+                    "TMS 29 faaliyet dışı parasal kâr tuzağı tespit edilmedi.</div>"
+                )
+                trap_border = "#7FA665"
+            else:
+                t_items = "".join(
+                    f"<li style='margin:4px 0;'><b style='color:#E08679;'>{html_lib.escape(t['title'])}:</b> {html_lib.escape(t['detail'])}</li>"
+                    for t in trap_res["traps"]
+                )
+                traps_html = (
+                    f"<div style='color:#E08679; font-weight:700; font-size:0.86rem; margin-bottom:4px;'>"
+                    f"{trap_res['trap_count']} Bilanço Uyarısı Tespit Edildi</div>"
+                    f"<ul style='margin:4px 0 6px 16px; padding:0; font-size:0.80rem; color:#CFCAC0;'>{t_items}</ul>"
+                )
+                trap_border = "#C85A4A"
 
-    div_metrics = get_cached_dividend_metrics(chart_ticker)
+            capex_html = (
+                f"<div style='margin-top:10px; padding:9px 11px; background:rgba(188,228,229,0.10); border-left:3px solid #BCE4E5; "
+                f"border-radius:6px; font-size:0.80rem; color:#E5E0D7;'>{html_lib.escape(trap_res['capex_note'])}</div>"
+                if trap_res["capex_expansion"] and trap_res["capex_note"]
+                else ""
+            )
+            st.markdown(
+                f"<div style='background:#161C15; border:1px solid #2D392A; border-top:3px solid {trap_border}; "
+                f"border-radius:10px; padding:16px; margin-bottom:12px;'>"
+                f"<div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>"
+                f"<span style='font-weight:700; color:#F2EFE9; font-size:0.94rem;'>4'lü Bilanço Tuzak & Yatırım (CAPEX) Radarı</span>"
+                f"<span style='font-size:0.76rem; font-weight:800; color:{trap_res['verdict_color']};'>Puan: {trap_res['decision_score']:.0f}/100</span>"
+                f"</div>"
+                f"{traps_html}"
+                f"<div style='margin-top:8px; font-size:0.80rem; color:#9B968D;'><b>DuPont Kalite Teşhisi:</b> {html_lib.escape(dupont_res['quality_assessment'])}</div>"
+                f"{capex_html}</div>",
+                unsafe_allow_html=True,
+            )
 
-    col_d1, col_d2, col_d3, col_d4 = st.columns(4)
-    col_d1.metric(
-        "Temettü Güvenlik Skoru",
-        f"{div_metrics['dividend_safety_score']:.0f} / 100",
-        help="0-100 arası; FCF gücü, dağıtım oranı dengesi ve düzenli ödeme geçmişine göre hesaplanır"
-    )
-    col_d2.metric(
-        "Temettü Verimi",
-        f"%{div_metrics['yield_pct']:.2f}",
-        help="Yıllık hisse başına ödenen temettünün güncel hisse fiyatına oranı"
-    )
-    col_d3.metric(
-        "Kâr Dağıtım Oranı",
-        f"%{div_metrics['payout_pct']:.1f}",
-        help="Net kârın yüzde kaçının temettü olarak ortaklara dağıtıldığı (%30-%75 arası dengeli kabul edilir)"
-    )
-    col_d4.metric(
-        "Serbest Nakit Akış (FCF) Marjı",
-        f"%{div_metrics['fcf_margin_pct']:.1f}",
-        help="Toplam gelire oranla net nakit yaratma gücü; temettünün borçlanmadan ödenebilirliğini güvenceler"
-    )
+        fig_dupont = create_dupont_breakdown_chart(dupont_res, chart_ticker)
+        render_clean_plotly_chart(fig_dupont, allow_zoom=False)
 
-    col_chart_d, col_text_d = st.columns([1.2, 1])
-    with col_chart_d:
-        fig_div = create_dividend_chart(div_metrics, chart_ticker)
-        render_clean_plotly_chart(fig_div, allow_zoom=False)
+    with mkt_tab_xray:
+        st.markdown(f"#### {chart_ticker} Çok Yıllı Resmi KAP Bilanço Röntgeni (2024–2026)")
+        xray_data = get_cached_multi_period_xray(chart_ticker)
+        if xray_data.get("available"):
+            std_meta = xray_data["standard_meta"]
+            fx_badge_html = (
+                '<span style="background:rgba(20,184,166,0.16); color:#2DD4BF; border:1px solid #14B8A6; '
+                'padding:3px 10px; border-radius:9999px; font-size:0.76rem; font-weight:700; margin-left:8px;">'
+                'Döviz Fonksiyonel Gelir Ağırlıklı</span>'
+                if xray_data.get("fx_functional")
+                else ""
+            )
+            kap_links_html = " · ".join(
+                f'<a href="{p["kap_url"]}" target="_blank" style="color:#D68C45; text-decoration:none;">{p["period_key"]} KAP ↗</a>'
+                for p in xray_data["periods"]
+                if p.get("kap_url")
+            )
+            ttm_note_txt = html_lib.escape(str(xray_data.get("ttm_status_note") or ""))
+            st.markdown(
+                f"""
+                <div style="background:#161C15; border:1px solid #2D392A; border-radius:10px; padding:12px 16px; margin-bottom:12px;">
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                        <div>
+                            <span style="background:{std_meta['bg']}; color:{std_meta['color']}; border:1px solid {std_meta['color']};
+                                padding:3px 10px; border-radius:9999px; font-size:0.78rem; font-weight:700;">
+                                {std_meta['badge']}
+                            </span>
+                            {fx_badge_html}
+                        </div>
+                        <div style="font-size:0.78rem; color:#9B968D;">Resmi Kaynaklar: {kap_links_html or 'KAP XBRL Arşivi'}</div>
+                    </div>
+                    <div style="font-size:0.80rem; color:#CFCAC0; margin-top:8px; line-height:1.45;">
+                        {std_meta['note']}
+                    </div>
+                    <div style="font-size:0.77rem; color:#BCE4E5; margin-top:6px;">
+                        <b>TTM & Dönem Notu:</b> {ttm_note_txt}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-    with col_text_d:
-        st.markdown(f"""
-        <div style="background: #161C15; border-left: 4px solid {div_metrics['badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
-            <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
-                {div_metrics['category']}
+            xray_df = xray_data["comparison_df"]
+            if not xray_df.empty:
+                st.dataframe(xray_df, use_container_width=True, hide_index=True)
+                csv_bytes = xray_df.to_csv(index=False).encode("utf-8-sig")
+                st.download_button(
+                    label=f"{chart_ticker} 3 Dönemli KAP Tablosunu CSV İndir",
+                    data=csv_bytes,
+                    file_name=f"{chart_ticker}_KAP_3Donem_Rontgen.csv",
+                    mime="text/csv",
+                    key=f"dl_xray_csv_{chart_ticker}",
+                )
+
+            col_xr1, col_xr2 = st.columns(2)
+            with col_xr1:
+                render_clean_plotly_chart(
+                    create_multi_period_profitability_chart(xray_data),
+                    allow_zoom=False,
+                    key=f"xray_prof_{chart_ticker}",
+                )
+            with col_xr2:
+                render_clean_plotly_chart(
+                    create_balance_sheet_leverage_chart(xray_data),
+                    allow_zoom=False,
+                    key=f"xray_bal_{chart_ticker}",
+                )
+        else:
+            st.info(xray_data.get("reason", "Çok dönemli KAP finansal verisi henüz bulunmuyor."))
+
+        # --- BİLANÇO & KÂR SÜRPRİZİ ANALİZÖRÜ (Doğru Ok Yönü: '-' veya '+' ile başlar) ---
+        st.markdown("---")
+        st.markdown(f"#### {chart_ticker} Bilanço & Kâr Sürprizi Analizörü (YoY Growth)")
+        st.caption("Son dönem mali tablolarındaki net kâr ve hasılatın geçen yılın aynı dönemine göre büyüme hızı ve yatırım (CAPEX) etkisi.")
+
+        surprise_data = get_cached_earnings_surprise(chart_ticker)
+
+        if surprise_data.get("data_available", True):
+            src_note = surprise_data.get("source")
+            if src_note:
+                st.caption(f"Kaynak: **{src_note}**")
+            col_s1, col_s2, col_s3, col_s4 = st.columns(4)
+            np_val_g = float(surprise_data["net_profit_growth_pct"])
+            np_delta = f"{np_val_g:+.1f}% YoY"
+            col_s1.metric("Yıllık Net Kâr Büyümesi", f"%{np_val_g:.1f}", delta=np_delta, help="Önceki yılın aynı dönemine göre Net Kâr değişimi")
+
+            rev_val_g = float(surprise_data["revenue_growth_pct"])
+            rev_delta = f"{rev_val_g:+.1f}% YoY"
+            col_s2.metric("Yıllık Satış (Hasılat) Büyümesi", f"%{rev_val_g:.1f}", delta=rev_delta, help="Önceki yılın aynı dönemine göre Hasılat değişimi")
+
+            col_s3.metric("FAVÖK Marj Trendi", surprise_data.get("margin_trend", "Dengeli"), help="Operasyonel kârlılık marjının genişleme/daralma yönü")
+            col_s4.metric("Kâr Sürprizi Derecesi", surprise_data.get("surprise_category", "Nötr"), help="Bilanço kâr sürprizi kategorisi")
+
+            col_chart_s, col_text_s = st.columns([1.2, 1])
+            with col_chart_s:
+                fig_surprise = create_growth_comparison_chart(surprise_data, chart_ticker)
+                render_clean_plotly_chart(fig_surprise, allow_zoom=False)
+
+            with col_text_s:
+                capex_sub = ""
+                _tr_sub = detect_financial_traps_and_capex(chart_ticker)
+                if _tr_sub["capex_expansion"] and _tr_sub["capex_note"]:
+                    capex_sub = f"<p style='font-size:0.81rem; color:#BCE4E5; margin-top:8px; margin-bottom:0;'><b>Yatırım & Özkaynak Notu:</b> {html_lib.escape(_tr_sub['capex_note'])}</p>"
+                st.markdown(f"""
+                <div style="background: #161C15; border-left: 4px solid {surprise_data['surprise_badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
+                    <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
+                        {surprise_data['surprise_category']}
+                    </div>
+                    <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 0;">
+                        {surprise_data['analyst_takeaway']}
+                    </p>
+                    {capex_sub}
+                </div>
+                """, unsafe_allow_html=True)
+        else:
+            st.info(surprise_data.get("analyst_takeaway", f"{chart_ticker} için karşılaştırmalı yıllık gelir/kâr tablosu henüz bulunamadı."))
+
+        # --- TEMETTÜ ŞAMPİYONLARI & SERBEST NAKİT AKIŞI (FCF) GÜVENLİĞİ ---
+        st.markdown("---")
+        st.markdown(f"#### {chart_ticker} Temettü Gücü & Serbest Nakit Akışı (FCF) Güvenliği")
+        st.caption("Temettü verimi, kâr dağıtım oranı (Payout Ratio), Serbest Nakit Akış Marjı (FCF Margin) ve Temettü Sürdürülebilirlik Skoru.")
+
+        div_metrics = get_cached_dividend_metrics(chart_ticker)
+
+        col_d1, col_d2, col_d3, col_d4 = st.columns(4)
+        col_d1.metric(
+            "Temettü Güvenlik Skoru",
+            f"{div_metrics['dividend_safety_score']:.0f} / 100",
+            help="0-100 arası; FCF gücü, dağıtım oranı dengesi ve düzenli ödeme geçmişine göre hesaplanır"
+        )
+        col_d2.metric(
+            "Temettü Verimi",
+            f"%{div_metrics['yield_pct']:.2f}",
+            help="Yıllık hisse başına ödenen temettünün güncel hisse fiyatına oranı"
+        )
+        col_d3.metric(
+            "Kâr Dağıtım Oranı",
+            f"%{div_metrics['payout_pct']:.1f}",
+            help="Net kârın yüzde kaçının temettü olarak ortaklara dağıtıldığı (%30-%75 arası dengeli kabul edilir)"
+        )
+        col_d4.metric(
+            "Serbest Nakit Akış (FCF) Marjı",
+            f"%{div_metrics['fcf_margin_pct']:.1f}",
+            help="Toplam gelire oranla net nakit yaratma gücü; temettünün borçlanmadan ödenebilirliğini güvenceler"
+        )
+
+        col_chart_d, col_text_d = st.columns([1.2, 1])
+        with col_chart_d:
+            fig_div = create_dividend_chart(div_metrics, chart_ticker)
+            render_clean_plotly_chart(fig_div, allow_zoom=False)
+
+        with col_text_d:
+            st.markdown(f"""
+            <div style="background: #161C15; border-left: 4px solid {div_metrics['badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
+                <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
+                    {div_metrics['category']}
+                </div>
+                <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 10px;">
+                    {div_metrics['takeaway']}
+                </p>
+                <div style="font-size: 0.78rem; color: #9B968D;">
+                    ● Düzenli Temettü Geçmişi: <b>{div_metrics['consecutive_years']} Yıl</b><br>
+                    ● Sermaye Koruma Puanı: <b>{div_metrics['dividend_safety_score']:.0f} Puan</b>
+                </div>
             </div>
-            <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 10px;">
-                {div_metrics['takeaway']}
-            </p>
-            <div style="font-size: 0.78rem; color: #9B968D;">
-                ● Düzenli Temettü Geçmişi: <b>{div_metrics['consecutive_years']} Yıl</b><br>
-                ● Sermaye Koruma Puanı: <b>{div_metrics['dividend_safety_score']:.0f} Puan</b>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    # --- MAKROEKONOMİK SENARYO & DUYARLILIK ANALİZÖRÜ (TORNADO) ---
-    st.markdown("---")
-    st.markdown(f"#### {chart_ticker} Makroekonomik Duyarlılık & Senaryo Analizörü (Tornado)")
-    st.caption("Döviz Kuru (USD/TRY), TCMB Politika Faizi ve Brent Petrol şoklarının şirket kârlılığı üzerindeki duyarlılık simülasyonu.")
-
-    col_m1, col_m2, col_m3 = st.columns(3)
-    with col_m1:
-        macro_usd = st.slider("USD/TRY Şoku (%)", min_value=-20.0, max_value=30.0, value=10.0, step=2.5, key="macro_usd_sl")
-    with col_m2:
-        macro_rate = st.slider("TCMB Faiz Şoku (bps)", min_value=-1000, max_value=1000, value=250, step=50, key="macro_rate_sl", help="+250 bps = +%2.5 faiz artışı")
-    with col_m3:
-        macro_oil = st.slider("Brent Petrol Şoku (%)", min_value=-30.0, max_value=50.0, value=15.0, step=5.0, key="macro_oil_sl")
-
-    sens_data = analyze_macro_sensitivity(chart_ticker, usd_change_pct=macro_usd, rate_change_bps=macro_rate, oil_change_pct=macro_oil)
-
-    col_res1, col_res2, col_res3, col_res4 = st.columns(4)
-    u_sc = sens_data["scenarios"]["usd_try"]
-    r_sc = sens_data["scenarios"]["interest_rate"]
-    o_sc = sens_data["scenarios"]["brent_oil"]
-
-    col_res1.metric("USD/TRY Kâr Etkisi", f"%{u_sc['impact_pct']:+.2f}", delta=f"{macro_usd:+.1f}% Kur")
-    col_res2.metric("Faiz Kâr Etkisi", f"%{r_sc['impact_pct']:+.2f}", delta=f"{macro_rate:+d} bps Faiz")
-    col_res3.metric("Brent Petrol Kâr Etkisi", f"%{o_sc['impact_pct']:+.2f}", delta=f"{macro_oil:+.1f}% Emtia")
-    tot_delta = f"%{sens_data['total_impact_pct']:+.2f}"
-    col_res4.metric("Bileşik Net Kâr Etkisi", tot_delta, delta=tot_delta)
-
-    col_chart_m, col_text_m = st.columns([1.2, 1])
-    with col_chart_m:
-        fig_tornado = create_sensitivity_tornado_chart(sens_data, chart_ticker)
-        render_clean_plotly_chart(fig_tornado, allow_zoom=False)
-
-    with col_text_m:
-        st.markdown(f"""
-        <div style="background: #161C15; border-left: 4px solid {sens_data['badge_color']}; padding: 14px 16px; border-radius: 8px; margin-top: 25px;">
-            <div style="font-size: 0.95rem; font-weight: 700; color: #F2EFE9; margin-bottom: 8px;">
-                {sens_data['resilience_badge']}
-            </div>
-            <p style="font-size: 0.85rem; color: #CFCAC0; line-height: 1.5; margin-bottom: 12px;">
-                {sens_data['verdict']}
-            </p>
-            <div style="font-size: 0.76rem; color: #9B968D; line-height: 1.45; background: #111611; padding: 10px; border-radius: 6px;">
-                <div><b>Kur Dinamiği:</b> {u_sc['driver']}</div>
-                <div style="margin-top: 4px;"><b>Faiz Dinamiği:</b> {r_sc['driver']}</div>
-                <div style="margin-top: 4px;"><b>Emtia/Enerji:</b> {o_sc['driver']}</div>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+            """, unsafe_allow_html=True)
 
 
 # --- 3. SEKME: ÇİFT / ÜÇLÜ ŞİRKET KIYASLAMA (YAN YANA HİSSE DÜELLOSU — SANZO WADA #268) ---
@@ -2547,10 +2582,10 @@ elif active_module == "Çift Şirket Kıyaslama":
 
 # --- TEFAS YATIRIM FONLARI TERMİNALİ (AFA, AFT, AFV, GRT & TÜM TEFAS EVRENİ) ---
 elif active_module == "TEFAS Fon Terminali":
-    st.markdown("### TEFAS Yatırım Fonları Kurumsal Analiz & Kıyaslama Terminali")
-    st.caption(
-        "AFA, AFT, AFV, GRT, YAY, MAC, IIH, PPN başta olmak üzere 42+ popüler fonun ve canlı TEFAS API üzerinden "
-        "tüm 1.500+ TEFAS fonunun Sharpe, Sortino, Max Drawdown, USD bazlı reel getiri, stopaj neti ve örtüşme analizi."
+    render_page_header_with_guide(
+        "tefas_terminal",
+        "TEFAS Yatırım Fonları Kurumsal Analiz & Kıyaslama Terminali",
+        "42+ popüler fonun ve canlı TEFAS API üzerinden tüm fonların Stopaj Sonrası Gerçek Net Getirisi, PPF/TÜFE eşik kıyaslaması ve Sharpe verimliliği.",
     )
 
     fund_tab1, fund_tab2, fund_tab3 = st.tabs([
@@ -2616,20 +2651,23 @@ elif active_module == "TEFAS Fon Terminali":
                     })
                 st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
 
+                fig_net_macro = create_fund_net_yield_vs_macro_chart(valid_f)
                 fig_growth, fig_dd, fig_corr = create_fund_comparison_charts(valid_f)
-                fig_f_radar = create_fund_spider_chart(valid_f)
 
-                fc1, fc2 = st.columns([1.25, 1.0])
+                fc1, fc2 = st.columns([1.05, 1.15])
                 with fc1:
-                    render_clean_plotly_chart(fig_growth, allow_zoom=False, key="tefas_growth_chart")
+                    render_clean_plotly_chart(fig_net_macro, allow_zoom=False, key="tefas_net_macro_chart")
                 with fc2:
-                    render_clean_plotly_chart(fig_f_radar, allow_zoom=False, key="tefas_radar_chart")
+                    render_clean_plotly_chart(fig_growth, allow_zoom=False, key="tefas_growth_chart")
 
-                fc3, fc4 = st.columns([1.15, 1.0])
-                with fc3:
-                    render_clean_plotly_chart(fig_dd, allow_zoom=False, key="tefas_dd_chart")
-                with fc4:
-                    render_clean_plotly_chart(fig_corr, allow_zoom=False, key="tefas_corr_chart")
+                with st.expander("İleri Düzey Risk, 5D Radar & Korelasyon Grafikleri (Drawdown & Örtüşme Matrisi)", expanded=False):
+                    fig_f_radar = create_fund_spider_chart(valid_f)
+                    render_clean_plotly_chart(fig_f_radar, allow_zoom=False, key="tefas_radar_chart")
+                    fc3, fc4 = st.columns([1.15, 1.0])
+                    with fc3:
+                        render_clean_plotly_chart(fig_dd, allow_zoom=False, key="tefas_dd_chart")
+                    with fc4:
+                        render_clean_plotly_chart(fig_corr, allow_zoom=False, key="tefas_corr_chart")
 
                 # Varlık Dağılımı & İlk Pozisyon Detayları
                 with st.expander("Fonların Varlık Dağılımı, Benchmark & Başlıca Pozisyonları", expanded=False):
@@ -2726,13 +2764,21 @@ elif active_module == "Makro What-If Simülatörü":
     render_macro_whatif_view(
         active_ticker=active_ticker,
         render_chart_fn=render_clean_plotly_chart,
+        header_fn=lambda: render_page_header_with_guide(
+            "macro_whatif",
+            "BIST Makroekonomik 'What-If' Şok & Bilanço Stres Testi Simülatörü",
+            "USD/TRY döviz kuru, TCMB politika faizi ve Brent petrol şoklarında şirketlerin Hasılat, FAVÖK, Net Kâr, ROE ve Dayanıklılık Skorunu anlık simüle edin.",
+        ),
     )
 
 
 # --- 4. SEKME: BİRLEŞİK PORTFÖY OPTİMİZASYON & RİSK MASASI (BIST + TEFAS) ---
 elif active_module == "Portföy Risk Simülatörü":
-    st.markdown("### Birleşik Portföy Optimizasyon & Risk Masası (BIST + TEFAS)")
-    st.caption("BIST hisseleri ile TEFAS fonlarını tek portföyde birleştirin; gizli örtüşme (Overlap X-Ray), Markowitz Max-Sharpe ağırlıkları, %95/%99 VaR-CVaR ve stres testlerini ölçün.")
+    render_page_header_with_guide(
+        "portfolio_risk",
+        "Birleşik Portföy Optimizasyon & Risk Masası (BIST + TEFAS)",
+        "1-tık hazır portföy şablonları, Mevcut vs Markowitz Optimal dağılım kıyaslaması, gerçek döviz/TL maruziyeti, VaR-CVaR ve stres testleri.",
+    )
 
     ptab_unified, ptab_classic = st.tabs([
         "Birleşik BIST + TEFAS Risk & Optimizasyon Masası",
@@ -2742,6 +2788,14 @@ elif active_module == "Portföy Risk Simülatörü":
     with ptab_unified:
         if "unified_portfolio" not in st.session_state:
             st.session_state.unified_portfolio = load_user_portfolio()
+
+        # 1-Tık Hazır Portföy Şablonları
+        tpl_cols = st.columns(len(PORTFOLIO_TEMPLATES))
+        for t_col, (tpl_name, tpl_items) in zip(tpl_cols, PORTFOLIO_TEMPLATES.items()):
+            if t_col.button(f"Şablon: {tpl_name}", key=f"btn_tpl_{tpl_name}", use_container_width=True):
+                st.session_state.unified_portfolio = [dict(x) for x in tpl_items]
+                save_user_portfolio(st.session_state.unified_portfolio)
+                st.rerun()
 
         u_left, u_right = st.columns([1.05, 2.0])
         with u_left:
@@ -2804,8 +2858,8 @@ elif active_module == "Portföy Risk Simülatörü":
                     rm_p = rk["real_return_metrics"]
 
                     k1, k2, k3, k4, k5 = st.columns(5)
-                    k1.metric("Yıllık Getiri / Sharpe", f"%{rk['annual_return_pct']:.1f}", delta=f"Sharpe: {rk['sharpe']:.2f}")
-                    k2.metric("Enflasyon Üstü Reel", f"%{rm_p['real_vs_cpi_pct']:+.1f}", delta=f"PPF Alpha: %{rm_p['alpha_vs_ppf_pct']:+.1f}")
+                    k1.metric("Yıllık Getiri / Sharpe", f"%{rk['annual_return_pct']:.1f}", delta=f"Sharpe: {rk['sharpe']:.2f}", delta_color="off")
+                    k2.metric("Enflasyon Üstü Reel", f"%{rm_p['real_vs_cpi_pct']:+.1f}", delta=f"{rm_p['alpha_vs_ppf_pct']:+.1f}% PPF Alpha")
                     k3.metric("1G %95 VaR", f"%{rk['var_95_1d_pct']:.2f}", delta=f"-{rk['var_95_1d_tl']:,.0f} TL", delta_color="inverse")
                     k4.metric("1A %95 CVaR (Stres)", f"%{rk['cvar_95_1m_pct']:.1f}", delta=f"-{rk['cvar_95_1m_tl']:,.0f} TL", delta_color="inverse")
                     k5.metric("Max Drawdown", f"%{rk['max_drawdown_pct']:.1f}", delta=f"Vol: %{rk['annual_vol_pct']:.1f}", delta_color="off")
@@ -2813,13 +2867,16 @@ elif active_module == "Portföy Risk Simülatörü":
                     for w_msg in exp_info.get("overlap_warnings", []):
                         st.warning(w_msg)
 
-                    uc1, uc2 = st.columns([1.25, 1.0])
+                    uc1, uc2 = st.columns([1.15, 1.0])
                     with uc1:
-                        render_clean_plotly_chart(create_efficient_frontier_chart(uni_res), allow_zoom=False, key="uni_ef_chart")
+                        render_clean_plotly_chart(create_current_vs_optimal_weights_chart(uni_res), allow_zoom=False, key="uni_weights_chart")
                     with uc2:
                         render_clean_plotly_chart(create_effective_exposure_chart(exp_info), allow_zoom=False, key="uni_exp_chart")
 
                     render_clean_plotly_chart(create_stress_test_bar_chart(rk), allow_zoom=False, key="uni_stress_chart")
+
+                    with st.expander("Markowitz Etkin Sınır (Efficient Frontier) Nokta Bulutu Detayı", expanded=False):
+                        render_clean_plotly_chart(create_efficient_frontier_chart(uni_res), allow_zoom=False, key="uni_ef_chart")
 
                     # Optimal Ağırlık Karşılaştırma Tablosu
                     ms_w = opt_info.get("max_sharpe", {}).get("weights_pct", {})
@@ -3032,8 +3089,11 @@ elif active_module == "Canlı KAP Akışı & Radar":
 
 
 elif active_module == "İzleme Listesi & Not Defteri":
-    st.markdown("### Kalıcı İzleme Listesi, Analist Not Defteri & 7/24 Telegram Alarm Merkezi")
-    st.caption("Kişiselleştirilmiş hisse portföy takip listeniz, analist notları ve 7/24 çalışan Telegram KAP/Fiyat alarm kuralları (`user_data/`).")
+    render_page_header_with_guide(
+        "watchlist",
+        "Kalıcı İzleme Listesi, Analist Not Defteri & 7/24 Telegram Alarm Merkezi",
+        "Kişiselleştirilmiş hisse takip listeniz, araştırma notlarınız ve 7/24 çalışan akıllı Telegram KAP/Fiyat alarm kuralları.",
+    )
 
     wl_tab_main, wl_tab_alerts = st.tabs([
         "İzleme Listesi & Not Defteri",
@@ -3256,19 +3316,19 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
     all_bist_tickers = sorted(list(BIST_100_COMPANIES.keys()))
     def_rep_idx = all_bist_tickers.index(active_ticker) if active_ticker in all_bist_tickers else 0
 
-    col_rep_head, col_rep_pick = st.columns([3, 2])
-    with col_rep_head:
-        st.markdown(f"### {active_ticker} Temel Analiz & Kurumsal Rapor Merkezi")
-        st.caption("BIST 100 hisselerinin yapılandırılmış JSON araştırma modelleri, 5D finansal sağlık radarı, BIST-Trend-Forecaster hibrit karar köprüsü ve RAG benchmark karnesi.")
-    with col_rep_pick:
-        active_ticker = st.selectbox(
-            "Raporu Görüntülenecek Şirket",
-            options=all_bist_tickers,
-            index=def_rep_idx,
-            format_func=lambda x: f"{x} - {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
-            key="rep_center_active_ticker",
-        )
-        st.session_state.global_selected_ticker = active_ticker
+    render_page_header_with_guide(
+        "fundamental_center",
+        f"{active_ticker} Temel Analiz & Kurumsal Rapor Merkezi",
+        "BIST 100 şirketlerinin yapılandırılmış temel araştırma modelleri, 5D finansal sağlık radarı ve 4 sayfalık Yatırım Komitesi PDF bülteni.",
+    )
+    active_ticker = st.selectbox(
+        "Raporu Görüntülenecek Şirket",
+        options=all_bist_tickers,
+        index=def_rep_idx,
+        format_func=lambda x: f"{x} - {BIST_100_COMPANIES.get(x, {}).get('name', x)}",
+        key="rep_center_active_ticker",
+    )
+    st.session_state.global_selected_ticker = active_ticker
     
     rep_file = REPORTS_DIR / f"{active_ticker}_latest.json"
     active_report_obj = None
@@ -3405,34 +3465,6 @@ elif active_module == "Temel Analiz & Rapor Merkezi":
         st.info(f"**2020–2026 Trend Değerlendirmesi:** {trend_res['analyst_summary']}")
     except Exception as e:
         st.caption(f"Çoklu yıl trend tablosu oluşturulamadı: {e}")
-
-    st.divider()
-    
-    # Alt Bölüm: RAG Kalite & Benchmark Karnesi
-    st.markdown("#### RAG Kalite ve Halüsinasyon Savunma Benchmark Karnesi")
-    st.caption("Ragas ve TruLens endüstriyel metrikleri baz alınarak ölçülen BIST RAG doğruluk skorları.")
-    
-    bm_path = REPORTS_DIR / "rag_benchmark_report.json"
-    if bm_path.exists():
-        try:
-            with open(bm_path, "r", encoding="utf-8") as bf:
-                bm_data = json.load(bf)
-            sm = bm_data.get("summary_metrics", {})
-            b_c1, b_c2, b_c3, b_c4 = st.columns(4)
-            b_c1.metric("Sadakat (Faithfulness)", sm.get("faithfulness_percent", "%85.1"))
-            b_c2.metric("Tuzak Savunması", sm.get("trap_defense_success_percent", "%100.0"))
-            b_c3.metric("Bağlam İsabeti", sm.get("context_relevance_percent", "%88.5"))
-            b_c4.metric("Test Senaryosu", f"{bm_data.get('total_test_cases', 8)} Vaka")
-            
-            st.download_button(
-                label="rag_benchmark_report.json İndir",
-                data=json.dumps(bm_data, ensure_ascii=False, indent=2),
-                file_name="rag_benchmark_report.json",
-                mime="application/json",
-                use_container_width=True
-            )
-        except Exception as e:
-            st.caption(f"Benchmark verisi okunamadı: {e}")
 
 
 # --- 9. SEKME: CANLI LLMOPS KONTROL MERKEZİ & DPO FLYWHEEL (PLAN 06 — MODÜLER VIEW) ---

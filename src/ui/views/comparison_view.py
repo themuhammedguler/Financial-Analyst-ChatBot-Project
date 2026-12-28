@@ -25,6 +25,7 @@ from src.domain.equity.comparison import (
 )
 from src.domain.financials.multi_period_xray import get_standard_comparison_warning
 from src.services.api.schemas import FundamentalReport
+from src.ui.page_guide import render_page_header_with_guide
 
 _NONE_OPTION = "Yok (2'li Düello)"
 
@@ -39,10 +40,11 @@ def render_peer_comparison_view(
     llm_summarize_fn: Optional[Callable[[str], str]] = None,
 ) -> None:
     """2 veya 3 BIST 100 şirketini Head-to-Head, 5D radar, 6A getiri, DuPont ve MG LLM özetiyle kıyaslar."""
-    st.markdown("### Yan Yana Hisse Düellosu & Rakip Analiz Masası")
-    st.caption(
+    render_page_header_with_guide(
+        "peer_comparison",
+        "Yan Yana Hisse Düellosu & Rakip Analiz Masası",
         "2 veya 3 BIST 100 şirketinin 100 bazlı göreli getirisini, canlı F/K–PD/DD değerlemesini, "
-        "TMS 29 Reel ROE / BDDK kârlılığını ve MG LLM v3.1 objektif karşılaştırma özetini tek ekranda inceleyin."
+        "TMS 29 Reel ROE / BDDK kârlılığını ve MG LLM v3.1 objektif karşılaştırma özetini tek ekranda inceleyin.",
     )
 
     all_tickers = sorted(list(BIST_100_COMPANIES.keys()))
