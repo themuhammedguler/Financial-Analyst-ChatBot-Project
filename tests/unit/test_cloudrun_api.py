@@ -109,3 +109,16 @@ def test_cloudrun_sse_stream_guardrail_blocks_prompt_injection():
     assert "text/event-stream" in r.headers["content-type"]
     assert "event: content" in r.text
     assert "event: done" in r.text
+
+
+def test_cloudrun_logo_and_favicon_routes_return_images():
+    """Cloud Run arayüzü tarayıcı sekmesi (favicon.ico), PWA ikonları ve marka logosunu doğru MIME ile sunmalıdır."""
+    r_ico = client.get("/favicon.ico")
+    assert r_ico.status_code == 200
+    assert r_ico.headers["content-type"].startswith("image/")
+    assert len(r_ico.content) > 100
+
+    r_logo = client.get("/brand/avatar.png")
+    assert r_logo.status_code == 200
+    assert r_logo.headers["content-type"] == "image/png"
+    assert len(r_logo.content) > 1000

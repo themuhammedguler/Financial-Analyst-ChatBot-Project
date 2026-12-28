@@ -914,10 +914,29 @@ if (_WEB_DIST_DIR / "assets").is_dir():
 
 @app.get("/brand/avatar.png", include_in_schema=False)
 def serve_brand_avatar():
+    headers = {"Cache-Control": "public, max-age=86400"}
+    dist_avatar = _WEB_DIST_DIR / "brand" / "avatar.png"
+    if dist_avatar.exists():
+        return _FileResponse(str(dist_avatar), media_type="image/png", headers=headers)
     avatar_p = _ASSETS_DIR / "chatbot_avatar.png"
     if avatar_p.exists():
-        return _FileResponse(str(avatar_p), media_type="image/png")
+        return _FileResponse(str(avatar_p), media_type="image/png", headers=headers)
     raise HTTPException(status_code=404, detail="Logo bulunamadı.")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon():
+    headers = {"Cache-Control": "public, max-age=86400"}
+    dist_ico = _WEB_DIST_DIR / "favicon.ico"
+    if dist_ico.exists():
+        return _FileResponse(str(dist_ico), media_type="image/x-icon", headers=headers)
+    pub_ico = _PROJECT_ROOT / "web" / "public" / "favicon.ico"
+    if pub_ico.exists():
+        return _FileResponse(str(pub_ico), media_type="image/x-icon", headers=headers)
+    avatar_p = _ASSETS_DIR / "chatbot_avatar.png"
+    if avatar_p.exists():
+        return _FileResponse(str(avatar_p), media_type="image/png", headers=headers)
+    raise HTTPException(status_code=404, detail="Favicon bulunamadı.")
 
 
 @app.get("/", include_in_schema=False)
