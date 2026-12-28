@@ -358,7 +358,7 @@ export const AiChatView: React.FC = () => {
         >
           <textarea
             className="chat-composer-input"
-            rows={2}
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
