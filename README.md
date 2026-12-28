@@ -175,6 +175,6 @@ pytest tests/ -q
 
 [GitHub Profil](https://github.com/themuhammedguler) • [LinkedIn](https://www.linkedin.com/in/themuhammedguler) • [Hugging Face](https://huggingface.co/themuhammedguler)
 
-<sub>BIST Finansal Analist Asistanı © 2026 · Açık Kaynak Kurumsal Finansal RAG & Karar Destek Platformu</sub>
+<sub>Finansal Analist Asistanı © 2026</sub>
 
 </div>
