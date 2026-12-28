@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Lightbulb, ChevronLeft, ChevronRight, X, Crosshair } from 'lucide-react';
+import { Lightbulb, ChevronLeft, ChevronRight, X } from 'lucide-react';
 
 export interface GuideStep {
   title: string;
@@ -85,12 +85,7 @@ export const PageHeaderWithGuide: React.FC<PageGuideProps> = ({ title, subtitle,
               <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg, var(--wada-accent), var(--wada-pos))' }} />
             </div>
             <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--wada-text)', marginBottom: 6 }}>{curr.title}</div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--wada-text-sec)', lineHeight: 1.52, marginBottom: 10 }}>{curr.body}</div>
-            {curr.targetId && (
-              <div style={{ fontSize: '0.73rem', color: 'var(--wada-accent-hi)', display: 'flex', alignItems: 'center', gap: 5, marginBottom: 12 }}>
-                <Crosshair size={13} /> İlgili alan ekranda çerçevelenerek gösteriliyor
-              </div>
-            )}
+            <div style={{ fontSize: '0.82rem', color: 'var(--wada-text-sec)', lineHeight: 1.52, marginBottom: 12 }}>{curr.body}</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button className="btn" disabled={idx <= 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
                 <ChevronLeft size={14} /> Önceki
