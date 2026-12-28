@@ -43,7 +43,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
         steps={[
           { title: '1. TradingView Mum & Tam Boy SMA 200', body: 'Arka planda 2 yıllık seriyle hesaplanan kesintisiz SMA 200 ve üzerine gelince detay gösteren KAP olay pinleri.', targetId: 'guide-market-chart', onEnter: () => setSubTab('chart') },
           { title: '2. DuPont Çarpım Ağacı & Sektörel Z/Z\'\'', body: 'ROE\'nin sağlıklı operasyonel kârdan mı borç şişirmesinden mi geldiğini ve havacılık/hizmet için Altman Z\'\' skorunu görürsünüz.', targetId: 'guide-market-dupont', onEnter: () => setSubTab('dupont') },
-          { title: '3. 1-Sayfa PDF & 3 Dönem KAP Röntgeni', body: 'Sağ üstten tek tıkla A4 PDF araştırma raporu indirebilir, 3. sekmede 2024–2026 KAP röntgenini inceleyebilirsiniz.', targetId: 'guide-market-xray', onEnter: () => setSubTab('xray') },
+          { title: '3. 1-Sayfa PDF & KAP Röntgeni', body: 'Sekme çubuğunun sağındaki PDF bağlantısından A4 araştırma raporu indirebilir, 3. sekmede 2024–2026 KAP röntgenini inceleyebilirsiniz.', targetId: 'guide-market-xray', onEnter: () => setSubTab('xray') },
         ]}
       />
 
@@ -72,9 +72,6 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
         <div style={{ display: 'flex', gap: 6 }}>
           <button className={currency === 'TRY' ? 'btn btn-primary' : 'btn'} style={{ flex: 1 }} onClick={() => setCurrency('TRY')}>TL (₺)</button>
           <button className={currency === 'USD' ? 'btn btn-primary' : 'btn'} style={{ flex: 1 }} onClick={() => setCurrency('USD')}>USD ($)</button>
-          <a className="btn btn-primary" href={`/api/v1/reports/${activeTicker}/one-page-pdf`} target="_blank" rel="noreferrer" title="1-Sayfa PDF İndir">
-            <FileDown size={15} /> PDF
-          </a>
         </div>
       </div>
 
@@ -111,7 +108,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
             </div>
           </div>
 
-          <div className="tabs">
+          <div className="tabs" style={{ alignItems: 'center' }}>
             <button className={subTab === 'chart' ? 'tab-btn active' : 'tab-btn'} onClick={() => setSubTab('chart')}>
               1. Fiyat & KAP Pinli Mum Grafiği
             </button>
@@ -119,8 +116,27 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
               2. DuPont Ağacı, Sektörel Z/Z'' & Tuzak Radarı
             </button>
             <button className={subTab === 'xray' ? 'tab-btn active' : 'tab-btn'} onClick={() => setSubTab('xray')}>
-              3. 3 Dönem KAP Röntgeni, YoY & Temettü
+              3. KAP Röntgeni (3 Dönem), YoY & Temettü
             </button>
+            <a
+              className="btn"
+              href={`/api/v1/reports/${activeTicker}/one-page-pdf`}
+              target="_blank"
+              rel="noreferrer"
+              title="1-Sayfa A4 PDF Araştırma Raporu İndir"
+              style={{
+                marginLeft: 'auto',
+                alignSelf: 'center',
+                padding: '4px 10px',
+                fontSize: '0.75rem',
+                color: 'var(--wada-text-muted)',
+                borderColor: 'var(--wada-border)',
+                background: 'transparent',
+                marginBottom: 4,
+              }}
+            >
+              <FileDown size={13} /> PDF
+            </a>
           </div>
 
           {subTab === 'chart' && (

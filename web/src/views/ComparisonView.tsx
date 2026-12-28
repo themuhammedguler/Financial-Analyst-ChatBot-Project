@@ -91,29 +91,13 @@ export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
         title="Çift / Üçlü Şirket Kıyaslama (Sektör Düellosu)"
         subtitle="2 veya 3 BIST 100 şirketini 10 kriterlik skorbord, 5D sağlık radarı ve 6 aylık baz-100 getiri yarışı ile yan yana kıyaslayın."
         steps={[
-          { title: '1. Hızlı 2\'li veya 3\'lü Presetler & Seçiciler', body: 'Tek tıkla Havacılık, Bankacılık veya Perakende 3\'lüsünü yükleyebilir ya da dilediğiniz 3 hisseyi seçebilirsiniz.', targetId: 'guide-compare-selectors' },
+          { title: '1. 2\'li veya 3\'lü Hisse Seçimi', body: 'Dilediğiniz 2 veya 3 BIST 100 şirketini açılır listelerden seçerek anında yan yana kıyaslayabilirsiniz.', targetId: 'guide-compare-selectors' },
           { title: '2. 5D Sağlık Radarı & 6 Aylık Getiri Yarışı', body: 'Şirketlerin 5 finansal eksendeki dengesini ve son 6 aydaki baz-100 göreli performans yarışını yan yana görürsünüz.', targetId: 'guide-compare-charts' },
           { title: '3. 10 Kriterlik Düello Skorbordu', body: 'F/K, PD/DD, ROE, Net Marj, FAVÖK Marjı, Borçluluk ve Altman Z\'de lider değerler yeşil, riskli eşik altı değerler kırmızı vurgulanır.', targetId: 'guide-compare-scoreboard' },
         ]}
       />
 
-      <div id="guide-compare-selectors">
-        {data?.presets_2 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-          {data.presets_2.map((p: any) => (
-            <button key={p.label} className="btn" onClick={() => { setSymA(p.tickers[0]); setSymB(p.tickers[1]); setSymC(''); }}>
-              {p.tickers[0]} vs {p.tickers[1]}
-            </button>
-          ))}
-          {data.presets_3?.map((p: any) => (
-            <button key={p.label} className="btn" onClick={() => { setSymA(p.tickers[0]); setSymB(p.tickers[1]); setSymC(p.tickers[2]); }}>
-              {p.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="grid-3" style={{ marginBottom: 14 }}>
+      <div id="guide-compare-selectors" className="grid-3" style={{ marginBottom: 14 }}>
         <select className="select select-prominent" value={symA} onChange={(e) => setSymA(e.target.value)}>
           {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)}
         </select>
@@ -124,7 +108,6 @@ export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
           <option value="">Yok (2'li Düello)</option>
           {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)}
         </select>
-      </div>
       </div>
 
       {loading && <div className="card">Şirket düellosu verileri hazırlanıyor...</div>}
