@@ -23,7 +23,9 @@
 
 Kendi eğittiğimiz **MG LLM v3.1** (`Qwen/Qwen3-8B` · Modal Serverless L4) ve **Gemini** hibrit yapay zekâ motoruyla; enflasyon muhasebesi (TMS 29) ile banka (BDDK) kârlarını ayıran, 4'lü bilanço tuzaklarını tarayan ve mobil/PWA uyumlu hızlı karar deneyimi sunar.
 
-[MG LLM v3.1 Karnesi](#mg-llm-v31--fine-tuning--bluegreen-terfi-karnesi) • [Sistem Mimarisi](#sistem-mimarisi-dual-target-cloud-run--streamlit-cloud) • [Kurulum](#hızlı-başlangıç--kurulum) • [API Dokümantasyonu](#fastapi-rest-entegrasyon-servisi) • [Diğer Projem olan BIST Trend Forecaster'a Git](https://bist-trend-forecaster.streamlit.app/)
+[MG LLM v3.1 Karnesi](#mg-llm-v31--fine-tuning--bluegreen-terfi-karnesi) • [Sistem Mimarisi](#sistem-mimarisi-dual-target-cloud-run--streamlit-cloud) • [Kurulum](#hızlı-başlangıç--kurulum) • [API Dokümantasyonu](#fastapi-rest-entegrasyon-servisi)
+
+[Diğer Projem olan BIST Trend Forecaster'a Git](https://bist-trend-forecaster.streamlit.app/)
 
 </div>
 
