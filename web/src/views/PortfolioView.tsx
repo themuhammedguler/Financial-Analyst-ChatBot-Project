@@ -172,7 +172,7 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
     <div>
       <PageHeaderWithGuide
         title="Birleşik Portföy Optimizasyon & Risk Masası"
-        subtitle="Hazır portföy şablonları, TL bazlı pozisyon yönetimi, Markowitz Max-Sharpe dağılımı, efektif döviz/TL maruziyeti, VaR/CVaR ve 4 kriz stres testi."
+        subtitle=""
         steps={[
           { title: '1. Hazır Şablon Seçimi', body: 'Açılır listeden tek tıkla Dengeli, İhracat Liderleri veya %0 Stopaj sepetini yükleyebilirsiniz.', targetId: 'guide-portfolio-templates' },
           { title: '2. TL Bazlı Pozisyon Yönetimi', body: 'Her hisse veya fon için yatırdığınız TL tutarını girin; herhangi bir varlığa tıklayıp tutarını anında değiştirebilirsiniz.', targetId: 'guide-portfolio-holdings' },
