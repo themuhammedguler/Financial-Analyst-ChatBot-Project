@@ -174,9 +174,9 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
         title="Birleşik Portföy Optimizasyon & Risk Masası"
         subtitle="Hazır portföy şablonları, TL bazlı pozisyon yönetimi, Markowitz Max-Sharpe dağılımı, efektif döviz/TL maruziyeti, VaR/CVaR ve 4 kriz stres testi."
         steps={[
-          { title: '1. Hazır Şablon Seçimi', body: 'Açılır listeden tek tıkla Dengeli, İhracat Liderleri veya %0 Stopaj sepetini yükleyebilirsiniz.' },
-          { title: '2. TL Bazlı Pozisyon Düzenleme', body: 'Her hisse veya fon için yatırdığınız TL tutarını girin; sepet yüzdeleri her zaman otomatik %100.0 olarak hesaplanır.' },
-          { title: '3. Tıklayarak Düzenle', body: 'Sepetteki herhangi bir varlığa tıklayarak TL tutarını anında artırıp azaltabilirsiniz.' },
+          { title: '1. Hazır Şablon Seçimi', body: 'Açılır listeden tek tıkla Dengeli, İhracat Liderleri veya %0 Stopaj sepetini yükleyebilirsiniz.', targetId: 'guide-portfolio-templates' },
+          { title: '2. TL Bazlı Pozisyon Yönetimi', body: 'Her hisse veya fon için yatırdığınız TL tutarını girin; herhangi bir varlığa tıklayıp tutarını anında değiştirebilirsiniz.', targetId: 'guide-portfolio-holdings' },
+          { title: '3. Markowitz, Maruziyet & Kriz Stres Testleri', body: 'Mevcut sepetinizi Max-Sharpe optimal dağılımı, efektif döviz/TL ağırlığı ve 4 kurumsal kriz senaryosuyla test edin.', targetId: 'guide-portfolio-analytics' },
         ]}
       />
 
@@ -185,7 +185,7 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
           <div style={{ fontWeight: 700, marginBottom: 10 }}>Sepet & Pozisyon Yönetimi</div>
 
           {Object.keys(templates).length > 0 && (
-            <div style={{ marginBottom: 12 }}>
+            <div id="guide-portfolio-templates" style={{ marginBottom: 12 }}>
               <div className="kpi-label">Hazır Portföy Şablonu Seç</div>
               <select
                 className="select select-prominent"
@@ -249,7 +249,7 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
             Tutarı değiştirmek için herhangi bir varlığa tıklayın:
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div id="guide-portfolio-holdings" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {holdings.map((h, i) => {
               const pct = totalTl > 0 ? (h.amountTl / totalTl) * 100 : 0;
               const isEditing = editingIdx === i;
@@ -322,7 +322,7 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
           </div>
         </div>
 
-        <div style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div id="guide-portfolio-analytics" style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {loading && <div className="card">Markowitz kovaryans ve VaR/CVaR hesaplanıyor...</div>}
           {res && !loading && (
             <>

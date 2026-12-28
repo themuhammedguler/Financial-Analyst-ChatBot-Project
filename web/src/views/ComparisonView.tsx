@@ -91,12 +91,14 @@ export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
         title="Çift / Üçlü Şirket Kıyaslama (Sektör Düellosu)"
         subtitle="2 veya 3 BIST 100 şirketini 10 kriterlik skorbord, 5D sağlık radarı ve 6 aylık baz-100 getiri yarışı ile yan yana kıyaslayın."
         steps={[
-          { title: '1. Hızlı 2\'li veya 3\'lü Presetler', body: 'Tek tıkla Havacılık, Bankacılık veya Perakende 3\'lüsünü yükleyebilir ya da dilediğiniz 3 hisseyi seçebilirsiniz.' },
-          { title: '2. 10 Kriterlik Düello Skorbordu', body: 'F/K, PD/DD, ROE, Net Marj, FAVÖK Marjı, Borçluluk ve Altman Z\'de kimin kaç kriterde önde olduğunu sayar.' },
+          { title: '1. Hızlı 2\'li veya 3\'lü Presetler & Seçiciler', body: 'Tek tıkla Havacılık, Bankacılık veya Perakende 3\'lüsünü yükleyebilir ya da dilediğiniz 3 hisseyi seçebilirsiniz.', targetId: 'guide-compare-selectors' },
+          { title: '2. 5D Sağlık Radarı & 6 Aylık Getiri Yarışı', body: 'Şirketlerin 5 finansal eksendeki dengesini ve son 6 aydaki baz-100 göreli performans yarışını yan yana görürsünüz.', targetId: 'guide-compare-charts' },
+          { title: '3. 10 Kriterlik Düello Skorbordu', body: 'F/K, PD/DD, ROE, Net Marj, FAVÖK Marjı, Borçluluk ve Altman Z\'de lider değerler yeşil, riskli eşik altı değerler kırmızı vurgulanır.', targetId: 'guide-compare-scoreboard' },
         ]}
       />
 
-      {data?.presets_2 && (
+      <div id="guide-compare-selectors">
+        {data?.presets_2 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
           {data.presets_2.map((p: any) => (
             <button key={p.label} className="btn" onClick={() => { setSymA(p.tickers[0]); setSymB(p.tickers[1]); setSymC(''); }}>
@@ -122,6 +124,7 @@ export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
           <option value="">Yok (2'li Düello)</option>
           {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)}
         </select>
+      </div>
       </div>
 
       {loading && <div className="card">Şirket düellosu verileri hazırlanıyor...</div>}
@@ -153,7 +156,7 @@ export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
             ))}
           </div>
 
-          <div className="grid-2">
+          <div id="guide-compare-charts" className="grid-2">
             <div className="card">
               <div style={{ fontWeight: 700, marginBottom: 8 }}>5 Boyutlu Finansal Sağlık Radarı</div>
               <div style={{ width: '100%', height: 320 }}>
@@ -193,7 +196,7 @@ export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
             </div>
           </div>
 
-          <div className="card">
+          <div id="guide-compare-scoreboard" className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <b>10 Kriterlik Head-to-Head Karar Matrisi</b>
               <span className="pill" style={{ background: 'var(--wada-accent-bg)', color: 'var(--wada-accent-hi)' }}>

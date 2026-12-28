@@ -49,12 +49,13 @@ export const MacroView: React.FC<Props> = ({ tickers, activeTicker, onSelectTick
         title="BIST Makroekonomik 'What-If' Şok & Bilanço Stres Simülatörü"
         subtitle="USD/TRY döviz kuru, TCMB politika faizi ve Brent petrol şoklarında Net Kâr, FAVÖK, ROE ve BIST Dayanıklılık Ligini anlık simüle edin."
         steps={[
-          { title: '1. Hazır Rejimler & Kaydırıcılar', body: 'Hazır makro senaryolardan birini seçebilir veya 3 kaydırıcıyla kendi şok kombinasyonunuzu kurabilirsiniz.' },
-          { title: '2. 3 Kanal Geçişkenlik Ayrıştırması', body: 'Toplam kâr etkisinin ne kadarının Kur, ne kadarının Faiz ve Emtia kanalından geldiğini doğru yön renkleriyle görürsünüz.' },
+          { title: '1. Hazır Rejimler & Kaydırıcılar', body: 'Hazır makro senaryolardan birini seçebilir veya 3 kaydırıcıyla kendi şok kombinasyonunuzu kurabilirsiniz.', targetId: 'guide-macro-controls' },
+          { title: '2. 3 Kanal Geçişkenlik Ayrıştırması', body: 'Toplam kâr etkisinin ne kadarının Kur, ne kadarının Faiz ve Emtia kanalından geldiğini doğru yön renkleriyle görürsünüz.', targetId: 'guide-macro-channels' },
+          { title: '3. BIST Dayanıklılık Ligi', body: 'Aynı makro şok altında hangi BIST şirketlerinin kârını koruduğunu veya artırdığını sıralı tabloda inceleyin.', targetId: 'guide-macro-league' },
         ]}
       />
 
-      <div className="card" style={{ marginBottom: 14 }}>
+      <div id="guide-macro-controls" className="card" style={{ marginBottom: 14 }}>
         <div className="grid-2" style={{ marginBottom: 14, alignItems: 'end' }}>
           <div>
             <div className="kpi-label">İncelenecek Şirket</div>
@@ -160,7 +161,7 @@ export const MacroView: React.FC<Props> = ({ tickers, activeTicker, onSelectTick
             <div style={{ fontSize: '0.84rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>{sim.verdict}</div>
           </div>
 
-          <div className="grid-3">
+          <div id="guide-macro-channels" className="grid-3">
             {[
               { title: 'Döviz Kuru Kanalı (USD/TRY)', shock: `${fx >= 0 ? '+' : ''}${fx}%`, obj: sim.scenarios.usd_try },
               { title: 'Faiz & Finansman Kanalı', shock: `${rate >= 0 ? '+' : ''}${rate} bps`, obj: sim.scenarios.interest_rate },
@@ -184,7 +185,7 @@ export const MacroView: React.FC<Props> = ({ tickers, activeTicker, onSelectTick
           </div>
 
           {data.leaderboard?.length > 0 && (
-            <div className="card">
+            <div id="guide-macro-league" className="card">
               <div style={{ fontWeight: 700, marginBottom: 10 }}>Aynı Makro Şok Altında BIST Dayanıklılık Ligi</div>
               <div className="table-wrap">
                 <table className="wada-table">

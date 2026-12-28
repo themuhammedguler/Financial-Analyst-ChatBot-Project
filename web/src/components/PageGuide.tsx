@@ -1,15 +1,24 @@
-import React, { useState } from 'react';
-import { Lightbulb, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Lightbulb, ChevronLeft, ChevronRight, X, Crosshair } from 'lucide-react';
 
 export interface GuideStep {
   title: string;
   body: string;
+  targetId?: string;
+  onEnter?: () => void;
 }
 
 interface PageGuideProps {
   title: string;
   subtitle: string;
   steps: GuideStep[];
+}
+
+function clearGuideHighlights() {
+  document.querySelectorAll('.guide-highlight-target').forEach((el) => {
+    el.classList.remove('guide-highlight-target');
+    el.removeAttribute('data-guide-badge');
+  });
 }
 
 export const PageHeaderWithGuide: React.FC<PageGuideProps> = ({ title, subtitle, steps }) => {
@@ -19,15 +28,36 @@ export const PageHeaderWithGuide: React.FC<PageGuideProps> = ({ title, subtitle,
   const curr = steps[Math.min(idx, total - 1)] || { title, body: subtitle };
   const pct = Math.round(((idx + 1) / total) * 100);
 
+  useEffect(() => {
+    clearGuideHighlights();
+    if (!open) return;
+
+    curr.onEnter?.();
+
+    const timer = window.setTimeout(() => {
+      if (!curr.targetId) return;
+      const el = document.getElementById(curr.targetId);
+      if (!el) return;
+      el.classList.add('guide-highlight-target');
+      el.setAttribute('data-guide-badge', `İpucu ${idx + 1}/${total}`);
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+
+    return () => {
+      window.clearTimeout(timer);
+      clearGuideHighlights();
+    };
+  }, [open, idx, curr.targetId, total]);
+
   return (
     <div className="page-header">
       <div>
         <h1 className="page-title">{title}</h1>
-        <p className="page-sub">{subtitle}</p>
+        {subtitle && <p className="page-sub">{subtitle}</p>}
       </div>
-      <div style={{ position: 'relative' }}>
-        <button className="btn" onClick={() => setOpen((v) => !v)}>
-          <Lightbulb size={15} color="var(--wada-accent-hi)" />
+      <div>
+        <button className={open ? 'btn btn-primary' : 'btn'} onClick={() => setOpen((v) => !v)}>
+          <Lightbulb size={15} color={open ? 'var(--wada-on-accent)' : 'var(--wada-accent-hi)'} />
           <span>
             İpucu ({idx + 1}/{total})
           </span>
@@ -55,7 +85,12 @@ export const PageHeaderWithGuide: React.FC<PageGuideProps> = ({ title, subtitle,
               <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg, var(--wada-accent), var(--wada-pos))' }} />
             </div>
             <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--wada-text)', marginBottom: 6 }}>{curr.title}</div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--wada-text-sec)', lineHeight: 1.52, marginBottom: 12 }}>{curr.body}</div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--wada-text-sec)', lineHeight: 1.52, marginBottom: 10 }}>{curr.body}</div>
+            {curr.targetId && (
+              <div style={{ fontSize: '0.73rem', color: 'var(--wada-accent-hi)', display: 'flex', alignItems: 'center', gap: 5, marginBottom: 12 }}>
+                <Crosshair size={13} /> İlgili alan ekranda çerçevelenerek gösteriliyor
+              </div>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button className="btn" disabled={idx <= 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
                 <ChevronLeft size={14} /> Önceki

@@ -41,9 +41,9 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
         title="BIST Canlı Piyasa, Sektörel Z/Z'' & 3 Dönem Bilanço Analizi"
         subtitle="TradingView Lightweight Charts mum grafiği, tam boy SMA 200, KAP olay pinleri, Görsel DuPont Çarpım Ağacı, 4'lü Tuzak Radarı ve 3 Dönem KAP Röntgeni."
         steps={[
-          { title: '1. TradingView Mum & Tam Boy SMA 200', body: 'Arka planda 2 yıllık seriyle hesaplanan kesintisiz SMA 200 ve üzerine gelince detay gösteren KAP olay pinleri.' },
-          { title: '2. DuPont Çarpım Ağacı & Sektörel Z/Z\'\'', body: 'ROE\'nin sağlıklı operasyonel kârdan mı borç şişirmesinden mi geldiğini ve havacılık/hizmet için Altman Z\'\' skorunu görürsünüz.' },
-          { title: '3. 1-Sayfa PDF & 3 Dönem KAP Röntgeni', body: 'Sağ üstten tek tıkla A4 PDF araştırma raporu indirebilir, 3. sekmede 2024–2026 KAP röntgenini inceleyebilirsiniz.' },
+          { title: '1. TradingView Mum & Tam Boy SMA 200', body: 'Arka planda 2 yıllık seriyle hesaplanan kesintisiz SMA 200 ve üzerine gelince detay gösteren KAP olay pinleri.', targetId: 'guide-market-chart', onEnter: () => setSubTab('chart') },
+          { title: '2. DuPont Çarpım Ağacı & Sektörel Z/Z\'\'', body: 'ROE\'nin sağlıklı operasyonel kârdan mı borç şişirmesinden mi geldiğini ve havacılık/hizmet için Altman Z\'\' skorunu görürsünüz.', targetId: 'guide-market-dupont', onEnter: () => setSubTab('dupont') },
+          { title: '3. 1-Sayfa PDF & 3 Dönem KAP Röntgeni', body: 'Sağ üstten tek tıkla A4 PDF araştırma raporu indirebilir, 3. sekmede 2024–2026 KAP röntgenini inceleyebilirsiniz.', targetId: 'guide-market-xray', onEnter: () => setSubTab('xray') },
         ]}
       />
 
@@ -124,7 +124,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
           </div>
 
           {subTab === 'chart' && (
-            <div className="card">
+            <div id="guide-market-chart" className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span style={{ fontWeight: 700 }}>{bundle.ticker} — {bundle.company_name} ({period.toUpperCase()} · {currency})</span>
                 <label style={{ fontSize: '0.8rem', color: 'var(--wada-text-sec)', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
@@ -146,7 +146,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
           )}
 
           {subTab === 'dupont' && bundle.dupont && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div id="guide-market-dupont" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                   <b>{bundle.ticker} — Gerçek KAP DuPont ROE Çarpım Ağacı ({bundle.dupont.kap_period} · {bundle.dupont.accounting_standard})</b>
@@ -224,7 +224,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
           )}
 
           {subTab === 'xray' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div id="guide-market-xray" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="card">
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>3 Dönem Resmi KAP Bilanço Röntgeni ({bundle.xray?.accounting_standard})</div>
                 {bundle.xray?.ttm_status_note && (

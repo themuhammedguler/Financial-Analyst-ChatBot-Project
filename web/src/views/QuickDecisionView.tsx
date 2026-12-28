@@ -60,9 +60,9 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
         title="Hızlı Karar & Fırsat Özeti"
         subtitle=""
         steps={[
-          { title: '1. Tek Varlık Hızlı Karar Kartı', body: 'Herhangi bir BIST 100 hissesini veya TEFAS fonunu seçtiğinizde Analitik Güç Puanını, varsa bilanço tuzağını ve PPF karşısındaki konumunu tek kartta görürsünüz.' },
-          { title: '2. Sınırsız BIST & TEFAS Listeleri', body: 'Öne çıkan tuzaksız hisseleri, yüksek riskli bilançoları ve stopaj sonrası en verimli fonları sınır olmadan inceleyip arayabilirsiniz.' },
-          { title: '3. Metodoloji Kartları', body: 'Sayfanın en altında TMS 29 / BDDK ayrımı, 4\'lü tuzak taraması ve CAPEX yatırım tespiti özetlenir.' },
+          { title: '1. Tek Varlık Hızlı Karar Kartı', body: 'Herhangi bir BIST 100 hissesini veya TEFAS fonunu seçtiğinizde Analitik Güç Puanını, varsa bilanço tuzağını ve PPF karşısındaki konumunu tek kartta görürsünüz.', targetId: 'guide-quick-card' },
+          { title: '2. Sınırsız BIST & TEFAS Listeleri', body: 'Öne çıkan tuzaksız hisseleri, yüksek riskli bilançoları ve stopaj sonrası en verimli fonları sınır olmadan inceleyip arayabilirsiniz.', targetId: 'guide-quick-lists' },
+          { title: '3. Metodoloji Kartları', body: 'Sayfanın en altında TMS 29 / BDDK ayrımı, 4\'lü tuzak taraması ve CAPEX yatırım tespiti özetlenir.', targetId: 'guide-quick-methodology' },
         ]}
       />
 
@@ -71,7 +71,8 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
 
       {data && (
         <>
-          <div className="grid-2" style={{ marginBottom: 14, alignItems: 'end' }}>
+          <div id="guide-quick-card">
+            <div className="grid-2" style={{ marginBottom: 14, alignItems: 'end' }}>
             <div style={{ display: 'flex', gap: 8 }}>
               <button className={kind === 'stock' ? 'btn btn-primary' : 'btn'} onClick={() => setKind('stock')}>BIST 100 Hissesi</button>
               <button className={kind === 'fund' ? 'btn btn-primary' : 'btn'} onClick={() => setKind('fund')}>TEFAS Yatırım Fonu</button>
@@ -165,7 +166,10 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+          </div>
+
+          <div id="guide-quick-lists">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
             <div className="tabs" style={{ marginBottom: 0 }}>
               <button className={tab === 'bist' ? 'tab-btn active' : 'tab-btn'} onClick={() => setTab('bist')}>
                 BIST 100 Hisseleri
@@ -265,8 +269,10 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
             </div>
           )}
 
+          </div>
+
           {/* 4 Metodoloji & Fark Kartı — Sayfanın En Altında */}
-          <div className="grid-4" style={{ marginTop: 10, marginBottom: 14 }}>
+          <div id="guide-quick-methodology" className="grid-4" style={{ marginTop: 10, marginBottom: 14 }}>
             <div className="card" style={{ borderTop: '3px solid var(--wada-accent-hi)' }}>
               <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--wada-accent-hi)' }}>TMS 29 vs BDDK Ayrımı</div>
               <div style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>Enflasyondan arındırılmış reel ROE ile nominal banka kârını asla karıştırmaz.</div>

@@ -37,7 +37,15 @@ def _contrast_ratio(hex1: str, hex2: str) -> float:
 def test_wada_palettes_exist_and_meet_wcag_aa_contrast():
     """Üç Sanzo Wada kombinasyonu (#294, #172, #145) eksiksiz olmalı ve WCAG AA (>= 4.5:1) kontrastını sağlamalıdır."""
     assert DEFAULT_PALETTE_ID == "wada_294"
-    assert set(WADA_PALETTES.keys()) == {"wada_294", "wada_172", "wada_145"}
+    assert set(WADA_PALETTES.keys()) == {
+        "wada_294",
+        "wada_172",
+        "wada_145",
+        "wada_063",
+        "wada_318",
+        "wada_089",
+        "wada_219",
+    }
 
     for pid, pal in WADA_PALETTES.items():
         assert len(pal["swatches"]) == 4

@@ -92,12 +92,13 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
         title="TEFAS Yatırım Fonları Kurumsal Analiz Terminali"
         subtitle="Stopaj sonrası gerçek 1 yıllık net getiri, PPF/TÜFE eşik kıyaslaması ve gizli örtüşme analizi."
         steps={[
-          { title: '1. Akıllı Fon Seçici', body: 'Arama kutusu, kategori ve %0 stopaj filtresiyle dilediğiniz fonları seçip kıyaslama listesine ekleyin.' },
-          { title: '2. Stopaj Sonrası Net Getiri vs PPF/TÜFE', body: 'Brüt getiri yerine stopaj kesintisi sonrası gerçek net getiriyi risksiz PPF ve Yıllık TÜFE çizgileriyle kıyaslar.' },
+          { title: '1. Birleşik Fon Arama & Seçici', body: 'Tek kutuda yazarak arayabilir veya listeden tıklayarak fonları anında kıyaslama sepetine ekleyebilirsiniz.', targetId: 'guide-tefas-picker' },
+          { title: '2. Stopaj Sonrası Net Getiri vs PPF/TÜFE', body: 'Brüt getiri yerine stopaj kesintisi sonrası gerçek net getiriyi risksiz PPF ve Yıllık TÜFE çizgileriyle kıyaslar.', targetId: 'guide-tefas-chart' },
+          { title: '3. Akıllı Renklendirmeli Kıyaslama Tablosu', body: 'Her sütundaki en iyi fon yeşil, enflasyon veya risk eşiğinin altında kalan zayıf değerler kırmızı vurgulanır.', targetId: 'guide-tefas-table' },
         ]}
       />
 
-      <div className="card" style={{ marginBottom: 14 }}>
+      <div id="guide-tefas-picker" className="card" style={{ marginBottom: 14 }}>
         <div className="grid-4" style={{ alignItems: 'end', marginBottom: 12 }}>
           <div style={{ gridColumn: 'span 2' }} className="combobox-wrap">
             <div className="kpi-label">Fon Ara veya Seç (Tıklayınca Eklenir)</div>
@@ -187,7 +188,7 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
             <div key={i} className="card" style={{ borderLeft: '4px solid var(--wada-warn)', fontSize: '0.84rem' }}>{w}</div>
           ))}
 
-          <div className="card">
+          <div id="guide-tefas-chart" className="card">
             <div style={{ fontWeight: 700, marginBottom: 10 }}>
               Stopaj Sonrası 1Y Net Getiri (%) vs PPF (%{ppf.toFixed(1)}) & Yıllık TÜFE (%{cpi.toFixed(1)})
             </div>
@@ -213,7 +214,7 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
             </div>
           </div>
 
-          <div className="card">
+          <div id="guide-tefas-table" className="card">
             <div className="table-wrap">
               <table className="wada-table">
                 <thead>

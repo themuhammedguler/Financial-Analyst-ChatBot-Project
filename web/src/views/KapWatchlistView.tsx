@@ -98,8 +98,8 @@ export const KapWatchlistView: React.FC<Props> = ({ tickers, onJumpToMarket }) =
         title="Canlı KAP Akışı, İzleme Listesi & Çalışma Alanı Yedeği"
         subtitle="Resmi kap.org.tr bildirim akışı, tarayıcıda + Upstash Redis'te kalıcı izleme listesi, analist notları ve tek tık JSON yedekleme."
         steps={[
-          { title: '1. Canlı KAP Özel Durum Akışı', body: 'BIST 100 şirketlerinin son 7 günlük özel durum, yeni iş ilişkisi ve bilanço bildirimlerini resmi KAP bağlantısıyla izleyin.' },
-          { title: '2. Stateless Cloud Run Yedeği', body: 'İzleme listeniz ve notlarınız tarayıcıda anında saklanır; tek tıkla JSON indirip başka cihaza aktarabilirsiniz.' },
+          { title: '1. Canlı KAP Özel Durum Akışı', body: 'BIST 100 şirketlerinin son 7 günlük özel durum, yeni iş ilişkisi ve bilanço bildirimlerini resmi KAP bağlantısıyla izleyin.', targetId: 'guide-kap-feed', onEnter: () => setTab('kap') },
+          { title: '2. İzleme Listesi, Notlar & JSON Yedek', body: 'İzleme listeniz ve notlarınız tarayıcıda anında saklanır; tek tıkla JSON indirip başka cihaza aktarabilirsiniz.', targetId: 'guide-kap-watchlist', onEnter: () => setTab('watchlist') },
         ]}
       />
 
@@ -113,9 +113,9 @@ export const KapWatchlistView: React.FC<Props> = ({ tickers, onJumpToMarket }) =
       </div>
 
       {tab === 'kap' ? (
-        <div>
+        <div id="guide-kap-feed">
           <div style={{ maxWidth: 320, marginBottom: 12 }}>
-            <select className="select" value={kapTicker} onChange={(e) => setKapTicker(e.target.value)}>
+            <select className="select select-prominent" value={kapTicker} onChange={(e) => setKapTicker(e.target.value)}>
               <option value="Tümü">Tüm BIST 100 Şirketleri</option>
               {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)}
             </select>
@@ -144,7 +144,7 @@ export const KapWatchlistView: React.FC<Props> = ({ tickers, onJumpToMarket }) =
           </div>
         </div>
       ) : (
-        <div className="grid-2">
+        <div id="guide-kap-watchlist" className="grid-2">
           <div className="card">
             <div style={{ fontWeight: 700, marginBottom: 10 }}>Takip Listem ({watchlist.length})</div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
