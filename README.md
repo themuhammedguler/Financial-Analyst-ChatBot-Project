@@ -23,13 +23,13 @@
 
 Kendi eğittiğimiz **MG LLM v3.1** (`Qwen/Qwen3-8B` · Modal Serverless L4) ve **Gemini** hibrit yapay zekâ motoruyla; enflasyon muhasebesi (TMS 29) ile banka (BDDK) kârlarını ayıran, 4'lü bilanço tuzaklarını tarayan ve mobil/PWA uyumlu hızlı karar deneyimi sunar.
 
-[Öne Çıkan Yetenekler](#öne-çıkan-yetenekler-neyi-neden-yaptık) • [MG LLM v3.1 Karnesi](#mg-llm-v31--fine-tuning--bluegreen-terfi-karnesi) • [Sistem Mimarisi](#sistem-mimarisi-dual-target-cloud-run--streamlit-cloud) • [Kurulum](#hızlı-başlangıç--kurulum) • [API Dokümantasyonu](#fastapi-rest-entegrasyon-servisi) • [Diğer Proje olan BIST Trend Forecaster'a Git](https://bist-trend-forecaster.streamlit.app/)
+[MG LLM v3.1 Karnesi](#mg-llm-v31--fine-tuning--bluegreen-terfi-karnesi) • [Sistem Mimarisi](#sistem-mimarisi-dual-target-cloud-run--streamlit-cloud) • [Kurulum](#hızlı-başlangıç--kurulum) • [API Dokümantasyonu](#fastapi-rest-entegrasyon-servisi) • [Diğer Projem olan BIST Trend Forecaster'a Git](https://bist-trend-forecaster.streamlit.app/)
 
 </div>
 
 ---
 
-## Öne Çıkan Yetenekler (Neyi, Neden Yaptık?)
+## Öne Çıkan Yetenekler
 
 - **Hızlı Karar & 4'lü Bilanço Tuzak Radarı:** Yatırımcıların yüzlerce sayfa rapor okumadan saniyeler içinde doğru karar verebilmesi için 100/100 BIST hissesini ve TEFAS fonunu 0–100 analitik güç puanıyla değerlendirir. Değer tuzağını, borç şişirmesini, likidite sıkışmasını ve kâğıt üstü TMS 29 parasal kârını otomatik yakalar; filo/fabrika yatırımı (CAPEX) nedeniyle özkaynağı büyüyen şirketleri haksız yere cezalandırmaz.
 - **MG LLM v3.1 & Hibrit KAP RAG Sohbeti:** Genel amaçlı yapay zekâ modellerinin BIST finansal verilerinde rakam uydurma (halüsinasyon) ve TMS 29 / BDDK kavramlarını karıştırma sorununu çözmek için kendi eğittiğimiz **MG LLM v3.1** modelini 100/100 resmi KAP XBRL tabloları, canlı KAP Özel Durum Bildirimleri ve FTS5 + FAISS + BM25 hibrit aramasıyla birleştirir; HTTP SSE üzerinden kesintisiz canlı akış sunar.
