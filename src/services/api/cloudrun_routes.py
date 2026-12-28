@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import math
+import os
 import time
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -91,6 +93,12 @@ class PortfolioAnalyzeRequest(BaseModel):
 class WorkspaceSyncPayload(BaseModel):
     backup_json: str = Field(..., min_length=2)
     user_id: Optional[str] = Field(default=None)
+
+
+class VisitPayload(BaseModel):
+    route: str = Field(default="quick", max_length=64)
+    referrer: str = Field(default="", max_length=512)
+    utm_source: str = Field(default="", max_length=64)
 
 
 @cloudrun_router.get("/meta/tickers")
@@ -649,3 +657,51 @@ def import_workspace(req: WorkspaceSyncPayload) -> Dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Yedek geçersiz: {exc}")
     return {"status": "ok", "imported": counts}
+
+
+@cloudrun_router.post("/analytics/visit")
+def track_visitor_event(payload: VisitPayload, request: Request) -> Dict[str, Any]:
+    """Gizlilik dostu ziyaretçi olayını (cihaz, OS, ülke/şehir, kaynak) kaydeder."""
+    from src.services.observability.visitor_analytics import record_visit
+
+    fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    client_ip = fwd or (request.client.host if request.client else "")
+    ua = request.headers.get("user-agent", "")
+    record_visit(
+        client_ip=client_ip,
+        user_agent=ua,
+        route=payload.route,
+        referrer=payload.referrer,
+        utm_source=payload.utm_source,
+        headers=dict(request.headers),
+        allow_geo_lookup=True,
+    )
+    return {"status": "ok"}
+
+
+@cloudrun_router.get("/analytics/summary")
+def get_visitor_analytics_summary(
+    request: Request,
+    days: int = Query(default=30, ge=1, le=365),
+    key: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
+    """Yönetici ziyaretçi analitiği özetini döner (ADMIN_ANALYTICS_KEY / FINANCIAL_API_KEY korumalı)."""
+    from src.services.observability.visitor_analytics import get_analytics_summary
+
+    valid_keys = [
+        os.environ.get(name, "").strip()
+        for name in ("ADMIN_ANALYTICS_KEY", "FINANCIAL_API_KEY", "BIST_API_KEY")
+        if os.environ.get(name, "").strip()
+    ]
+    if valid_keys:
+        provided = (
+            (request.headers.get("x-api-key") or "").strip()
+            or ((request.headers.get("authorization") or "").replace("Bearer ", "").strip())
+            or (key or "").strip()
+        )
+        if not provided or not any(hmac.compare_digest(provided, vk) for vk in valid_keys):
+            raise HTTPException(status_code=401, detail="Geçersiz veya eksik analitik anahtarı.")
+
+    summary = get_analytics_summary(days=days)
+    summary["auth_configured"] = bool(valid_keys)
+    return _clean_json(summary)

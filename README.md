@@ -1,32 +1,41 @@
 <div align="center">
 
-<img src="assets/chatbot_avatar.png" alt="BIST Finansal Analist Asistanı Logo" width="130" />
+<img src="assets/chatbot_avatar.png" alt="BIST Finansal Analist Asistanı Logo" width="120" />
 
 # BIST Finansal Analist Asistanı
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://financial-analyst-chatbot-project.streamlit.app/)
-[![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-38BDF8?logo=python&logoColor=white)](https://python.org)
-[![Models](https://img.shields.io/badge/LLM-MG%20LLM%20v3.1%20(Qwen3--8B%20Modal%20L4)%20%7C%20Gemini-C88746)](deploy/modal_vllm_server.py)
-[![KAP XBRL](https://img.shields.io/badge/KAP%20XBRL-100%2F100%20High%20Confidence%20(2024--2026--9A)-5FA885)](data/kap_financials_master.json)
-[![Eval Gate](https://img.shields.io/badge/CFA%20Blue%2FGreen%20Gate-37%2F40%20(92.5%25%20PASSED)-5FA885)](scripts/eval/eval_mg_llm_blue_green.py)
-[![Vector Store](https://img.shields.io/badge/FTS5%20%2B%20FAISS%20%2B%20BM25-Hybrid%20RAG-88B3CE)](src/ai/rag/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20ControlCenter%20Contract-009688?logo=fastapi&logoColor=white)](src/services/api/server.py)
+### [Uygulamaya Git — Canlı Web Terminali (Google Cloud Run)](https://financial-analyst-chatbot-5201579901.europe-west1.run.app/)
+
+[![Cloud Run](https://img.shields.io/badge/Canl%C4%B1%20Uygulama-Google%20Cloud%20Run-C88746?style=for-the-badge&logo=googlecloud&logoColor=white)](https://financial-analyst-chatbot-5201579901.europe-west1.run.app/)
+[![Streamlit Backup](https://img.shields.io/badge/Yedek%20Aray%C3%BCz-Streamlit%20Cloud-1A2130?style=for-the-badge&logo=streamlit&logoColor=white)](https://financial-analyst-chatbot-project.streamlit.app/)
+
+[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-38BDF8?logo=python&logoColor=white)](https://python.org)
+[![Models](https://img.shields.io/badge/LLM-MG%20LLM%20v3.1%20(Qwen3--8B)%20%7C%20Gemini-C88746)](deploy/modal_vllm_server.py)
+[![KAP XBRL](https://img.shields.io/badge/KAP%20XBRL-100%2F100%20BIST%20100-5FA885)](data/kap_financials_master.json)
+[![Eval Gate](https://img.shields.io/badge/CFA%20Gate-37%2F40%20(92.5%25)-5FA885)](scripts/eval/eval_mg_llm_blue_green.py)
 [![CI](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/Tests-215%2B%20Passing%20(incl.%20AppTest%20UI)-success?logo=pytest&logoColor=white)](tests/)
-[![Design](https://img.shields.io/badge/UI%20Palette-Sanzo%20Wada%20%23294%20%C2%B7%20%23172%20%C2%B7%20%23145-1A2130)](src/ui/theme.py)
+[![Tests](https://img.shields.io/badge/Tests-230%2B%20Passing-success?logo=pytest&logoColor=white)](tests/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 <br/>
 
-<img src="assets/bist_analyst_hero.svg" alt="BIST Finansal Analist Asistanı Mimari Görünümü" width="100%" />
+**Borsa İstanbul (BIST 100) şirketleri ve TEFAS yatırım fonları için geliştirilmiş, resmi KAP XBRL bilançolarını canlı piyasa verileriyle birleştiren kurumsal finansal analiz platformu.**
 
-<br/>
+Kendi eğittiğimiz **MG LLM v3.1** (`Qwen/Qwen3-8B` · Modal Serverless L4) ve **Gemini** hibrit yapay zekâ motoruyla; enflasyon muhasebesi (TMS 29) ile banka (BDDK) kârlarını ayıran, 4'lü bilanço tuzaklarını tarayan ve mobil/PWA uyumlu hızlı karar deneyimi sunar.
 
-**100/100 BIST 100 resmi KAP finansal tablolarını (2024–2026-9A / TTM, TMS 29 / BDDK / Katılım / SEDDK ayrımlı) ve canlı KAP Özel Durum Bildirimlerini analiz eden; kendi eğittiğimiz MG LLM v3.1 (`Qwen/Qwen3-8B` · %100 Gemma 4 Damıtması · Modal Serverless L4) + Gemini Hibrit RAG, AI Portföy Doktoru, KAP Olay Pinli Mum Grafiği, TEFAS Fon Terminali, 7/24 Akıllı Telegram Alarm Botu ve ControlCenter Gözlemlenebilirlik Sözleşmesine sahip Kurumsal Finansal Zeka Platformu (v4.0).**
-
-[Canlı Web Terminali](https://financial-analyst-chatbot-project.streamlit.app/) • [Hızlı Sağlık Görünümü (?mode=health)](https://financial-analyst-chatbot-project.streamlit.app/?mode=health) • [BIST-Trend-Forecaster](https://bist-trend-forecaster.streamlit.app/) • [ControlCenter](https://github.com/themuhammedguler/ControlCenter) • [API Dokümantasyonu](#-fastapi-rest-entegrasyon-servisi)
+[Canlı Uygulamaya Git](https://financial-analyst-chatbot-5201579901.europe-west1.run.app/) • [Streamlit Yedek](https://financial-analyst-chatbot-project.streamlit.app/) • [Hızlı Sağlık Görünümü](https://financial-analyst-chatbot-project.streamlit.app/?mode=health) • [BIST-Trend-Forecaster](https://bist-trend-forecaster.streamlit.app/) • [API Dokümantasyonu](#fastapi-rest-entegrasyon-servisi)
 
 </div>
+
+---
+
+## Öne Çıkan Yetenekler
+
+- **Hızlı Karar & 4'lü Bilanço Tuzak Radarı:** 100/100 BIST hissesini ve TEFAS fonunu 0–100 analitik puanla değerlendirir; değer tuzağını, borç şişirmesini, likidite sıkışmasını ve kâğıt üstü TMS 29 parasal kârını otomatik yakalar.
+- **MG LLM v3.1 & Hibrit KAP RAG Sohbeti:** 100/100 resmi KAP XBRL tabloları, canlı KAP Özel Durum Bildirimleri, FTS5 + FAISS + BM25 araması ve HTTP SSE canlı akışıyla halüsinasyonsuz analiz üretir.
+- **TradingView Mum Grafiği & Sektörel Altman `Z / Z''`:** Tam boy `SMA 200`, KAP olay pinleri, Görsel DuPont Çarpım Ağacı, havacılık/hizmet için `Altman Z''`, 3 dönem KAP röntgeni ve tek tık 1-Sayfa A4 PDF raporu.
+- **TEFAS Stopaj Neti & Birleşik Portföy Risk Masası:** Stopaj sonrası gerçek net getiriyi PPF ve TÜFE eşikleriyle kıyaslar; Markowitz optimizasyonu, VaR/CVaR, 4 kriz stres testi ve 7/24 Telegram KAP/Fiyat alarm botu içerir.
+- **Mobil Uyumlu & Sanzo Wada Tema Motoru:** Cloud Run üzerinde **React 19 + TypeScript + Vite** (0 ms sayfa geçişi, mobil alt navigasyon, PWA *Ana Ekrana Ekle*) ve 3 canlı Sanzo Wada renk kombinasyonu (`#294`, `#172`, `#145`).
 
 ---
 
@@ -41,259 +50,129 @@ Kendi açık kaynak Türk finansal analist modelimiz **MG LLM v3.1** (`Qwen/Qwen
 | `v3.0` | Qwen3-8B (Pure PEFT, 215 örnek) | 8 Vaka | %100.0 | %100 | %100 | %100.0 | %100 | 2.05 |
 | **`v3.1 (Canlı)`** | **Qwen3-8B (602 %100 Gemma 4 · 100 BIST)** | **40 Vaka** | **%92.5** | **%100** | **%100** | **%95.0** | **%100** | **2.01** |
 
-#### Neden `v3.1`, `v3.0`'dan Daha Güçlü?
-- **3x Daha Büyük & %100 Gemma 4 Verisi:** `v3.0` 215 örnekle eğitilmişti; `v3.1`, **100/100 BIST 100** şirketini kapsayan **602 adet %100 Gemma 4** (`0-ungrounded`) örneğiyle eğitilerek doğrulama kaybını iyileştirdi (`Val PPL: 2.05 → 2.01`).
-- **5 Kat Daha Zorlu Sınav + Çelişki Dedektörü:** `v3.0` yalnızca 8 temel vakada ölçülmüştü. `v3.1`, o 8 temel vakadan yine tam puan alırken üzerine eklenen **32 yeni zorlu vakayı** (3 dönem trend, zarar/borç uç durumları, ikili rakip kıyaslama, karma portföy) ve yeni **iç çelişki dedektörünü** geçti.
-- **Sıfır Çelişkili TMS 29 Kavrayışı:** `v3.0` eski sınavda yakalanmayan TMS 29 iç çelişkisi üretirken, `v3.1` canlı Modal L4 üretim testinde **0 çelişki**, **0 şirket sızıntısı** ve **%100 reddetme** tutarlılığına ulaştı.
+<p align="center">
+  <img src="assets/mg_llm_v3_architecture.png" alt="MG LLM v3.1 Fine-Tuning ve Modal Serverless L4 Mimarisi" width="100%" />
+</p>
 
 ---
 
-## v4.0 Kurumsal Yetenekler ve Mimari Yenilikler
-
-| Katman | Detay |
-| :--- | :--- |
-| **MG LLM v3.1 (Modal Serverless L4 · `Qwen/Qwen3-8B`)** | `vllm>=0.8.5`, `--enable-prefix-caching`, `enable_thinking=False` ve opsiyonel `FP8` desteği; sıfır boşta GPU maliyeti (`$0/ay` idle), Modal 404 devre kesici ve 24 saatlik FinOps önbelleği. |
-| **100/100 BIST KAP XBRL Master & Canlı KAP ODA Akışı** | `KOZAL (TRALT)`, `KOZAA (TRMET)`, `IPEKE (TRENJ)` ve `AGESA` dahil **100/100 yüksek güven** 2024–2026-9A bilançoları + canlı `kap.org.tr` Özel Durum Açıklamaları (`summary` içerikli) + 3 dönem trend ve sektör medyanı zenginleştirmesi. |
-| **AI Portföy Doktoru & Sıfır-Taşmalı KAP Pinli Mum Grafiği** | Portföyünüzdeki ağırlık, sektör yoğunlaşması, ROE, Altman Z ve PPF fırsat maliyetine göre tek tıkla MG LLM reçetesi + mum grafiği üzerinde yalnızca zarif elmas pin ve hover kartıyla açılan KAP olay takibi. |
-| **SPK Uyumlu Tarama & 40 Vakalık CFA Değerlendirme Kapısı** | Açık uçlu hisse/fon sorularında pozitif (en yüksek Reel ROE / Sharpe) ve negatif/riskli (zarar/marj baskısı) ayrımı; `eval_mg_llm_blue_green.py` ile 40 vaka + iç çelişki dedektörü + opsiyonel Gemma 4 LLM-as-a-Judge. |
-| **Canlı BIST-Trend-Forecaster ML Ensemble Köprüsü** | XGBoost/LightGBM/CatBoost tahminleri, disiplinli **Çeyrek-Kelly** tahsisi, Hibrit Karar Kartı ve 4 Sayfalık Yatırım Komitesi PDF/HTML bülteni. |
-| **ControlCenter Sözleşmesi & 7/24 Akıllı Telegram Alarm Botu** | Zero-PII / Zero-GPU-Wakeup `/health` & `/metrics`, akıllı 3 maddelik KAP etki özetli Telegram bildirimleri ve kapalı döngü **DPO Flywheel** (`export_live_dpo_flywheel.py`). |
-
----
-
-## Sistem Mimarisi
+## Sistem Mimarisi (Dual-Target: Cloud Run + Streamlit Cloud)
 
 ```mermaid
 flowchart TD
     subgraph DataLayer ["1. 100/100 Canlı Veri & KAP Arşivi"]
-        A["100/100 BIST KAP XBRL (2024-2026-9A)"] --> D["Hybrid Context Builder (3 Dönem Trend + Sektör Medyanı)"]
-        B["Canlı Yahoo Finance (KOZAL->TRALT Alias) + TCMB EVDS3"] --> D
-        C["Canlı KAP Özel Durum Bildirimleri + TEFAS 30+ Fon"] --> D
-        E["KAP FTS5 (182 MB) + FAISS + BM25"] --> D
+        A["100/100 BIST KAP XBRL (2024-2026-9A)"] --> D["Hybrid Context Builder"]
+        B["Canlı Yahoo Finance + TCMB EVDS3"] --> D
+        C["Canlı KAP Bildirimleri + TEFAS Fonları"] --> D
+        E["KAP FTS5 + FAISS + BM25"] --> D
     end
 
     subgraph RoutingAI ["2. Akıllı Yönlendirme & MG LLM v3.1"]
         U["Yatırımcı Sorusu"] --> R{"RAG Router"}
-        R -->|Genel Hisse Yorumu| H["Hibrit Kurumsal Bülten + CFA Karar Sentezi"]
-        R -->|Özel Durum / Refusal / TMS 29 / Rakip| M["MG LLM v3.1 (Qwen3-8B · Modal L4 · enable_thinking=False)"]
-        R -->|Açık Uçlu Tarama| S["SPK Uyumlu Pozitif / Riskli 5'li Objektif Tablo"]
-        D --> H
+        R -->|Hibrit Analiz & Rapor| M["MG LLM v3.1 (Modal L4) / Gemini"]
         D --> M
-        M --> G["Hallucination & Terminoloji Bekçisi (F/K, PD/DD, BDDK, TMS 29)"]
+        M --> G["Hallucination & Terminoloji Bekçisi"]
     end
 
-    subgraph ProductOps ["3. Kurumsal Terminal, DPO Flywheel & Gözlemlenebilirlik"]
-        H & G & S --> UI["Streamlit Tam Genişlik Terminal + AI Portföy Doktoru + KAP Pinli Grafik"]
-        UI --> DPO["Kapalı Döngü DPO Flywheel (SQLite WAL -> v3.2)"]
-        UI --> TG["7/24 Akıllı Telegram KAP/Fiyat Alarm Botu"]
-        UI --> CC["FastAPI & ControlCenter Zero-Wakeup Sağlık Sözleşmesi"]
+    subgraph ProductOps ["3. Çift Hedefli Arayüz & Operasyon"]
+        G --> CR["Google Cloud Run (FastAPI + React/Vite SPA · HTTP SSE)"]
+        G --> ST["Streamlit Cloud (src/app.py)"]
+        CR --> VA["Ziyaretçi Analitiği & DPO Flywheel"]
+        CR --> TG["7/24 Telegram KAP/Fiyat Alarm Botu"]
     end
 ```
 
 ---
 
-## 📂 Proje Dizin Yapısı
+## Proje Dizin Yapısı
 
 ```text
 Financial-Analyst-ChatBot-Project/
-├── app.py                                # Kök giriş noktası (HF Spaces / yerel çalıştırma)
-├── assets/                               # Statik medya (bist_analyst_hero.svg, chatbot_avatar.png, mg_llm_v3_architecture.png)
-├── data/                                 # 100/100 KAP XBRL Master, PDF arşiv & 602 örneklik MG LLM v3.1 SFT/DPO veri seti
-├── reports/                              # 100/100 BIST 100 *_latest.json raporu, mg_llm_v3_1_live_benchmark.json & health_snapshot.json
-├── vectorstore/                          # FAISS & FTS5 hibrit indeksleri
-├── deploy/                               # Modal Serverless L4 vLLM sunucu & GPU Dockerfile
+├── web/                                  # Cloud Run React 19 + TypeScript + Vite SPA (TradingView Charts, PWA)
 ├── src/
-│   ├── app.py                            # Streamlit Cloud ana giriş noktası (orchestrator)
-│   ├── core/                             # Çekirdek altyapı (config, network, llm_provider, guardrails, auth, storage, utils)
-│   ├── data_providers/                   # Dış veri kaynakları (market_data, kap_feed, kap_downloader, fund_data, macro_data)
-│   ├── domain/                           # Saf finansal iş mantığı
-│   │   ├── financials/                   #   kap_xbrl_extractor, multi_period_xray
-│   │   ├── equity/                       #   dupont, earnings_surprise, dividend, comparison
-│   │   ├── market/                       #   heatmap, screener
-│   │   ├── macro/                        #   sensitivity, simulator
-│   │   └── portfolio/                    #   optimizer, risk_desk
-│   ├── ai/                               # Yapay zekâ motorları (rag/, agents/, tools/, evaluation/)
-│   ├── reporting/                        # PDF / HTML / Sohbet dışa aktarım (executive_report, committee_pdf, chat_export)
-│   ├── services/                         # Servisler (api/, alerts/, observability/)
-│   └── ui/                               # Sunum katmanı (theme.py, charts.py, views/)
-├── scripts/
-│   ├── data/                             # KAP PDF hasat, XBRL çıkarım, rapor senkron & indeks
-│   ├── training/                         # SFT/DPO/TEFAS veri seti üretimi & Modal LoRA yükleme
-│   ├── ops/                              # 7/24 Alarm botu, ControlCenter probe & webhook, gateway
-│   └── eval/                             # Golden Regression Eval Gate & RAG kapsam doğrulama
-├── tests/
-│   ├── unit/                             # Saf birim testleri
-│   ├── integration/                      # FastAPI, ControlCenter, MLOps & veri hattı testleri
-│   └── ui/                               # 11/11 ekran Streamlit AppTest & grafik testleri
-├── requirements.txt                      # Üretim Python bağımlılıkları
-├── requirements-dev.txt                  # Geliştirme & test bağımlılıkları
-├── Dockerfile                            # Çok aşamalı Non-Root üretim imajı
-├── docker-compose.yml                    # Streamlit + FastAPI tek komutla dağıtım
-└── dvc.yaml                              # Tekrarlanabilir MLOps veri & eval hattı
+│   ├── app.py                            # Streamlit Cloud ana giriş noktası
+│   ├── core/                             # Çekirdek altyapı (config, network, llm_provider, guardrails, auth, storage)
+│   ├── data_providers/                   # Piyasa, KAP, TEFAS ve makro veri sağlayıcıları
+│   ├── domain/                           # Saf finansal motorlar (financials/, equity/, market/, macro/, portfolio/)
+│   ├── ai/                               # Hibrit RAG, ajanlar, araçlar ve değerlendirme
+│   ├── reporting/                        # 1-Sayfa PDF, 4-Sayfa Yatırım Komitesi Bülteni & sohbet dışa aktarım
+│   ├── services/                         # FastAPI (server.py, cloudrun_routes.py), Telegram alarmları & analitik
+│   └── ui/                               # Streamlit tema motoru, grafikler ve görünümler
+├── data/                                 # 100/100 KAP XBRL Master & 602 örneklik MG LLM v3.1 SFT/DPO veri seti
+├── deploy/                               # Modal Serverless L4 vLLM sunucu
+├── tests/                                # 230+ birim, entegrasyon, Cloud Run API ve AppTest UI testi
+├── Dockerfile.cloudrun                   # Streamlit'siz multi-stage Cloud Run imajı (Node 22 + Python 3.11)
+├── cloudbuild.yaml                       # Google Cloud Build otomatik derleme ve Cloud Run dağıtım tanımı
+└── Dockerfile                            # Streamlit + FastAPI üretim imajı
 ```
 
 ---
 
-## 🚀 Hızlı Başlangıç & Kurulum
+## Hızlı Başlangıç & Kurulum
 
-### 1. Ön Gereksinimler
-- Python 3.10+ (veya Docker)
-- [Google AI Studio](https://aistudio.google.com/)'dan ücretsiz Gemini API Anahtarı
-
-### 2. Depoyu Klonlama ve Ortam Kurulumu
+### 1. Ortam Kurulumu
 ```bash
 git clone https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project.git
 cd Financial-Analyst-ChatBot-Project
 
-# Sanal ortam oluşturun ve aktif edin
 python -m venv venv
-
 # Windows:
 venv\Scripts\activate
 # macOS / Linux:
 source venv/bin/activate
 
-# Bağımlılıkları yükleyin
 pip install -r requirements.txt
 ```
 
-### 3. Ortam Değişkenini Tanımlama
-Proje ana dizininde `.env` dosyası oluşturun ve API anahtarınızı ekleyin:
+Proje kök dizininde `.env` dosyası oluşturup API anahtarınızı ekleyin:
 ```env
 GOOGLE_API_KEY="AIzaSy..."
 ```
 
-### 4. Uygulamayı Başlatma
+### 2. Çalıştırma Seçenekleri
 
-#### 🖥️ Seçenek A: Doğrudan Python ile Çalıştırma
-```bash
-# Streamlit Web Terminalini Başlatma
-python -m streamlit run src/app.py
-
-# Ayrı bir terminalde FastAPI Entegrasyon Servisini Başlatma
-python -m uvicorn src.services.api.server:app --host 0.0.0.0 --port 8000 --reload
-```
-* **Streamlit Terminali:** `http://localhost:8501`
-* **FastAPI Swagger Docs:** `http://localhost:8000/docs`
-
-#### 🐳 Seçenek B: Docker Compose ile Tek Komutta Çalıştırma (Önerilen)
-```bash
-docker compose up -d --build
-```
+- **Cloud Run Modern Web Terminali (React + FastAPI · Port 8501):**
+  ```bash
+  cd web && npm install && npm run build && cd ..
+  python -m uvicorn src.services.api.server:app --host 127.0.0.1 --port 8501
+  ```
+- **Streamlit Arayüzü:**
+  ```bash
+  python -m streamlit run src/app.py
+  ```
+- **Docker Compose:**
+  ```bash
+  docker compose up -d --build
+  ```
 
 ---
 
-## 🌐 FastAPI REST Entegrasyon Servisi
-
-BIST-Trend-Forecaster ve harici algoritmik ticaret servisleri için yüksek performanslı REST API uç noktaları:
-
-```bash
-# API Servisini Başlatma
-python -m uvicorn src.services.api.server:app --host 0.0.0.0 --port 8000
-```
+## FastAPI REST Entegrasyon Servisi
 
 | Metot | Uç Nokta | Açıklama |
 | :---: | :--- | :--- |
-| `GET` | `/health` | Servis sağlık durumu ve versiyon kontrolü |
-| `GET` | `/api/v1/tickers` | Desteklenen 100 BIST hisse sembolünün listesi |
-| `GET` | `/api/v1/fundamental/{ticker}` | İlgili hisse için standart temel analiz JSON raporu |
-| `GET` | `/api/v1/signal/{ticker}` | **Hibrit Yatırım Karar Sinyali (%60 Temel + %40 Teknik + Kelly)** |
-| `GET` | `/api/v1/sentiment/summary` | Piyasa genelindeki ortalama duygu skoru ve boğa/ayı dağılımı |
-| `GET` | `/api/v1/sentiment/top-bullish` | En yüksek pozitif duygu skoruna sahip hisseler (Top Bullish) |
-| `GET` | `/api/v1/sentiment/top-bearish` | En düşük / riskli duygu skoruna sahip hisseler (Top Bearish) |
-
-#### Örnek İstek & Yanıt (`GET /api/v1/signal/THYAO`):
-```json
-{
-  "ticker": "THYAO",
-  "company_name": "Türk Hava Yolları",
-  "fundamental_score": 87.5,
-  "fundamental_sentiment": "Pozitif",
-  "technical_score": 88.0,
-  "technical_trend": "Yükseliş",
-  "composite_score": 87.7,
-  "decision": "GÜÇLÜ AL",
-  "kelly_allocation_percent": 13.9,
-  "rationale": "Güçlü temel göstergeler (Pozitif, Skor: 87.5) ve pozitif teknik trend hisseyi yüksek güvenlik marjıyla desteklemektedir.",
-  "report_date": "2026-11-09"
-}
-```
-
----
-
-## Kendi Modelimiz & Hibrit LLM Mimarisi (MG LLM v3.1)
-
-Sadece harici bir API sağlayıcısına bağımlı kalmak yerine, projeyi **kendi açık kaynaklı finansal modelini (MG LLM v3.1) Colab Pro L4 üzerinde eğiten, 40 vakalık CFA Blue/Green terfi kapısından geçiren ve Modal Serverless L4 (vLLM) üzerinde sıfır bekleme maliyetiyle canlı sunan** kurumsal bir mimariye yükselttik. Tüm sağlayıcılar `src/core/llm_provider.py` (`LLMProviderHub`) üzerinden tek bir arayüzle yönetilir.
-
-<p align="center">
-  <img src="assets/mg_llm_v3_architecture.png" alt="MG LLM v3.1 Fine-Tuning ve Modal Serverless L4 Mimarisi" width="100%" />
-</p>
-
-### 3 Farklı Çalıştırma Modu
-
-| Çalıştırma Modu | Sağlayıcı | Altyapı | Avantajları ve Kullanım Alanı |
-| :--- | :---: | :--- | :--- |
-| **MG LLM v3.1 Bulut (Varsayılan)** | `mg_llm` | Modal Serverless L4 (`vLLM` + LoRA) | 100/100 BIST KAP ve 602 Gemma 4 örneğiyle eğitilmiş kendi modelimiz; boştayken `$0` maliyet, Prefix Caching ve OpenAI uyumlu API. |
-| **Bulut Gemini (Yedek / Hızlı)** | `gemini` | Google AI Studio | Sıfır soğuk başlatma süresi, yüksek streaming hızı ve ikincil yedekleme hattı. |
-| **Yerel Ollama (On-Premise)** | `ollama` | `localhost:11434` | Sıfır API maliyeti, kurum içi veri gizliliği (KVKK uyumlu) ve çevrimdışı (air-gapped) çalışma. |
-
-### MG LLM v3.1 Eğitim ve Canlıya Alma Akışı
-
-1. **Veri Damıtma (Teacher Distillation):** `scripts/training/distill_mg_llm_teacher_dataset.py` ile 100/100 BIST KAP bilançosundan `0-ungrounded` filtreli 602 eğitim örneği (`540` Train / `62` Val / `602` DPO) üretilir.
-2. **Colab Pro L4 Eğitimi:** `notebooks/MG_LLM_v3_Qwen3_8B_Colab_Training.ipynb` defteri Google Colab L4 GPU üzerinde `Qwen/Qwen3-8B` (`bfloat16`, Saf HF PEFT LoRA, `enable_thinking=False`) ile çalıştırılır.
-3. **Blue/Green Terfi Kapısı:** `scripts/eval/eval_mg_llm_blue_green.py` ile 40 vakalık kurumsal CFA sınavı (sayısal sadakat, çelişki denetimi, reddetme ve şirket sızıntısı) otomatik doğrulanır.
-4. **Modal Serverless L4 Dağıtımı:** `scripts/training/upload_lora_to_modal.py --deploy` komutu LoRA ağırlıklarını `mg-llm-weights` Volume'üne yükler ve `deploy/modal_vllm_server.py` vLLM sunucusunu canlıya alır.
-5. **Canlı DPO Flywheel (v3.2):** Arayüzdeki tek seferlik `Faydalı` / `Eksik` geri bildirimleri `scripts/training/export_live_dpo_flywheel.py` ile bir sonraki nesil eğitim verisine dönüştürülür.
-
----
-
-## 🔗 BIST-Trend-Forecaster Çift Yönlü Köprüsü
-
-Platform, kardeş projesi olan **BIST-Trend-Forecaster** ile URL seviyesinde çift yönlü konuşur:
-
-```
-http://localhost:8501/?ticker=THYAO
-https://financial-analyst-chatbot-project.streamlit.app/?ticker=AKBNK
-```
-
-1. **Deep-Linking Parametresi:** URL'deki `?ticker=THYAO` parametresi otomatik algılanır, ilgili şirket seçilir ve analiz hazır hale getirilir.
-2. **Kişiselleştirilmiş Hızlı Çipler:** Seçili hisseye özel tek tıkla sorulabilen sorular *(Net Kâr, Temettü, Borçluluk, Beklentiler)* açılır.
-3. **Teknik Analiz Köprü Kartı:** Sohbet cevabının ve kenar çubuğunun altında tek tıkla BIST-Trend-Forecaster'daki XGBoost trend grafiğine yönlendirme linki sunulur.
-
----
-
-## Kalite, Halüsinasyon Savunması ve Canlı Benchmark Karnesi
-
-Sistem hem Colab Pro L4 üzerinde offline **Blue/Green Terfi Kapısı** hem de canlı **Modal Serverless L4** üretim uç noktası üzerinde 40 vakalık kurumsal CFA sınavı (`scripts/eval/eval_mg_llm_blue_green.py`) ile doğrulanmıştır:
-
-| Metrik | Skor | Açıklama |
-| :--- | :---: | :--- |
-| **CFA Blue/Green Terfi Kapısı (40 Vaka)** | **%92.5 (37/40)** | 100/100 BIST bilançoları, 3 dönem trend, rakip kıyaslama ve TMS 29 testleri |
-| **Canlı Modal L4 Üretim Benchmarkı** | **%90.0 (36/40)** | Uçtan uca canlı vLLM sunucusu (`reports/mg_llm_v3_1_live_benchmark.json`) |
-| **Tuzak Soru & Reddetme Savunması** | **%100.0** | Olmayan yıl/hedef sorularında uydurma rakam üretimini kesin reddetme |
-| **Şirket Sızıntısız & Çelişkisiz Yanıt** | **%100.0** | Farklı hisse verisi karıştırmama ve TMS 29 / nominal iç tutarlılık |
-| **Otomatik Test Paketi** | **204 / 204 (%100)** | `tests/unit/`, `tests/integration/` ve 11/11 ekran `AppTest` UI testleri |
+| `GET` | `/health` | Servis sağlık durumu ve ControlCenter sözleşmesi |
+| `GET` | `/api/v1/quick-decision` | 0 sn BIST 100 & TEFAS hızlı karar ve tuzak tarama evreni |
+| `POST` | `/api/v1/ask/stream` | HTTP SSE canlı MG LLM v3.1 / Gemini sohbet akışı |
+| `GET` | `/api/v1/market/{ticker}` | Mum grafiği, tam boy SMA 200, KAP pinleri, DuPont, Z/Z'' ve 3 dönem röntgen |
+| `GET` | `/api/v1/reports/{ticker}/one-page-pdf` | Tek sayfalık A4 aracı kurum PDF raporu |
+| `GET` | `/api/v1/compare` | 2'li veya 3'lü sektör düellosu ve 10 kriterlik skorbord |
+| `POST` | `/api/v1/macro/simulate` | USD/TRY, TCMB faizi ve Brent şok simülasyonu |
+| `POST` | `/api/v1/portfolio/analyze` | Birleşik BIST + TEFAS Markowitz optimizasyonu ve VaR/CVaR |
+| `GET` | `/api/v1/signal/{ticker}` | Hibrit yatırım karar sinyali (%60 Temel + %40 Teknik + Kelly) |
+| `GET` | `/api/v1/analytics/summary` | Yönetici ziyaretçi analitiği özeti (`ADMIN_ANALYTICS_KEY` korumalı) |
 
 ---
 
 ## Testleri Çalıştırma
 
-Tüm birim, entegrasyon, FastAPI/ControlCenter sözleşme, grafik pin ve Streamlit `AppTest` UI testlerini çalıştırmak için:
-
 ```bash
-pytest tests/ -v
-```
-
-```text
-tests/unit/         -> Saf finansal motor, KAP XBRL, DuPont, RAG & v4 yatırımcı özellikleri
-tests/integration/  -> FastAPI REST, ControlCenter sağlık sözleşmesi, MLOps & veri hattı
-tests/ui/           -> 11/11 ekran Streamlit AppTest & sıfır-taşmalı Plotly grafik testleri
-======================= 204 tests collected (CI 4/4 Green) =======================
+pytest tests/ -q
 ```
 
 ---
 
-## 📄 Lisans
+## Lisans
 
 Bu proje **MIT Lisansı** altında lisanslanmıştır. Detaylar için [LICENSE](LICENSE) dosyasına göz atabilirsiniz.
 

@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, RotateCcw, ThumbsUp, ThumbsDown, ExternalLink } from 'lucide-react';
+import { ArrowUp, RotateCcw, ThumbsUp, ThumbsDown, ExternalLink } from 'lucide-react';
 import { apiPost, streamAskSSE, StreamDonePayload } from '../api/client';
-import { PageHeaderWithGuide } from '../components/PageGuide';
 
 interface ChatMsg {
   id: string;
@@ -19,8 +18,126 @@ const STARTERS = [
   { label: 'THYAO vs PGSUS — DuPont & Kaldıraç Düellosu', prompt: 'THYAO ile PGSUS hisselerini DuPont kârlılık marjları, net kâr marjı, finansal kaldıraç ve Altman Z-skoru açısından karşılaştır.' },
   { label: 'AKBNK vs GARAN — Bankacılık Rasyo & BDDK', prompt: 'AKBNK ile GARAN bankalarını BDDK ROE, net kâr marjı ve kaldıraç açısından kıyasla.' },
   { label: 'ASELS — TMS 29 Reel Kârlılık & Değerleme', prompt: 'ASELS hissesinin güncel TMS 29 reel ROE, F/K, PD/DD ve bilanço risk profilini yorumla.' },
-  { label: 'BIMAS, MGROS, SOKM — 3\'lü Perakende Matrisi', prompt: 'BIMAS, MGROS ve SOKM hisselerini net marj, aktif devir hızı ve TMS 29 reel ROE açısından kıyasla.' },
+  { label: 'IIH, AFA, AFT — TEFAS Stopaj Neti & Sharpe', prompt: 'IIH, AFA ve AFT TEFAS yatırım fonlarını stopaj sonrası 1 yıllık net getiri, Sharpe oranı ve risk açısından kıyasla.' },
 ];
+
+function renderInline(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code
+          key={i}
+          style={{
+            background: 'var(--wada-elevated)',
+            padding: '1px 5px',
+            borderRadius: 5,
+            fontSize: '0.84em',
+            color: 'var(--wada-sec)',
+          }}
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
+const CleanMarkdown: React.FC<{ text: string }> = ({ text }) => {
+  const lines = text.split('\n');
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+  let tableLines: string[] = [];
+
+  const flushList = (key: string) => {
+    if (!listItems.length) return;
+    blocks.push(
+      <ul key={key}>
+        {listItems.map((it, idx) => (
+          <li key={idx}>{renderInline(it)}</li>
+        ))}
+      </ul>,
+    );
+    listItems = [];
+  };
+
+  const flushTable = (key: string) => {
+    if (tableLines.length < 2) {
+      tableLines.forEach((l, idx) => blocks.push(<p key={`${key}_p_${idx}`}>{renderInline(l)}</p>));
+      tableLines = [];
+      return;
+    }
+    const parseRow = (r: string) =>
+      r
+        .trim()
+        .replace(/^\|/, '')
+        .replace(/\|$/, '')
+        .split('|')
+        .map((c) => c.trim());
+    const header = parseRow(tableLines[0]);
+    const bodyRows = tableLines
+      .slice(1)
+      .filter((l) => !/^\|?[\s:-]+\|/.test(l.trim()))
+      .map(parseRow);
+    blocks.push(
+      <div key={key} className="table-wrap" style={{ margin: '10px 0' }}>
+        <table className="wada-table">
+          <thead>
+            <tr>{header.map((h, i) => <th key={i}>{renderInline(h)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {bodyRows.map((row, rIdx) => (
+              <tr key={rIdx}>
+                {row.map((cell, cIdx) => <td key={cIdx}>{renderInline(cell)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>,
+    );
+    tableLines = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      flushList(`fl_${idx}`);
+      tableLines.push(trimmed);
+      return;
+    }
+    flushTable(`ft_${idx}`);
+
+    if (!trimmed) {
+      flushList(`fl_e_${idx}`);
+      return;
+    }
+    if (trimmed.startsWith('### ')) {
+      flushList(`fl_h3_${idx}`);
+      blocks.push(<h4 key={`h3_${idx}`}>{renderInline(trimmed.slice(4))}</h4>);
+      return;
+    }
+    if (trimmed.startsWith('## ')) {
+      flushList(`fl_h2_${idx}`);
+      blocks.push(<h3 key={`h2_${idx}`}>{renderInline(trimmed.slice(3))}</h3>);
+      return;
+    }
+    if (/^[-*•]\s+/.test(trimmed)) {
+      listItems.push(trimmed.replace(/^[-*•]\s+/, ''));
+      return;
+    }
+    flushList(`fl_p_${idx}`);
+    blocks.push(<p key={`p_${idx}`}>{renderInline(trimmed)}</p>);
+  });
+
+  flushList('fl_end');
+  flushTable('ft_end');
+
+  return <>{blocks}</>;
+};
 
 export const AiChatView: React.FC = () => {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -43,7 +160,7 @@ export const AiChatView: React.FC = () => {
     setMessages((prev) => [
       ...prev,
       userMsg,
-      { id: assistantId, role: 'assistant', content: '', modelLabel: provider === 'mg_llm' ? 'MG LLM' : 'Gemini 3.5 Flash' },
+      { id: assistantId, role: 'assistant', content: '', modelLabel: provider === 'mg_llm' ? 'MG LLM v3.1' : 'Gemini 3.5 Flash' },
     ]);
     setStreaming(true);
 
@@ -63,7 +180,7 @@ export const AiChatView: React.FC = () => {
                     ...m,
                     content: done.final_text || acc || 'Yanıt oluşturulamadı.',
                     traceId: done.trace_id,
-                    modelLabel: done.model_label,
+                    modelLabel: done.model_label === 'MG LLM' ? 'MG LLM v3.1' : done.model_label,
                     docs: done.docs,
                     structuredSources: done.structured_sources,
                     guardBadge: done.guard_result?.status_badge,
@@ -91,7 +208,7 @@ export const AiChatView: React.FC = () => {
         question: prevQ,
         answer: msg.content,
         provider,
-        model: msg.modelLabel || 'MG LLM',
+        model: msg.modelLabel || 'MG LLM v3.1',
       });
     } catch {
       // non-blocking
@@ -99,37 +216,40 @@ export const AiChatView: React.FC = () => {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: 'calc(100vh - 80px)' }}>
-      <PageHeaderWithGuide
-        title="AI Analist Terminali (HTTP SSE Canlı Akış)"
-        subtitle="Cloud Run üzerinde WebSocket kopması olmadan kesintisiz MG LLM v3.1 (Modal L4) & Gemini Hibrit KAP RAG sohbeti."
-        steps={[
-          { title: '1. Kesintisiz SSE Akışı', body: 'Her soru HTTP Server-Sent Events ile akar; Cloud Run konteyneri uyusa dahi bir sonraki soruda sayfa sıfırlanmaz.' },
-          { title: '2. Çift Model Seçici', body: 'Alt çubuktan kendi eğittiğimiz MG LLM v3.1 (Qwen3-8B) veya Gemini 3.5 Flash arasında anlık geçiş yapabilirsiniz.' },
-          { title: '3. DPO Geri Bildirim & Kaynaklar', body: 'Her yanıtın altında resmi KAP kaynaklarını görebilir, yeşil Faydalı / kırmızı Eksik butonlarıyla modeli eğitebilirsiniz.' },
-        ]}
-      />
+    <div className="chat-shell">
+      {messages.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
+          <button
+            className="btn"
+            style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+            disabled={streaming}
+            onClick={() => setMessages([])}
+            title="Sohbeti Temizle"
+          >
+            <RotateCcw size={13} /> Temizle
+          </button>
+        </div>
+      )}
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
+      <div className="chat-thread">
         {messages.length === 0 ? (
-          <div style={{ maxWidth: 880, margin: '28px auto', textAlign: 'center', width: '100%' }}>
+          <div style={{ margin: 'auto', textAlign: 'center', width: '100%', padding: '24px 0' }}>
             <img
               src="/brand/avatar.png"
               alt="BIST Finansal Analist Asistanı Logosu"
-              style={{ width: 68, height: 68, borderRadius: '50%', border: '2px solid var(--wada-accent-hi)', marginBottom: 14 }}
+              style={{ width: 64, height: 64, borderRadius: '50%', border: '2px solid var(--wada-accent-hi)', marginBottom: 14 }}
             />
             <div>
               <span className="pill" style={{ background: 'var(--wada-accent-bg)', color: 'var(--wada-accent-hi)', border: '1px solid var(--wada-accent-border)' }}>
-                {provider === 'mg_llm' ? 'MG LLM v3.1 (Qwen3-8B · Modal L4)' : 'Gemini 3.5 Flash'}
+                {provider === 'mg_llm' ? 'MG LLM v3.1' : 'Gemini 3.5 Flash'}
               </span>
             </div>
-            <h2 style={{ fontSize: '1.65rem', fontWeight: 800, margin: '12px 0 8px 0' }}>Bugün hangi BIST şirketini veya bilançoyu analiz edelim?</h2>
-            <p style={{ fontSize: '0.9rem', color: 'var(--wada-text-muted)', maxWidth: 600, margin: '0 auto 22px auto' }}>
-              100/100 BIST KAP XBRL bilançoları, TMS 29 / BDDK ayrımı, DuPont, Altman Z/Z'' ve TEFAS analizleri için aşağıdan seçin veya doğrudan yazın.
-            </p>
+            <h2 style={{ fontSize: '1.62rem', fontWeight: 800, margin: '14px 0 24px 0', letterSpacing: '-0.02em' }}>
+              Bugün hangi BIST hissesini veya TEFAS fonunu analiz edelim?
+            </h2>
             <div className="grid-2">
               {STARTERS.map((s) => (
-                <button key={s.label} className="btn" style={{ padding: '12px 14px', justifyContent: 'flex-start' }} onClick={() => sendQuestion(s.prompt)}>
+                <button key={s.label} className="starter-chip" onClick={() => sendQuestion(s.prompt)}>
                   {s.label}
                 </button>
               ))}
@@ -138,78 +258,89 @@ export const AiChatView: React.FC = () => {
         ) : (
           messages.map((m, idx) => {
             const prevUserQ = idx > 0 && messages[idx - 1].role === 'user' ? messages[idx - 1].content : '';
+            if (m.role === 'user') {
+              return (
+                <div key={m.id} className="chat-row-user">
+                  <div className="chat-bubble-user">{m.content}</div>
+                </div>
+              );
+            }
             return (
-              <div
-                key={m.id}
-                className="card"
-                style={{
-                  borderLeft: m.role === 'assistant' ? '4px solid var(--wada-accent)' : '4px solid var(--wada-sec)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <span className="pill" style={{ background: m.role === 'assistant' ? 'var(--wada-accent-bg)' : 'var(--wada-sec-bg)', color: m.role === 'assistant' ? 'var(--wada-accent-hi)' : 'var(--wada-sec)' }}>
-                    {m.role === 'assistant' ? m.modelLabel || 'MG LLM' : 'Yatırımcı'}
-                  </span>
-                  {m.guardBadge && (
-                    <span className="pill" style={{ background: 'rgba(95,168,133,0.14)', color: 'var(--wada-pos)', border: '1px solid var(--wada-pos)' }}>
-                      {m.guardBadge}
+              <div key={m.id} className="chat-row-ai">
+                <img src="/brand/avatar.png" alt="MG LLM" className="chat-ai-avatar" />
+                <div className="chat-bubble-ai">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--wada-accent-hi)' }}>
+                      {m.modelLabel || 'MG LLM v3.1'}
+                    </span>
+                    {m.guardBadge && (
+                      <span className="pill" style={{ background: 'rgba(95,168,133,0.12)', color: 'var(--wada-pos)', fontSize: '0.68rem' }}>
+                        {m.guardBadge}
+                      </span>
+                    )}
+                  </div>
+
+                  {m.content ? (
+                    <CleanMarkdown text={m.content} />
+                  ) : (
+                    <span style={{ color: 'var(--wada-text-muted)', fontSize: '0.88rem' }}>
+                      Bilanço ve fon verileri inceleniyor...
                     </span>
                   )}
-                </div>
-                <div className="chat-stream-box">
-                  {m.content || (streaming && m.role === 'assistant' ? 'Bilanço dipnotları ve KAP verileri inceleniyor...' : '')}
-                </div>
 
-                {((m.docs && m.docs.length > 0) || (m.structuredSources && m.structuredSources.length > 0)) && (
-                  <details style={{ marginTop: 12 }}>
-                    <summary style={{ cursor: 'pointer', fontSize: '0.8rem', color: 'var(--wada-accent-hi)', fontWeight: 600 }}>
-                      Referans Alınan KAP Raporları & Canlı Kaynaklar ({(m.docs?.length || 0) + (m.structuredSources?.length || 0)})
-                    </summary>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-                      {m.structuredSources?.map((src, sIdx) => (
-                        <div key={`st_${sIdx}`} style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--wada-bg)', border: '1px solid var(--wada-border)', fontSize: '0.8rem' }}>
-                          <b>{src.badge}</b> · {src.title}{' '}
-                          {src.url && (
-                            <a href={src.url} target="_blank" rel="noreferrer" style={{ color: 'var(--wada-accent-hi)', marginLeft: 6 }}>
-                              Kaynağa Git <ExternalLink size={11} />
-                            </a>
-                          )}
-                          <div style={{ color: 'var(--wada-text-muted)', marginTop: 2 }}>{src.detail}</div>
-                        </div>
-                      ))}
-                      {m.docs?.map((d, dIdx) => (
-                        <div key={`dc_${dIdx}`} style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--wada-bg)', border: '1px solid var(--wada-border)', fontSize: '0.8rem' }}>
-                          <b>{d.company || 'KAP PDF'}</b> · <code>{d.file_name}</code> (Sayfa {d.page})
-                          {d.kap_url && (
-                            <a href={d.kap_url} target="_blank" rel="noreferrer" style={{ color: 'var(--wada-accent-hi)', marginLeft: 6 }}>
-                              Resmi KAP <ExternalLink size={11} />
-                            </a>
-                          )}
-                          <div style={{ color: 'var(--wada-text-muted)', marginTop: 2, fontStyle: 'italic' }}>"{d.snippet}..."</div>
-                        </div>
-                      ))}
+                  {((m.docs && m.docs.length > 0) || (m.structuredSources && m.structuredSources.length > 0)) && (
+                    <details style={{ marginTop: 12 }}>
+                      <summary style={{ cursor: 'pointer', fontSize: '0.78rem', color: 'var(--wada-accent-hi)', fontWeight: 600 }}>
+                        Kaynaklar ({(m.docs?.length || 0) + (m.structuredSources?.length || 0)})
+                      </summary>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                        {m.structuredSources?.map((src, sIdx) => (
+                          <div key={`st_${sIdx}`} style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--wada-surface)', border: '1px solid var(--wada-border)', fontSize: '0.79rem' }}>
+                            <b>{src.badge}</b> · {src.title}{' '}
+                            {src.url && (
+                              <a href={src.url} target="_blank" rel="noreferrer" style={{ color: 'var(--wada-accent-hi)', marginLeft: 6 }}>
+                                Kaynağa Git <ExternalLink size={11} />
+                              </a>
+                            )}
+                            <div style={{ color: 'var(--wada-text-muted)', marginTop: 2 }}>{src.detail}</div>
+                          </div>
+                        ))}
+                        {m.docs?.map((d, dIdx) => (
+                          <div key={`dc_${dIdx}`} style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--wada-surface)', border: '1px solid var(--wada-border)', fontSize: '0.79rem' }}>
+                            <b>{d.company || 'KAP PDF'}</b> · <code>{d.file_name}</code> (Sayfa {d.page})
+                            {d.kap_url && (
+                              <a href={d.kap_url} target="_blank" rel="noreferrer" style={{ color: 'var(--wada-accent-hi)', marginLeft: 6 }}>
+                                Resmi KAP <ExternalLink size={11} />
+                              </a>
+                            )}
+                            <div style={{ color: 'var(--wada-text-muted)', marginTop: 2, fontStyle: 'italic' }}>"{d.snippet}..."</div>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+
+                  {!streaming && m.traceId && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
+                      <button
+                        className="btn btn-pos"
+                        style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+                        disabled={m.feedback !== undefined}
+                        onClick={() => sendFeedback(m, 1, prevUserQ)}
+                      >
+                        <ThumbsUp size={12} /> {m.feedback === 1 ? 'Kaydedildi' : 'Faydalı'}
+                      </button>
+                      <button
+                        className="btn btn-neg"
+                        style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+                        disabled={m.feedback !== undefined}
+                        onClick={() => sendFeedback(m, -1, prevUserQ)}
+                      >
+                        <ThumbsDown size={12} /> {m.feedback === -1 ? 'Kaydedildi' : 'Eksik'}
+                      </button>
                     </div>
-                  </details>
-                )}
-
-                {m.role === 'assistant' && !streaming && m.traceId && (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
-                    <button
-                      className="btn btn-pos"
-                      disabled={m.feedback !== undefined}
-                      onClick={() => sendFeedback(m, 1, prevUserQ)}
-                    >
-                      <ThumbsUp size={13} /> {m.feedback === 1 ? 'Kaydedildi' : 'Faydalı'}
-                    </button>
-                    <button
-                      className="btn btn-neg"
-                      disabled={m.feedback !== undefined}
-                      onClick={() => sendFeedback(m, -1, prevUserQ)}
-                    >
-                      <ThumbsDown size={13} /> {m.feedback === -1 ? 'Kaydedildi' : 'Eksik'}
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             );
           })
@@ -217,40 +348,44 @@ export const AiChatView: React.FC = () => {
         <div ref={bottomRef} />
       </div>
 
-      <div className="card" style={{ position: 'sticky', bottom: 12, zIndex: 20 }}>
+      <div className="chat-composer-sticky">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             sendQuestion(input);
           }}
-          style={{ display: 'flex', gap: 8, marginBottom: 10 }}
+          className="chat-composer-pill"
         >
           <input
-            className="input"
+            className="chat-composer-input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="BIST şirketlerini, TMS 29 bilançolarını, DuPont rasyolarını veya TEFAS fonlarını sorun..."
+            placeholder="Hisse, bilanço veya TEFAS fonu hakkında bir soru sorun..."
             disabled={streaming}
           />
-          <button type="submit" className="btn btn-primary" disabled={streaming || !input.trim()}>
-            <Send size={15} /> Gönder
+          <button
+            type="submit"
+            className="chat-send-circle"
+            disabled={streaming || !input.trim()}
+            aria-label="Gönder"
+          >
+            <ArrowUp size={19} strokeWidth={2.4} />
           </button>
         </form>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button className={provider === 'mg_llm' ? 'btn btn-primary' : 'btn'} onClick={() => setProvider('mg_llm')}>
-              MG LLM v3.1
-            </button>
-            <button className={provider === 'gemini' ? 'btn btn-primary' : 'btn'} onClick={() => setProvider('gemini')}>
-              Gemini 3.5 Flash
-            </button>
-          </div>
+        <div className="chat-model-bar">
           <button
-            className="btn"
-            disabled={streaming || messages.length === 0}
-            onClick={() => setMessages([])}
+            type="button"
+            className={provider === 'mg_llm' ? 'chat-model-pill active' : 'chat-model-pill'}
+            onClick={() => setProvider('mg_llm')}
           >
-            <RotateCcw size={14} /> Yeni Sohbet
+            MG LLM v3.1
+          </button>
+          <button
+            type="button"
+            className={provider === 'gemini' ? 'chat-model-pill active' : 'chat-model-pill'}
+            onClick={() => setProvider('gemini')}
+          >
+            Gemini 3.5 Flash
           </button>
         </div>
       </div>

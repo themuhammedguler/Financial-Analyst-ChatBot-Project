@@ -58,6 +58,9 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
   const [res, setRes] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
+  const hoverCursorFill = palette.isLight ? 'rgba(31, 58, 82, 0.08)' : 'rgba(136, 179, 206, 0.10)';
+  const totalWeight = Math.round(holdings.reduce((acc, h) => acc + Number(h.weight || 0), 0));
+
   useEffect(() => {
     apiGet<{ templates: Record<string, any[]> }>('/api/v1/portfolio/templates')
       .then((d) => setTemplates(d.templates || {}))
@@ -86,15 +89,35 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
       .finally(() => setLoading(false));
   }, [holdings, capital]);
 
+  function clampWeight(val: number): number {
+    if (!Number.isFinite(val)) return 1;
+    return Math.min(100, Math.max(1, Math.round(val)));
+  }
+
   function addAsset() {
     if (!newSym) return;
+    const safeW = clampWeight(newWeight);
+    setNewWeight(safeW);
     setHoldings((prev) => {
       const exists = prev.find((h) => h.symbol === newSym && h.asset_type === newKind);
       if (exists) {
-        return prev.map((h) => (h.symbol === newSym && h.asset_type === newKind ? { ...h, weight: newWeight } : h));
+        return prev.map((h) => (h.symbol === newSym && h.asset_type === newKind ? { ...h, weight: safeW } : h));
       }
-      return [...prev, { symbol: newSym, asset_type: newKind, weight: newWeight }];
+      return [...prev, { symbol: newSym, asset_type: newKind, weight: safeW }];
     });
+  }
+
+  function normalizeWeights() {
+    if (!holdings.length || totalWeight <= 0) return;
+    const scaled = holdings.map((h) => ({
+      ...h,
+      weight: Math.max(1, Math.round((h.weight / totalWeight) * 100)),
+    }));
+    const diff = 100 - scaled.reduce((a, b) => a + b.weight, 0);
+    if (scaled.length > 0 && diff !== 0) {
+      scaled[0].weight = Math.max(1, scaled[0].weight + diff);
+    }
+    setHoldings(scaled);
   }
 
   const optWeights = res?.optimization?.max_sharpe?.weights_pct || {};
@@ -117,11 +140,11 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
   return (
     <div>
       <PageHeaderWithGuide
-        title="Birleşik Portföy Optimizasyon & Risk Masası (BIST + TEFAS)"
+        title="Birleşik Portföy Optimizasyon & Risk Masası"
         subtitle="1-tık hazır şablonlar, Mevcut vs Markowitz Max-Sharpe dağılımı, efektif döviz/TL maruziyeti, VaR/CVaR ve 4 kriz stres testi."
         steps={[
           { title: '1. 1-Tık Hazır Şablonlar', body: 'Sıfırdan uğraşmadan tek tıkla Dengeli, İhracat Liderleri veya %0 Stopaj sepetini yükleyebilirsiniz.' },
-          { title: '2. Mevcut vs Markowitz Optimal', body: 'Sepetinizdeki ağırlıkları Sharpe oranını maksimize eden matematiksel optimal ağırlıklarla yan yana kıyaslar.' },
+          { title: '2. Hedef Ağırlık (%) Kontrolü', body: 'Her varlık için 1–100 arasında yüzde ağırlık girebilir, tek tıkla toplamı %100\'e eşitleyebilirsiniz.' },
           { title: '3. Yerel Kalıcılık', body: 'Sepetiniz tarayıcınızda otomatik saklanır; Cloud Run yeniden başlasa bile kaybolmaz.' },
         ]}
       />
@@ -137,7 +160,7 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
                   items.map((x: any) => ({
                     symbol: x.symbol,
                     asset_type: x.asset_type === 'TEFAS' ? 'TEFAS' : 'BIST',
-                    weight: Math.round(Number(x.weight) <= 1 ? Number(x.weight) * 100 : Number(x.weight)),
+                    weight: clampWeight(Number(x.weight) <= 1 ? Number(x.weight) * 100 : Number(x.weight)),
                   })),
                 )
               }
@@ -155,17 +178,39 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
             <button className={newKind === 'BIST' ? 'btn btn-primary' : 'btn'} style={{ flex: 1 }} onClick={() => { setNewKind('BIST'); setNewSym('TUPRS'); }}>BIST Hisse</button>
             <button className={newKind === 'TEFAS' ? 'btn btn-primary' : 'btn'} style={{ flex: 1 }} onClick={() => { setNewKind('TEFAS'); setNewSym('IIH'); }}>TEFAS Fon</button>
           </div>
-          <select className="select" value={newSym} onChange={(e) => setNewSym(e.target.value)} style={{ marginBottom: 8 }}>
+          <div className="kpi-label">Varlık Seçimi</div>
+          <select className="select" value={newSym} onChange={(e) => setNewSym(e.target.value)} style={{ marginBottom: 10 }}>
             {newKind === 'BIST'
               ? tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)
               : funds.map((f) => <option key={f.code} value={f.code}>{f.code} — {f.name}</option>)}
           </select>
+
+          <div className="kpi-label">Hedef Ağırlık (% · 1–100)</div>
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-            <input className="input" type="number" min={1} max={100} value={newWeight} onChange={(e) => setNewWeight(Number(e.target.value))} />
+            <input
+              className="input"
+              type="number"
+              min={1}
+              max={100}
+              value={newWeight}
+              onChange={(e) => setNewWeight(clampWeight(Number(e.target.value)))}
+            />
             <button className="btn btn-primary" onClick={addAsset}><Plus size={14} /> Ekle</button>
           </div>
+
           <div className="kpi-label">Portföy Tutarı (TL)</div>
-          <input className="input" type="number" step={25000} min={10000} value={capital} onChange={(e) => setCapital(Number(e.target.value))} style={{ marginBottom: 12 }} />
+          <input className="input" type="number" step={25000} min={10000} value={capital} onChange={(e) => setCapital(Math.max(10000, Number(e.target.value) || 10000))} style={{ marginBottom: 12 }} />
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, fontSize: '0.78rem' }}>
+            <span style={{ color: totalWeight === 100 ? 'var(--wada-pos)' : 'var(--wada-warn)', fontWeight: 700 }}>
+              Toplam Ağırlık: %{totalWeight}
+            </span>
+            {totalWeight !== 100 && holdings.length > 0 && (
+              <button className="btn" style={{ padding: '3px 8px', fontSize: '0.73rem' }} onClick={normalizeWeights}>
+                %100'e Eşitle
+              </button>
+            )}
+          </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {holdings.map((h, i) => (
@@ -223,7 +268,10 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
                         <CartesianGrid strokeDasharray="3 3" stroke={palette.border} />
                         <XAxis dataKey="symbol" tick={{ fill: palette.textSec, fontSize: 11 }} />
                         <YAxis tick={{ fill: palette.textMuted, fontSize: 10 }} unit="%" />
-                        <Tooltip contentStyle={{ background: palette.surface, border: `1px solid ${palette.border}`, color: palette.text }} />
+                        <Tooltip
+                          cursor={{ fill: hoverCursorFill }}
+                          contentStyle={{ background: palette.surface, border: `1px solid ${palette.borderStrong}`, borderRadius: 8, color: palette.text }}
+                        />
                         <Legend />
                         <Bar dataKey="current" name="Mevcut (%)" fill={palette.accentHi} radius={[4, 4, 0, 0]} />
                         <Bar dataKey="optimal" name="Optimal (%)" fill={palette.pos} radius={[4, 4, 0, 0]} />
@@ -242,7 +290,10 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
                         <CartesianGrid strokeDasharray="3 3" stroke={palette.border} />
                         <XAxis type="number" tick={{ fill: palette.textMuted, fontSize: 10 }} unit="%" />
                         <YAxis type="category" dataKey="name" tick={{ fill: palette.textSec, fontSize: 11 }} width={135} />
-                        <Tooltip contentStyle={{ background: palette.surface, border: `1px solid ${palette.border}`, color: palette.text }} />
+                        <Tooltip
+                          cursor={{ fill: hoverCursorFill }}
+                          contentStyle={{ background: palette.surface, border: `1px solid ${palette.borderStrong}`, borderRadius: 8, color: palette.text }}
+                        />
                         <Bar dataKey="val" name="Ağırlık (%)" radius={[0, 4, 4, 0]}>
                           {exposureData.map((_, idx) => <Cell key={idx} fill={palette.series[idx % palette.series.length]} />)}
                         </Bar>
@@ -260,7 +311,10 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
                       <CartesianGrid strokeDasharray="3 3" stroke={palette.border} />
                       <XAxis type="number" tick={{ fill: palette.textMuted, fontSize: 10 }} unit="%" />
                       <YAxis type="category" dataKey="name" tick={{ fill: palette.textSec, fontSize: 11 }} width={190} />
-                      <Tooltip contentStyle={{ background: palette.surface, border: `1px solid ${palette.border}`, color: palette.text }} />
+                      <Tooltip
+                        cursor={{ fill: hoverCursorFill }}
+                        contentStyle={{ background: palette.surface, border: `1px solid ${palette.borderStrong}`, borderRadius: 8, color: palette.text }}
+                      />
                       <Bar dataKey="impact" name="Etki (%)" radius={[0, 4, 4, 0]}>
                         {stressData.map((s: any, idx: number) => <Cell key={idx} fill={s.impact >= 0 ? palette.pos : palette.neg} />)}
                       </Bar>

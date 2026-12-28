@@ -8,8 +8,12 @@ interface QuickUniverse {
   funds_by_code: Record<string, any>;
   top_stocks: any[];
   avoid_stocks: any[];
+  strong_stocks?: any[];
+  risky_stocks?: any[];
   top_funds: any[];
   avoid_funds: any[];
+  strong_funds?: any[];
+  weak_funds?: any[];
 }
 
 interface Props {
@@ -23,6 +27,7 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
   const [kind, setKind] = useState<'stock' | 'fund'>('stock');
   const [pickedFund, setPickedFund] = useState('IIH');
   const [tab, setTab] = useState<'bist' | 'tefas'>('bist');
+  const [searchQ, setSearchQ] = useState('');
 
   useEffect(() => {
     apiGet<QuickUniverse>('/api/v1/quick-decision')
@@ -35,42 +40,37 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
   const currStock = data?.stocks_by_ticker[activeTicker] || (stockKeys.length ? data?.stocks_by_ticker[stockKeys[0]] : null);
   const currFund = data?.funds_by_code[pickedFund] || (fundKeys.length ? data?.funds_by_code[fundKeys[0]] : null);
 
+  const q = searchQ.trim().toLowerCase();
+  const strongStocks = (data?.strong_stocks || data?.top_stocks || []).filter(
+    (s) => !q || s.ticker.toLowerCase().includes(q) || String(s.company_name).toLowerCase().includes(q),
+  );
+  const riskyStocks = (data?.risky_stocks || data?.avoid_stocks || []).filter(
+    (s) => !q || s.ticker.toLowerCase().includes(q) || String(s.company_name).toLowerCase().includes(q),
+  );
+  const strongFunds = (data?.strong_funds || data?.top_funds || []).filter(
+    (f) => !q || f.code.toLowerCase().includes(q) || String(f.category).toLowerCase().includes(q),
+  );
+  const weakFunds = (data?.weak_funds || data?.avoid_funds || []).filter(
+    (f) => !q || f.code.toLowerCase().includes(q) || String(f.category).toLowerCase().includes(q),
+  );
+
   return (
     <div>
       <PageHeaderWithGuide
-        title="Hızlı Karar & Fırsat Özeti (BIST 100 & TEFAS)"
-        subtitle="Uzun rapor okumadan 0 saniyede 0–100 Analitik Güç Puanı, 4'lü Bilanço Tuzak Taraması ve Stopaj Sonrası Net Getiri liderleri."
+        title="Hızlı Karar & Fırsat Özeti"
+        subtitle=""
         steps={[
-          { title: '1. Neden Bu Terminal? (Fark Şeridi)', body: 'TradingView ve Google Finance yalnızca ham fiyat gösterir; bu ekran TMS 29 enflasyon muhasebesi, 4\'lü tuzak radarı ve stopaj netini 0 saniyede birleştirir.' },
-          { title: '2. 3 Satırlık Net Karar Kartı', body: 'Herhangi bir BIST 100 hissesini veya TEFAS fonunu seçtiğinizde 0–100 Analitik Güç Puanını, varsa bilanço tuzağını ve PPF karşısındaki konumunu tek kartta görürsünüz.' },
-          { title: '3. En Güçlü 5 & Uzak Durulacak 5', body: 'Sol tabloda tuzaksız reel ROE liderlerini, sağ tabloda zarar veya borç şişirmesi nedeniyle yüksek riskli 5 hisseyi görürsünüz.' },
+          { title: '1. Tek Varlık Hızlı Karar Kartı', body: 'Herhangi bir BIST 100 hissesini veya TEFAS fonunu seçtiğinizde Analitik Güç Puanını, varsa bilanço tuzağını ve PPF karşısındaki konumunu tek kartta görürsünüz.' },
+          { title: '2. Sınırsız BIST & TEFAS Listeleri', body: 'Öne çıkan tuzaksız hisseleri, yüksek riskli bilançoları ve stopaj sonrası en verimli fonları sınır olmadan inceleyip arayabilirsiniz.' },
+          { title: '3. Metodoloji Kartları', body: 'Sayfanın en altında TMS 29 / BDDK ayrımı, 4\'lü tuzak taraması ve CAPEX yatırım tespiti özetlenir.' },
         ]}
       />
 
       {error && <div className="card" style={{ borderColor: 'var(--wada-neg)', color: 'var(--wada-neg)' }}>{error}</div>}
-      {!data && !error && <div className="card">100/100 BIST KAP ve TEFAS hızlı karar evreni yükleniyor...</div>}
+      {!data && !error && <div className="card">100/100 BIST KAP ve TEFAS verileri yükleniyor...</div>}
 
       {data && (
         <>
-          <div className="grid-4" style={{ marginBottom: 16 }}>
-            <div className="card" style={{ borderTop: '3px solid var(--wada-accent-hi)' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--wada-accent-hi)' }}>TMS 29 vs BDDK Ayrımı</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>Enflasyondan arındırılmış reel ROE ile nominal banka kârını asla karıştırmaz.</div>
-            </div>
-            <div className="card" style={{ borderTop: '3px solid var(--wada-pos)' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--wada-pos)' }}>4'lü Bilanço Tuzak Radarı</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>Değer tuzağı, borç şişirmesi, likidite ve kâğıt üstü parasal kârı yakalar.</div>
-            </div>
-            <div className="card" style={{ borderTop: '3px solid var(--wada-sec)' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--wada-sec)' }}>Yatırım (CAPEX) Tespiti</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>Filo/fabrika yatırımı nedeniyle kâr yatayken büyüyen özkaynağı cezalandırmaz.</div>
-            </div>
-            <div className="card" style={{ borderTop: '3px solid var(--wada-warn)' }}>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--wada-warn)' }}>Stopaj & PPF (%{data.macro.ppf_annual_pct.toFixed(1)}) Testi</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>Her hisse ve fonu risksiz PPF ve TÜFE (%{data.macro.cpi_annual_pct.toFixed(1)}) eşiğiyle sınar.</div>
-            </div>
-          </div>
-
           <div className="grid-2" style={{ marginBottom: 14, alignItems: 'end' }}>
             <div style={{ display: 'flex', gap: 8 }}>
               <button className={kind === 'stock' ? 'btn btn-primary' : 'btn'} onClick={() => setKind('stock')}>BIST 100 Hissesi</button>
@@ -165,24 +165,33 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
             </div>
           )}
 
-          <div className="tabs">
-            <button className={tab === 'bist' ? 'tab-btn active' : 'tab-btn'} onClick={() => setTab('bist')}>
-              BIST 100 — En Güçlü 5 & Uzak Durulacak 5
-            </button>
-            <button className={tab === 'tefas' ? 'tab-btn active' : 'tab-btn'} onClick={() => setTab('tefas')}>
-              TEFAS — En Verimli 5 & Zayıf 5
-            </button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+            <div className="tabs" style={{ marginBottom: 0 }}>
+              <button className={tab === 'bist' ? 'tab-btn active' : 'tab-btn'} onClick={() => setTab('bist')}>
+                BIST 100 Hisseleri
+              </button>
+              <button className={tab === 'tefas' ? 'tab-btn active' : 'tab-btn'} onClick={() => setTab('tefas')}>
+                TEFAS Yatırım Fonları
+              </button>
+            </div>
+            <input
+              className="input"
+              placeholder="Kod veya ad ile filtrele..."
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              style={{ maxWidth: 240 }}
+            />
           </div>
 
           {tab === 'bist' ? (
-            <div className="grid-2">
+            <div className="grid-2" style={{ marginBottom: 20 }}>
               <div className="card">
-                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--wada-pos)' }}>En Güçlü 5 Tuzaksız BIST Hissesi</div>
-                <div className="table-wrap">
+                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--wada-pos)' }}>Öne Çıkan BIST Hisseleri</div>
+                <div className="table-scroll-box">
                   <table className="wada-table">
                     <thead><tr><th>Hisse</th><th>Şirket</th><th>Puan</th><th>ROE</th><th>Net Marj</th></tr></thead>
                     <tbody>
-                      {data.top_stocks.map((s) => (
+                      {strongStocks.map((s) => (
                         <tr key={s.ticker} style={{ cursor: 'pointer' }} onClick={() => onSelectTicker(s.ticker)}>
                           <td><b style={{ color: 'var(--wada-accent-hi)' }}>{s.ticker}</b></td>
                           <td>{String(s.company_name).slice(0, 24)}</td>
@@ -196,12 +205,12 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
                 </div>
               </div>
               <div className="card">
-                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--wada-neg)' }}>Yüksek Bilanço Riskli 5 Hisse</div>
-                <div className="table-wrap">
+                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--wada-neg)' }}>Yüksek Riskli BIST Hisseleri</div>
+                <div className="table-scroll-box">
                   <table className="wada-table">
                     <thead><tr><th>Hisse</th><th>Puan</th><th>ROE</th><th>Risk / Tuzak Nedeni</th></tr></thead>
                     <tbody>
-                      {data.avoid_stocks.map((s) => (
+                      {riskyStocks.map((s) => (
                         <tr key={s.ticker} style={{ cursor: 'pointer' }} onClick={() => onSelectTicker(s.ticker)}>
                           <td><b style={{ color: 'var(--wada-neg)' }}>{s.ticker}</b></td>
                           <td>{Math.round(s.decision_score)}/100</td>
@@ -215,14 +224,14 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
               </div>
             </div>
           ) : (
-            <div className="grid-2">
+            <div className="grid-2" style={{ marginBottom: 20 }}>
               <div className="card">
-                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--wada-pos)' }}>Stopaj Sonrası En Verimli 5 TEFAS Fonu</div>
-                <div className="table-wrap">
+                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--wada-pos)' }}>Öne Çıkan TEFAS Fonları</div>
+                <div className="table-scroll-box">
                   <table className="wada-table">
                     <thead><tr><th>Fon</th><th>Kategori</th><th>Stopaj</th><th>1Y Net</th><th>Sharpe</th></tr></thead>
                     <tbody>
-                      {data.top_funds.map((f) => (
+                      {strongFunds.map((f) => (
                         <tr key={f.code}>
                           <td><b style={{ color: 'var(--wada-accent-hi)' }}>{f.code}</b></td>
                           <td>{f.category}</td>
@@ -236,12 +245,12 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
                 </div>
               </div>
               <div className="card">
-                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--wada-neg)' }}>PPF Karşısında Zayıf Kalan 5 Fon</div>
-                <div className="table-wrap">
+                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--wada-neg)' }}>PPF Altında Kalan Fonlar</div>
+                <div className="table-scroll-box">
                   <table className="wada-table">
                     <thead><tr><th>Fon</th><th>Kategori</th><th>1Y Net</th><th>PPF Farkı</th></tr></thead>
                     <tbody>
-                      {data.avoid_funds.map((f) => (
+                      {weakFunds.map((f) => (
                         <tr key={f.code}>
                           <td><b style={{ color: 'var(--wada-neg)' }}>{f.code}</b></td>
                           <td>{f.category}</td>
@@ -256,7 +265,27 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
             </div>
           )}
 
-          <div style={{ fontSize: '0.75rem', color: 'var(--wada-text-muted)', marginTop: 14 }}>
+          {/* 4 Metodoloji & Fark Kartı — Sayfanın En Altında */}
+          <div className="grid-4" style={{ marginTop: 10, marginBottom: 14 }}>
+            <div className="card" style={{ borderTop: '3px solid var(--wada-accent-hi)' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--wada-accent-hi)' }}>TMS 29 vs BDDK Ayrımı</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>Enflasyondan arındırılmış reel ROE ile nominal banka kârını asla karıştırmaz.</div>
+            </div>
+            <div className="card" style={{ borderTop: '3px solid var(--wada-pos)' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--wada-pos)' }}>4'lü Bilanço Tuzak Radarı</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>Değer tuzağı, borç şişirmesi, likidite ve kâğıt üstü parasal kârı yakalar.</div>
+            </div>
+            <div className="card" style={{ borderTop: '3px solid var(--wada-sec)' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--wada-sec)' }}>Yatırım (CAPEX) Tespiti</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>Filo/fabrika yatırımı nedeniyle kâr yatayken büyüyen özkaynağı cezalandırmaz.</div>
+            </div>
+            <div className="card" style={{ borderTop: '3px solid var(--wada-warn)' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--wada-warn)' }}>Stopaj & PPF (%{data.macro.ppf_annual_pct.toFixed(1)}) Testi</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', marginTop: 4 }}>Her hisse ve fonu risksiz PPF ve TÜFE (%{data.macro.cpi_annual_pct.toFixed(1)}) eşiğiyle sınar.</div>
+            </div>
+          </div>
+
+          <div style={{ fontSize: '0.75rem', color: 'var(--wada-text-muted)' }}>
             SPK Yasal Uyarısı: Bu ekrandaki puan ve sıralamalar 100/100 BIST KAP XBRL bilançoları ile TEFAS verilerinden otomatik üretilen objektif göstergelerdir; kişisel yatırım tavsiyesi değildir (YTD).
           </div>
         </>

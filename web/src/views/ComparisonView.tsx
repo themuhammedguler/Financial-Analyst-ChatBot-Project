@@ -152,7 +152,10 @@ export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
                     <CartesianGrid strokeDasharray="3 3" stroke={palette.border} />
                     <XAxis dataKey="date" tick={{ fill: palette.textMuted, fontSize: 10 }} minTickGap={24} />
                     <YAxis tick={{ fill: palette.textMuted, fontSize: 10 }} domain={['auto', 'auto']} />
-                    <Tooltip contentStyle={{ background: palette.surface, border: `1px solid ${palette.border}`, color: palette.text }} />
+                    <Tooltip
+                      cursor={{ stroke: palette.borderStrong, strokeDasharray: '4 4' }}
+                      contentStyle={{ background: palette.surface, border: `1px solid ${palette.borderStrong}`, borderRadius: 8, color: palette.text }}
+                    />
                     <Legend />
                     {activeSyms.map((s, idx) => (
                       <Line key={s} type="monotone" dataKey={s} stroke={palette.series[idx]} strokeWidth={2.2} dot={false} />

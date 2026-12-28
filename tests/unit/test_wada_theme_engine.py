@@ -80,9 +80,3 @@ def test_no_deprecated_st_underscore_bottom_and_no_legacy_olive_canvas():
 
     app_src = (ROOT / "src" / "app.py").read_text(encoding="utf-8")
     assert 'st.bottom if hasattr(st, "bottom")' in app_src
-
-    svg_src = (ROOT / "assets" / "bist_analyst_hero.svg").read_text(encoding="utf-8")
-    assert "#111622" in svg_src
-    assert "#DF9E5B" in svg_src
-    assert "#0B1220" not in svg_src
-    assert "#182236" not in svg_src

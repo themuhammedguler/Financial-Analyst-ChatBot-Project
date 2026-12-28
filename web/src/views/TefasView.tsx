@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -24,6 +25,9 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
   const [selected, setSelected] = useState<string[]>(['IIH', 'AFA', 'AFT', 'GRT']);
   const [comp, setComp] = useState<any>(null);
   const [onlyZeroTax, setOnlyZeroTax] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState('Tümü');
+  const [searchFund, setSearchFund] = useState('');
+  const [pickCode, setPickCode] = useState('');
 
   useEffect(() => {
     if (!selected.length) return;
@@ -34,6 +38,29 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
 
   const cpi = Number(macro?.cpi_annual_pct ?? 30.6);
   const ppf = Number(macro?.ppf_annual_yield_pct ?? 46.1);
+  const hoverCursorFill = palette.isLight ? 'rgba(31, 58, 82, 0.08)' : 'rgba(136, 179, 206, 0.10)';
+
+  const categories = ['Tümü', ...Array.from(new Set(funds.map((f) => f.category))).sort()];
+  const q = searchFund.trim().toLowerCase();
+  const availableFunds = funds.filter(
+    (f) =>
+      !selected.includes(f.code) &&
+      (!onlyZeroTax || Number(f.stopaj_pct) === 0) &&
+      (categoryFilter === 'Tümü' || f.category === categoryFilter) &&
+      (!q || f.code.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)),
+  );
+
+  const effectivePick = pickCode && availableFunds.some((f) => f.code === pickCode) ? pickCode : availableFunds[0]?.code || '';
+
+  function addSelectedFund() {
+    if (!effectivePick || selected.includes(effectivePick)) return;
+    setSelected((prev) => [...prev, effectivePick]);
+    setPickCode('');
+  }
+
+  function removeSelectedFund(code: string) {
+    setSelected((prev) => (prev.length > 1 ? prev.filter((c) => c !== code) : prev));
+  }
 
   const chartData = comp?.codes
     ? comp.codes.map((code: string) => {
@@ -47,46 +74,74 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
       })
     : [];
 
-  const filteredCatalog = funds.filter((f) => (!onlyZeroTax ? true : Number(f.stopaj_pct) === 0));
-
-  function toggleFund(code: string) {
-    setSelected((prev) =>
-      prev.includes(code) ? (prev.length > 1 ? prev.filter((c) => c !== code) : prev) : [...prev.slice(-4), code],
-    );
-  }
-
   return (
     <div>
       <PageHeaderWithGuide
         title="TEFAS Yatırım Fonları Kurumsal Analiz Terminali"
-        subtitle="Stopaj sonrası gerçek 1 yıllık net getiri, PPF/TÜFE eşik kıyaslaması, gizli örtüşme uyarısı ve %0 stopaj tarayıcısı."
+        subtitle="Stopaj sonrası gerçek 1 yıllık net getiri, PPF/TÜFE eşik kıyaslaması ve gizli örtüşme analizi."
         steps={[
-          { title: '1. Stopaj Sonrası Net Getiri vs PPF/TÜFE', body: 'Brüt getiri yerine stopaj kesintisi sonrası elinize geçen net getiriyi doğrudan risksiz PPF ve Yıllık TÜFE çizgileriyle kıyaslar.' },
-          { title: '2. Gizli Örtüşme & %0 Stopaj Tarayıcı', body: 'Aynı varlıkları tutan fonları uyarır ve vergi avantajlı %0 stopajlı hisse yoğun fonları tek tıkla süzer.' },
+          { title: '1. Akıllı Fon Seçici', body: 'Arama kutusu, kategori ve %0 stopaj filtresiyle dilediğiniz fonları seçip kıyaslama listesine ekleyin.' },
+          { title: '2. Stopaj Sonrası Net Getiri vs PPF/TÜFE', body: 'Brüt getiri yerine stopaj kesintisi sonrası gerçek net getiriyi risksiz PPF ve Yıllık TÜFE çizgileriyle kıyaslar.' },
         ]}
       />
 
       <div className="card" style={{ marginBottom: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-          <b>Kıyaslanacak TEFAS Fonları (En fazla 5 fon seçin)</b>
-          <label style={{ fontSize: '0.8rem', color: 'var(--wada-text-sec)', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-            <input type="checkbox" checked={onlyZeroTax} onChange={(e) => setOnlyZeroTax(e.target.checked)} />
-            Yalnızca %0 Stopajlı Fonlar
-          </label>
+        <div className="grid-4" style={{ alignItems: 'end', marginBottom: 12 }}>
+          <div>
+            <div className="kpi-label">Fon Ara</div>
+            <input
+              className="input"
+              placeholder="Kod veya ad (ör. GUH, MAC)"
+              value={searchFund}
+              onChange={(e) => setSearchFund(e.target.value)}
+            />
+          </div>
+          <div>
+            <div className="kpi-label">Kategori</div>
+            <select className="select" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+              {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+            </select>
+          </div>
+          <div>
+            <div className="kpi-label">Fon Seç</div>
+            <select className="select" value={effectivePick} onChange={(e) => setPickCode(e.target.value)}>
+              {availableFunds.length === 0 ? (
+                <option value="">Eklenecek fon bulunamadı</option>
+              ) : (
+                availableFunds.map((f) => (
+                  <option key={f.code} value={f.code}>
+                    {f.code} — {f.name.slice(0, 32)} {Number(f.stopaj_pct) === 0 ? '(%0)' : ''}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button className="btn btn-primary" style={{ flex: 1 }} disabled={!effectivePick} onClick={addSelectedFund}>
+              <Plus size={15} /> Ekle
+            </button>
+            <label style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              <input type="checkbox" checked={onlyZeroTax} onChange={(e) => setOnlyZeroTax(e.target.checked)} />
+              %0 Stopaj
+            </label>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {filteredCatalog.slice(0, 24).map((f) => {
-            const active = selected.includes(f.code);
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {selected.map((code) => {
+            const fMeta = funds.find((f) => f.code === code);
             return (
-              <button
-                key={f.code}
-                className={active ? 'btn btn-primary' : 'btn'}
-                style={{ padding: '5px 10px', fontSize: '0.78rem' }}
-                onClick={() => toggleFund(f.code)}
-                title={`${f.name} (${f.category})`}
-              >
-                {f.code} {Number(f.stopaj_pct) === 0 ? '(%0)' : ''}
-              </button>
+              <span key={code} className="fund-chip" title={fMeta?.name || code}>
+                <span>{code}</span>
+                {fMeta && Number(fMeta.stopaj_pct) === 0 && (
+                  <span style={{ fontSize: '0.68rem', color: 'var(--wada-pos)' }}>%0</span>
+                )}
+                {selected.length > 1 && (
+                  <button type="button" onClick={() => removeSelectedFund(code)} aria-label={`${code} kaldır`}>
+                    <X size={13} />
+                  </button>
+                )}
+              </span>
             );
           })}
         </div>
@@ -113,7 +168,10 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
                   <CartesianGrid strokeDasharray="3 3" stroke={palette.border} />
                   <XAxis dataKey="code" tick={{ fill: palette.textSec, fontSize: 12 }} />
                   <YAxis tick={{ fill: palette.textMuted, fontSize: 11 }} unit="%" />
-                  <Tooltip contentStyle={{ background: palette.surface, border: `1px solid ${palette.border}`, color: palette.text }} />
+                  <Tooltip
+                    cursor={{ fill: hoverCursorFill }}
+                    contentStyle={{ background: palette.surface, border: `1px solid ${palette.borderStrong}`, borderRadius: 8, color: palette.text }}
+                  />
                   <ReferenceLine y={ppf} stroke={palette.sec} strokeDasharray="5 4" label={{ value: `PPF %${ppf.toFixed(1)}`, fill: palette.sec, fontSize: 11, position: 'top' }} />
                   <ReferenceLine y={cpi} stroke={palette.warn} strokeDasharray="3 3" label={{ value: `TÜFE %${cpi.toFixed(1)}`, fill: palette.warn, fontSize: 11, position: 'insideBottomRight' }} />
                   <Bar dataKey="net1y" name="1Y Stopaj Neti (%)" radius={[6, 6, 0, 0]}>

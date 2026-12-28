@@ -152,6 +152,10 @@ export function applyPaletteToDocument(id: WadaPaletteId): WadaPalette {
   r.setProperty('--wada-neg', p.neg);
   r.setProperty('--wada-warn', p.warn);
   document.documentElement.dataset.theme = p.isLight ? 'light' : 'dark';
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', p.bg);
+  }
   try {
     localStorage.setItem(STORAGE_KEY, p.id);
   } catch {

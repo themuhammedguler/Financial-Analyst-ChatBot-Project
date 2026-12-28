@@ -222,11 +222,16 @@ def build_quick_decision_universe() -> Dict[str, Any]:
         except Exception:
             continue
 
-    top_stocks = sorted(
+    strong_stocks = sorted(
         [s for s in stocks if s["trap_count"] == 0 and s["roe_pct"] > 8.0],
         key=lambda x: (x["decision_score"], x["roe_pct"]),
         reverse=True,
-    )[:5]
+    )
+    risky_stocks = sorted(
+        [s for s in stocks if s["decision_score"] < 50.0 or s["trap_count"] > 0 or s["roe_pct"] < 0.0],
+        key=lambda x: (x["decision_score"], -x["trap_count"], x["roe_pct"]),
+    )
+    top_stocks = strong_stocks[:5]
     avoid_stocks = sorted(
         stocks,
         key=lambda x: (x["decision_score"], -x["trap_count"], x["roe_pct"]),
@@ -285,6 +290,15 @@ def build_quick_decision_universe() -> Dict[str, Any]:
         except Exception:
             continue
 
+    strong_funds = sorted(
+        [f for f in funds if f["beats_cpi"]],
+        key=lambda x: (x["decision_score"], x["sharpe"], x["net_1y_pct"]),
+        reverse=True,
+    )
+    weak_funds = sorted(
+        [f for f in funds if not f["beats_ppf"]],
+        key=lambda x: (x["decision_score"], x["net_1y_pct"]),
+    )
     top_funds = sorted(funds, key=lambda x: (x["decision_score"], x["sharpe"], x["net_1y_pct"]), reverse=True)[:5]
     avoid_funds = sorted(funds, key=lambda x: (x["decision_score"], x["net_1y_pct"]))[:5]
 
@@ -293,7 +307,11 @@ def build_quick_decision_universe() -> Dict[str, Any]:
         "stocks_by_ticker": {s["ticker"]: s for s in stocks},
         "top_stocks": top_stocks,
         "avoid_stocks": avoid_stocks,
+        "strong_stocks": strong_stocks,
+        "risky_stocks": risky_stocks,
         "funds_by_code": {f["code"]: f for f in funds},
         "top_funds": top_funds,
         "avoid_funds": avoid_funds,
+        "strong_funds": strong_funds,
+        "weak_funds": weak_funds,
     }
