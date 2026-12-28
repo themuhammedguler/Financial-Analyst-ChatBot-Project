@@ -4,9 +4,9 @@
 
 # BIST Finansal Analist Asistanı
 
-### [Uygulamaya Git — Canlı Web Terminali (Google Cloud Run)](https://financial-analyst-chatbot-5201579901.europe-west1.run.app/)
-
 **Borsa İstanbul (BIST 100) şirketleri ve TEFAS yatırım fonları için geliştirilmiş, resmi KAP XBRL bilançolarını canlı piyasa verileriyle birleştiren kurumsal finansal analiz platformu.**
+
+### [Uygulamaya Git — Canlı Web Terminali (Google Cloud Run)](https://financial-analyst-chatbot-5201579901.europe-west1.run.app/)
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-38BDF8?logo=python&logoColor=white)](https://python.org)
 [![Models](https://img.shields.io/badge/LLM-MG%20LLM%20v3.1%20(Qwen3--8B)%20%7C%20Gemini-C88746)](deploy/modal_vllm_server.py)
@@ -15,8 +15,6 @@
 [![CI](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/Tests-230%2B%20Passing-success?logo=pytest&logoColor=white)](tests/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-
-<br/>
 
 Kendi eğittiğimiz **MG LLM v3.1** (`Qwen/Qwen3-8B` · Modal Serverless L4) ve **Gemini** hibrit yapay zekâ motoruyla; enflasyon muhasebesi (TMS 29) ile banka (BDDK) kârlarını ayıran, 4'lü bilanço tuzaklarını tarayan ve mobil/PWA uyumlu hızlı karar deneyimi sunar.
 
