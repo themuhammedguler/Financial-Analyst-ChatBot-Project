@@ -169,10 +169,12 @@ pytest tests/ -q
 
 ---
 
-## Lisans
-
-Bu proje **MIT Lisansı** altında lisanslanmıştır. Detaylar için [LICENSE](LICENSE) dosyasına göz atabilirsiniz.
-
 <div align="center">
-<sub>Geliştirici: <strong>Muhammed Güler</strong> • Borsa İstanbul Kurumsal Finansal RAG & Karar Destek Platformu</sub>
+
+**Geliştirici: Muhammed Güler**
+
+[GitHub Profil](https://github.com/themuhammedguler) • [LinkedIn](https://www.linkedin.com/in/themuhammedguler) • [Hugging Face](https://huggingface.co/themuhammedguler)
+
+<sub>BIST Finansal Analist Asistanı © 2026 · Açık Kaynak Kurumsal Finansal RAG & Karar Destek Platformu</sub>
+
 </div>
