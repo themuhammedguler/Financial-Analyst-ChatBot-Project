@@ -19,6 +19,8 @@ const STARTERS = [
   { label: 'AKBNK vs GARAN — Bankacılık Rasyo & BDDK', prompt: 'AKBNK ile GARAN bankalarını BDDK ROE, net kâr marjı ve kaldıraç açısından kıyasla.' },
   { label: 'ASELS — TMS 29 Reel Kârlılık & Değerleme', prompt: 'ASELS hissesinin güncel TMS 29 reel ROE, F/K, PD/DD ve bilanço risk profilini yorumla.' },
   { label: 'IIH, AFA, AFT — TEFAS Stopaj Neti & Sharpe', prompt: 'IIH, AFA ve AFT TEFAS yatırım fonlarını stopaj sonrası 1 yıllık net getiri, Sharpe oranı ve risk açısından kıyasla.' },
+  { label: 'Tüpraş\'a (TUPRS) yatırım yapmak istiyorum, sence mantıklı mı?', prompt: 'Tüpraş (TUPRS) hissesine yatırım yapmak istiyorum, sence mantıklı mı? Güncel TMS 29 kârlılığı, değerleme çarpanları, temettü ve riskleri açısından objektif değerlendir.' },
+  { label: 'Tofaş (TOASO) hissesine şu an girmek mantıklı mı?', prompt: 'Tofaş (TOASO) hissesine şu an yatırım yapmak mantıklı mı? Bilanço sağlığı, marj trendi, değerleme ve olası riskleri açısından objektif yorumla.' },
 ];
 
 function renderInline(text: string): React.ReactNode[] {
