@@ -40,7 +40,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
     <div>
       <PageHeaderWithGuide
         title="BIST Canlı Piyasa, Sektörel Z/Z'' & 3 Dönem Bilanço Analizi"
-        subtitle="TradingView Lightweight Charts mum grafiği, tam boy SMA 200, KAP olay pinleri, Görsel DuPont Çarpım Ağacı, 4'lü Tuzak Radarı ve 3 Dönem KAP Röntgeni."
+        subtitle=""
         steps={[
           { title: '1. TradingView Mum & Tam Boy SMA 200', body: 'Arka planda 2 yıllık seriyle hesaplanan kesintisiz SMA 200 ve üzerine gelince detay gösteren KAP olay pinleri.', targetId: 'guide-market-chart', onEnter: () => setSubTab('chart') },
           { title: '2. DuPont Çarpım Ağacı & Sektörel Z/Z\'\'', body: 'ROE\'nin sağlıklı operasyonel kârdan mı borç şişirmesinden mi geldiğini ve havacılık/hizmet için Altman Z\'\' skorunu görürsünüz.', targetId: 'guide-market-dupont', onEnter: () => setSubTab('dupont') },
