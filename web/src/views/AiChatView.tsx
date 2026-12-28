@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { ArrowUp, RotateCcw, ThumbsUp, ThumbsDown, ExternalLink, ChevronDown } from 'lucide-react';
 import { apiPost, streamAskSSE, StreamDonePayload } from '../api/client';
 
@@ -152,15 +152,20 @@ export const AiChatView: React.FC = () => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = 'auto';
+    el.style.height = '0px';
     const maxH = 340;
-    const needed = el.scrollHeight;
+    const needed = el.scrollHeight + 4;
     const nextH = Math.min(needed, maxH);
-    el.style.height = `${Math.max(isExpanded ? 76 : 26, nextH)}px`;
-    el.style.overflowY = needed > maxH ? 'auto' : 'hidden';
+    el.style.height = `${Math.max(isExpanded ? 76 : 34, nextH)}px`;
+    if (needed <= maxH) {
+      el.style.overflowY = 'hidden';
+      el.scrollTop = 0;
+    } else {
+      el.style.overflowY = 'auto';
+    }
   }, [input, isExpanded]);
 
   async function sendQuestion(rawQ: string) {
