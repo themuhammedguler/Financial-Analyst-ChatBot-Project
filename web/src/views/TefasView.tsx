@@ -90,7 +90,7 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
     <div>
       <PageHeaderWithGuide
         title="TEFAS Yatırım Fonları Kurumsal Analiz Terminali"
-        subtitle="Stopaj sonrası gerçek 1 yıllık net getiri, PPF/TÜFE eşik kıyaslaması ve gizli örtüşme analizi."
+        subtitle=""
         steps={[
           { title: '1. Birleşik Fon Arama & Seçici', body: 'Tek kutuda yazarak arayabilir veya listeden tıklayarak fonları anında kıyaslama sepetine ekleyebilirsiniz.', targetId: 'guide-tefas-picker' },
           { title: '2. Stopaj Sonrası Net Getiri vs PPF/TÜFE', body: 'Brüt getiri yerine stopaj kesintisi sonrası gerçek net getiriyi risksiz PPF ve Yıllık TÜFE çizgileriyle kıyaslar.', targetId: 'guide-tefas-chart' },
