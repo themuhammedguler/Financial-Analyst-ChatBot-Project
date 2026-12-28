@@ -585,9 +585,9 @@ table.wada-table tr:hover td {
 
 .chat-composer-sticky {
   position: sticky;
-  bottom: 14px;
+  bottom: 28px;
   z-index: 20;
-  padding-top: 8px;
+  padding: 8px 0 8px 0;
   background: linear-gradient(180deg, transparent 0%, var(--wada-bg) 32%);
 }
 
@@ -630,8 +630,8 @@ table.wada-table tr:hover td {
   padding: 6px 0;
   line-height: 1.48;
   min-height: 26px;
-  max-height: 220px;
-  overflow-y: auto;
+  max-height: 340px;
+  overflow-y: hidden;
 }
 
 .chat-composer-input::placeholder {

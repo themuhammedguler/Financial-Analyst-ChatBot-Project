@@ -156,8 +156,11 @@ export const AiChatView: React.FC = () => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const nextH = Math.min(el.scrollHeight, 220);
-    el.style.height = `${Math.max(isExpanded ? 72 : 26, nextH)}px`;
+    const maxH = 340;
+    const needed = el.scrollHeight;
+    const nextH = Math.min(needed, maxH);
+    el.style.height = `${Math.max(isExpanded ? 76 : 26, nextH)}px`;
+    el.style.overflowY = needed > maxH ? 'auto' : 'hidden';
   }, [input, isExpanded]);
 
   async function sendQuestion(rawQ: string) {
