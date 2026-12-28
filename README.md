@@ -171,10 +171,9 @@ pytest tests/ -q
 
 <div align="center">
 
-**Geliştirici: Muhammed Güler**
-
+Geliştirici: **Muhammed Güler**  
 [GitHub Profil](https://github.com/themuhammedguler) • [LinkedIn](https://www.linkedin.com/in/themuhammedguler) • [Hugging Face](https://huggingface.co/themuhammedguler)
 
-<sub>Finansal Analist Asistanı © 2026</sub>
+Financial Analyst Chatbot © 2026 · Açık Kaynak Finansal Chatbot Platformu
 
 </div>
