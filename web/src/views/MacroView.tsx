@@ -12,6 +12,7 @@ export const MacroView: React.FC<Props> = ({ tickers, activeTicker, onSelectTick
   const [fx, setFx] = useState(20);
   const [rate, setRate] = useState(500);
   const [oil, setOil] = useState(15);
+  const [selectedPreset, setSelectedPreset] = useState('Özel Senaryo (Manuel Slider)');
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
@@ -29,7 +30,18 @@ export const MacroView: React.FC<Props> = ({ tickers, activeTicker, onSelectTick
   }, [activeTicker, fx, rate, oil]);
 
   const sim = data?.simulation;
-  const presets = data?.presets || {};
+  const presets: Record<string, any> = data?.presets || {};
+  const activePresetDesc = presets[selectedPreset]?.description || '';
+
+  function handlePresetChange(name: string) {
+    setSelectedPreset(name);
+    const cfg = presets[name];
+    if (cfg && name !== 'Özel Senaryo (Manuel Slider)') {
+      setFx(Number(cfg.fx_shock_pct || 0));
+      setRate(Number(cfg.rate_shock_bps || 0));
+      setOil(Number(cfg.oil_shock_pct || 0));
+    }
+  }
 
   return (
     <div>
@@ -42,43 +54,70 @@ export const MacroView: React.FC<Props> = ({ tickers, activeTicker, onSelectTick
         ]}
       />
 
-      {Object.keys(presets).length > 0 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-          {Object.entries(presets).map(([name, cfg]: [string, any]) => (
-            <button
-              key={name}
-              className="btn"
-              onClick={() => {
-                setFx(Number(cfg.fx_shock_pct || 0));
-                setRate(Number(cfg.rate_shock_bps || 0));
-                setOil(Number(cfg.oil_shock_pct || 0));
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className="card" style={{ marginBottom: 14 }}>
-        <div className="grid-4" style={{ alignItems: 'center' }}>
+        <div className="grid-2" style={{ marginBottom: 14, alignItems: 'end' }}>
           <div>
-            <div className="kpi-label">Şirket</div>
-            <select className="select" value={activeTicker} onChange={(e) => onSelectTicker(e.target.value)}>
+            <div className="kpi-label">İncelenecek Şirket</div>
+            <select className="select select-prominent" value={activeTicker} onChange={(e) => onSelectTicker(e.target.value)}>
               {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)}
             </select>
           </div>
           <div>
+            <div className="kpi-label">Hazır Makroekonomik Senaryo</div>
+            <select className="select select-prominent" value={selectedPreset} onChange={(e) => handlePresetChange(e.target.value)}>
+              {Object.keys(presets).length === 0 ? (
+                <option value="Özel Senaryo (Manuel Slider)">Özel Senaryo (Manuel Slider)</option>
+              ) : (
+                Object.keys(presets).map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))
+              )}
+            </select>
+          </div>
+        </div>
+
+        {activePresetDesc && (
+          <div style={{ fontSize: '0.8rem', color: 'var(--wada-text-sec)', marginBottom: 12, padding: '7px 10px', borderRadius: 8, background: 'var(--wada-bg)', borderLeft: '3px solid var(--wada-accent)' }}>
+            {activePresetDesc}
+          </div>
+        )}
+
+        <div className="grid-3" style={{ alignItems: 'center' }}>
+          <div>
             <div className="kpi-label">USD/TRY Kur Şoku: <b>{fx >= 0 ? '+' : ''}{fx}%</b></div>
-            <input type="range" min={-20} max={50} step={2} value={fx} onChange={(e) => setFx(Number(e.target.value))} style={{ width: '100%' }} />
+            <input
+              type="range"
+              min={-20}
+              max={50}
+              step={2}
+              value={fx}
+              onChange={(e) => { setSelectedPreset('Özel Senaryo (Manuel Slider)'); setFx(Number(e.target.value)); }}
+              style={{ width: '100%' }}
+            />
           </div>
           <div>
             <div className="kpi-label">TCMB Faiz Şoku: <b>{rate >= 0 ? '+' : ''}{rate} bps</b></div>
-            <input type="range" min={-1000} max={1000} step={50} value={rate} onChange={(e) => setRate(Number(e.target.value))} style={{ width: '100%' }} />
+            <input
+              type="range"
+              min={-1000}
+              max={1000}
+              step={50}
+              value={rate}
+              onChange={(e) => { setSelectedPreset('Özel Senaryo (Manuel Slider)'); setRate(Number(e.target.value)); }}
+              style={{ width: '100%' }}
+            />
           </div>
           <div>
             <div className="kpi-label">Brent / Emtia Şoku: <b>{oil >= 0 ? '+' : ''}{oil}%</b></div>
-            <input type="range" min={-30} max={50} step={5} value={oil} onChange={(e) => setOil(Number(e.target.value))} style={{ width: '100%' }} />
+            <input
+              type="range"
+              min={-30}
+              max={50}
+              step={5}
+              value={oil}
+              onChange={(e) => { setSelectedPreset('Özel Senaryo (Manuel Slider)'); setOil(Number(e.target.value)); }}
+              style={{ width: '100%' }}
+            />
           </div>
         </div>
       </div>

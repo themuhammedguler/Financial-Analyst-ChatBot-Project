@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { X, ChevronDown } from 'lucide-react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -27,7 +27,7 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
   const [onlyZeroTax, setOnlyZeroTax] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('Tümü');
   const [searchFund, setSearchFund] = useState('');
-  const [pickCode, setPickCode] = useState('');
+  const [comboOpen, setComboOpen] = useState(false);
 
   useEffect(() => {
     if (!selected.length) return;
@@ -50,16 +50,28 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
       (!q || f.code.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)),
   );
 
-  const effectivePick = pickCode && availableFunds.some((f) => f.code === pickCode) ? pickCode : availableFunds[0]?.code || '';
-
-  function addSelectedFund() {
-    if (!effectivePick || selected.includes(effectivePick)) return;
-    setSelected((prev) => [...prev, effectivePick]);
-    setPickCode('');
+  function addFundCode(code: string) {
+    if (!code || selected.includes(code)) return;
+    setSelected((prev) => [...prev, code]);
+    setSearchFund('');
+    setComboOpen(false);
   }
 
   function removeSelectedFund(code: string) {
     setSelected((prev) => (prev.length > 1 ? prev.filter((c) => c !== code) : prev));
+  }
+
+  const rows: any[] = comp?.codes ? comp.codes.map((c: string) => ({ code: c, ...comp.profiles[c] })) : [];
+  const maxGross = rows.length ? Math.max(...rows.map((r) => Number(r.returns_tl?.['1y'] || 0))) : 0;
+  const minStopaj = rows.length ? Math.min(...rows.map((r) => Number(r.stopaj_pct || 0))) : 0;
+  const maxNet = rows.length ? Math.max(...rows.map((r) => Number(r.net_after_stopaj_1y_pct || 0))) : 0;
+  const maxSharpe = rows.length ? Math.max(...rows.map((r) => Number(r.sharpe_ratio || 0))) : 0;
+  const bestMaxDD = rows.length ? Math.max(...rows.map((r) => Number(r.max_drawdown_pct || 0))) : 0;
+
+  function tefasCellClass(val: number, bestVal: number, isBad: boolean): string {
+    if (isBad) return 'cell-bad';
+    if (rows.length > 1 && Math.abs(val - bestVal) < 1e-6) return 'cell-win';
+    return '';
   }
 
   const chartData = comp?.codes
@@ -87,42 +99,59 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
 
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="grid-4" style={{ alignItems: 'end', marginBottom: 12 }}>
-          <div>
-            <div className="kpi-label">Fon Ara</div>
-            <input
-              className="input"
-              placeholder="Kod veya ad (ör. GUH, MAC)"
-              value={searchFund}
-              onChange={(e) => setSearchFund(e.target.value)}
-            />
+          <div style={{ gridColumn: 'span 2' }} className="combobox-wrap">
+            <div className="kpi-label">Fon Ara veya Seç (Tıklayınca Eklenir)</div>
+            <div style={{ position: 'relative' }}>
+              <input
+                className="input select-prominent"
+                placeholder="Fon kodu veya adı yazın ya da listeden seçin (ör. GUH, MAC, IIH)..."
+                value={searchFund}
+                onFocus={() => setComboOpen(true)}
+                onBlur={() => setTimeout(() => setComboOpen(false), 160)}
+                onChange={(e) => { setSearchFund(e.target.value); setComboOpen(true); }}
+                style={{ paddingRight: 34 }}
+              />
+              <ChevronDown
+                size={16}
+                style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--wada-text-muted)', pointerEvents: 'none' }}
+              />
+            </div>
+            {comboOpen && (
+              <div className="combobox-dropdown">
+                {availableFunds.length === 0 ? (
+                  <div style={{ padding: '10px 12px', fontSize: '0.82rem', color: 'var(--wada-text-muted)' }}>
+                    Eşleşen veya eklenebilecek fon bulunamadı.
+                  </div>
+                ) : (
+                  availableFunds.slice(0, 30).map((f) => (
+                    <button
+                      key={f.code}
+                      type="button"
+                      className="combobox-item"
+                      onMouseDown={(e) => { e.preventDefault(); addFundCode(f.code); }}
+                    >
+                      <span>
+                        <b style={{ color: 'var(--wada-accent-hi)' }}>{f.code}</b> — {f.name.slice(0, 40)}
+                      </span>
+                      <span style={{ fontSize: '0.73rem', color: Number(f.stopaj_pct) === 0 ? 'var(--wada-pos)' : 'var(--wada-text-muted)', whiteSpace: 'nowrap' }}>
+                        {Number(f.stopaj_pct) === 0 ? '%0 Stopaj' : f.category}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </div>
           <div>
             <div className="kpi-label">Kategori</div>
-            <select className="select" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+            <select className="select select-prominent" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
               {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
             </select>
           </div>
-          <div>
-            <div className="kpi-label">Fon Seç</div>
-            <select className="select" value={effectivePick} onChange={(e) => setPickCode(e.target.value)}>
-              {availableFunds.length === 0 ? (
-                <option value="">Eklenecek fon bulunamadı</option>
-              ) : (
-                availableFunds.map((f) => (
-                  <option key={f.code} value={f.code}>
-                    {f.code} — {f.name.slice(0, 32)} {Number(f.stopaj_pct) === 0 ? '(%0)' : ''}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button className="btn btn-primary" style={{ flex: 1 }} disabled={!effectivePick} onClick={addSelectedFund}>
-              <Plus size={15} /> Ekle
-            </button>
-            <label style={{ fontSize: '0.78rem', color: 'var(--wada-text-sec)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', height: 42 }}>
+            <label style={{ fontSize: '0.84rem', color: 'var(--wada-text-sec)', display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', fontWeight: 600 }}>
               <input type="checkbox" checked={onlyZeroTax} onChange={(e) => setOnlyZeroTax(e.target.checked)} />
-              %0 Stopaj
+              Sadece %0 Stopaj
             </label>
           </div>
         </div>
@@ -193,16 +222,21 @@ export const TefasView: React.FC<Props> = ({ funds, macro, palette }) => {
                 <tbody>
                   {comp.codes.map((code: string) => {
                     const p = comp.profiles[code];
+                    const gross = Number(p.returns_tl?.['1y'] || 0);
+                    const stopaj = Number(p.stopaj_pct || 0);
+                    const net1y = Number(p.net_after_stopaj_1y_pct || 0);
+                    const sharpe = Number(p.sharpe_ratio || 0);
+                    const maxDD = Number(p.max_drawdown_pct || 0);
                     return (
                       <tr key={code}>
                         <td><b style={{ color: 'var(--wada-accent-hi)' }}>{code}</b></td>
                         <td>{p.category}</td>
                         <td>{p.risk_level}/7</td>
-                        <td>%{Number(p.returns_tl?.['1y'] || 0).toFixed(1)}</td>
-                        <td>%{Number(p.stopaj_pct || 0).toFixed(0)}</td>
-                        <td><b>%{Number(p.net_after_stopaj_1y_pct || 0).toFixed(1)}</b></td>
-                        <td>{Number(p.sharpe_ratio || 0).toFixed(2)}</td>
-                        <td style={{ color: 'var(--wada-neg)' }}>%{Number(p.max_drawdown_pct || 0).toFixed(1)}</td>
+                        <td className={tefasCellClass(gross, maxGross, gross < cpi)}>%{gross.toFixed(1)}</td>
+                        <td className={tefasCellClass(stopaj, minStopaj, false)}>%{stopaj.toFixed(0)}</td>
+                        <td className={tefasCellClass(net1y, maxNet, net1y < cpi)}>%{net1y.toFixed(1)}</td>
+                        <td className={tefasCellClass(sharpe, maxSharpe, sharpe < 0.5)}>{sharpe.toFixed(2)}</td>
+                        <td className={tefasCellClass(maxDD, bestMaxDD, maxDD < -25)}>%{maxDD.toFixed(1)}</td>
                       </tr>
                     );
                   })}

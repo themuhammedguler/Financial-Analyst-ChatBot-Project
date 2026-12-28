@@ -78,7 +78,7 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
             </div>
             <div>
               {kind === 'stock' ? (
-                <select className="select" value={currStock?.ticker || ''} onChange={(e) => onSelectTicker(e.target.value)}>
+                <select className="select select-prominent" value={currStock?.ticker || ''} onChange={(e) => onSelectTicker(e.target.value)}>
                   {stockKeys.map((k) => (
                     <option key={k} value={k}>
                       {k} — {data.stocks_by_ticker[k].company_name} ({data.stocks_by_ticker[k].sector})
@@ -86,7 +86,7 @@ export const QuickDecisionView: React.FC<Props> = ({ activeTicker, onSelectTicke
                   ))}
                 </select>
               ) : (
-                <select className="select" value={currFund?.code || ''} onChange={(e) => setPickedFund(e.target.value)}>
+                <select className="select select-prominent" value={currFund?.code || ''} onChange={(e) => setPickedFund(e.target.value)}>
                   {fundKeys.map((k) => (
                     <option key={k} value={k}>
                       {k} — {data.funds_by_code[k].name} ({data.funds_by_code[k].category})

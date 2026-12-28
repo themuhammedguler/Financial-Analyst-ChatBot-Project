@@ -23,6 +23,33 @@ interface Props {
   palette: WadaPalette;
 }
 
+function parseMetricNum(val: any): number | null {
+  const s = String(val ?? '').trim();
+  if (!s || s === 'N/A' || s === '—' || s === '-') return null;
+  const cleaned = s.replace(/[%xX,]/g, '').replace(/[^\d.+-]/g, '');
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) ? n : null;
+}
+
+function isBadMetric(metricName: string, num: number): boolean {
+  const m = metricName.toLowerCase();
+  if (m.includes('f/k')) return num <= 0 || num > 35;
+  if (m.includes('pd/dd')) return num <= 0 || num > 8;
+  if (m.includes('roe') || m.includes('net kâr marjı') || m.includes('favök marjı')) return num < 0;
+  if (m.includes('büyüme') || m.includes('getiri')) return num < 0;
+  if (m.includes('net borç')) return num > 3.5;
+  if (m.includes('altman')) return num < 1.81;
+  return false;
+}
+
+function getComparisonCellClass(metricName: string, tickerCol: string, cellVal: any, winnerTicker: string): string {
+  const num = parseMetricNum(cellVal);
+  if (num === null) return '';
+  if (isBadMetric(metricName, num)) return 'cell-bad';
+  if (winnerTicker && winnerTicker !== 'Berabere' && winnerTicker === tickerCol) return 'cell-win';
+  return '';
+}
+
 export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
   const [symA, setSymA] = useState('THYAO');
   const [symB, setSymB] = useState('PGSUS');
@@ -85,13 +112,13 @@ export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
       )}
 
       <div className="grid-3" style={{ marginBottom: 14 }}>
-        <select className="select" value={symA} onChange={(e) => setSymA(e.target.value)}>
+        <select className="select select-prominent" value={symA} onChange={(e) => setSymA(e.target.value)}>
           {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)}
         </select>
-        <select className="select" value={symB} onChange={(e) => setSymB(e.target.value)}>
+        <select className="select select-prominent" value={symB} onChange={(e) => setSymB(e.target.value)}>
           {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)}
         </select>
-        <select className="select" value={symC} onChange={(e) => setSymC(e.target.value)}>
+        <select className="select select-prominent" value={symC} onChange={(e) => setSymC(e.target.value)}>
           <option value="">Yok (2'li Düello)</option>
           {tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)}
         </select>
@@ -179,11 +206,25 @@ export const ComparisonView: React.FC<Props> = ({ tickers, palette }) => {
                   <tr>{Object.keys(data.scoreboard.rows[0] || {}).map((c) => <th key={c}>{c}</th>)}</tr>
                 </thead>
                 <tbody>
-                  {data.scoreboard.rows.map((r: any, idx: number) => (
-                    <tr key={idx}>
-                      {Object.values(r).map((v: any, cIdx: number) => <td key={cIdx}>{String(v)}</td>)}
-                    </tr>
-                  ))}
+                  {data.scoreboard.rows.map((r: any, idx: number) => {
+                    const cols = Object.keys(r);
+                    const metricName = String(r[cols[0]] ?? '');
+                    const winner = String(r['Üstün'] ?? '');
+                    return (
+                      <tr key={idx}>
+                        {cols.map((colKey, cIdx) => {
+                          const val = r[colKey];
+                          const isTickerCol = activeSyms.includes(colKey);
+                          const cls = isTickerCol ? getComparisonCellClass(metricName, colKey, val, winner) : '';
+                          return (
+                            <td key={cIdx} className={cls}>
+                              {String(val)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

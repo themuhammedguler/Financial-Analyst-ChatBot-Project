@@ -50,7 +50,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
       <div className="grid-4" style={{ marginBottom: 14, alignItems: 'end' }}>
         <div style={{ gridColumn: 'span 2' }}>
           <div className="kpi-label">İncelenecek Hisse</div>
-          <select className="select" value={activeTicker} onChange={(e) => onSelectTicker(e.target.value)}>
+          <select className="select select-prominent" value={activeTicker} onChange={(e) => onSelectTicker(e.target.value)}>
             {tickers.map((t) => (
               <option key={t.ticker} value={t.ticker}>
                 {t.ticker} — {t.name} ({t.sector})
@@ -60,7 +60,7 @@ export const MarketView: React.FC<Props> = ({ tickers, activeTicker, onSelectTic
         </div>
         <div>
           <div className="kpi-label">Zaman Aralığı</div>
-          <select className="select" value={period} onChange={(e) => setPeriod(e.target.value as any)}>
+          <select className="select select-prominent" value={period} onChange={(e) => setPeriod(e.target.value as any)}>
             <option value="1mo">1 Ay</option>
             <option value="3mo">3 Ay</option>
             <option value="6mo">6 Ay</option>

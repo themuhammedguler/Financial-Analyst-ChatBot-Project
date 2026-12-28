@@ -29,13 +29,13 @@ Kendi eğittiğimiz **MG LLM v3.1** (`Qwen/Qwen3-8B` · Modal Serverless L4) ve 
 
 ---
 
-## Öne Çıkan Yetenekler
+## Öne Çıkan Yetenekler (Neyi, Neden Yaptık?)
 
-- **Hızlı Karar & 4'lü Bilanço Tuzak Radarı:** 100/100 BIST hissesini ve TEFAS fonunu 0–100 analitik puanla değerlendirir; değer tuzağını, borç şişirmesini, likidite sıkışmasını ve kâğıt üstü TMS 29 parasal kârını otomatik yakalar.
-- **MG LLM v3.1 & Hibrit KAP RAG Sohbeti:** 100/100 resmi KAP XBRL tabloları, canlı KAP Özel Durum Bildirimleri, FTS5 + FAISS + BM25 araması ve HTTP SSE canlı akışıyla halüsinasyonsuz analiz üretir.
-- **TradingView Mum Grafiği & Sektörel Altman `Z / Z''`:** Tam boy `SMA 200`, KAP olay pinleri, Görsel DuPont Çarpım Ağacı, havacılık/hizmet için `Altman Z''`, 3 dönem KAP röntgeni ve tek tık 1-Sayfa A4 PDF raporu.
-- **TEFAS Stopaj Neti & Birleşik Portföy Risk Masası:** Stopaj sonrası gerçek net getiriyi PPF ve TÜFE eşikleriyle kıyaslar; Markowitz optimizasyonu, VaR/CVaR, 4 kriz stres testi ve 7/24 Telegram KAP/Fiyat alarm botu içerir.
-- **Mobil Uyumlu & Sanzo Wada Tema Motoru:** Cloud Run üzerinde **React 19 + TypeScript + Vite** (0 ms sayfa geçişi, mobil alt navigasyon, PWA *Ana Ekrana Ekle*) ve 3 canlı Sanzo Wada renk kombinasyonu (`#294`, `#172`, `#145`).
+- **Hızlı Karar & 4'lü Bilanço Tuzak Radarı:** Yatırımcıların yüzlerce sayfa rapor okumadan saniyeler içinde doğru karar verebilmesi için 100/100 BIST hissesini ve TEFAS fonunu 0–100 analitik güç puanıyla değerlendirir. Değer tuzağını, borç şişirmesini, likidite sıkışmasını ve kâğıt üstü TMS 29 parasal kârını otomatik yakalar; filo/fabrika yatırımı (CAPEX) nedeniyle özkaynağı büyüyen şirketleri haksız yere cezalandırmaz.
+- **MG LLM v3.1 & Hibrit KAP RAG Sohbeti:** Genel amaçlı yapay zekâ modellerinin BIST finansal verilerinde rakam uydurma (halüsinasyon) ve TMS 29 / BDDK kavramlarını karıştırma sorununu çözmek için kendi eğittiğimiz **MG LLM v3.1** modelini 100/100 resmi KAP XBRL tabloları, canlı KAP Özel Durum Bildirimleri ve FTS5 + FAISS + BM25 hibrit aramasıyla birleştirir; HTTP SSE üzerinden kesintisiz canlı akış sunar.
+- **TradingView Mum Grafiği & Sektörel Altman `Z / Z''`:** Klasik grafiklerde 1 yıllık görünümde yarım kalan `SMA 200` çizgisini arka planda 2 yıllık veriyle kesintisiz çizer ve KAP bildirimlerini fiyat grafiğinin üzerine olay pinleri olarak işler. Sanayi şirketleri ile havacılık/hizmet şirketlerini aynı kalıba sokmamak için sektöre özel `Altman Z''` skorunu, Görsel DuPont Çarpım Ağacını, 3 dönem KAP röntgenini ve tek tıkla 1-Sayfa A4 PDF araştırma raporunu bir arada sunar.
+- **TEFAS Stopaj Neti & Birleşik Portföy Risk Masası:** Brüt getirinin yatırımcıyı yanıltmasını önlemek için her TEFAS fonunun stopaj kesintisi sonrası gerçek net getirisini risksiz PPF ve yıllık TÜFE eşikleriyle kıyaslar. BIST hisseleri ile TEFAS fonlarını TL bazlı tek sepette birleştirerek Markowitz Max-Sharpe optimizasyonu, efektif döviz/TL maruziyeti, VaR/CVaR, 4 kriz stres testi ve 7/24 Telegram KAP/Fiyat alarm botu sağlar.
+- **Sıfır Gecikmeli Cloud Run Mimarisi, Mobil Uyumluluk & Sanzo Wada Tema Motoru:** Streamlit'in sayfa geçişlerindeki gecikme ve WebSocket kopma sınırlarını aşmak için Google Cloud Run üzerinde **React 19 + TypeScript + Vite** ve **FastAPI** mimarisi kuruldu. Masaüstünde 0 ms anlık geçiş, mobilde alt navigasyon çubuğu ve PWA (*Ana Ekrana Ekle*) desteği sunarken; Japon renk ustası Sanzo Wada'nın *A Dictionary of Color Combinations* eserinden uyarlanan 3 canlı renk paletiyle (`#294`, `#172`, `#145`) göz yormayan kurumsal bir arayüz sağlar.
 
 ---
 

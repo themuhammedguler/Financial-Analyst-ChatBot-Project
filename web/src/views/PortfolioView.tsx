@@ -18,18 +18,19 @@ import { WadaPalette } from '../theme/wadaPalettes';
 interface Holding {
   symbol: string;
   asset_type: 'BIST' | 'TEFAS';
-  weight: number;
+  amountTl: number;
 }
 
 const DEFAULT_HOLDINGS: Holding[] = [
-  { symbol: 'ASELS', asset_type: 'BIST', weight: 25 },
-  { symbol: 'THYAO', asset_type: 'BIST', weight: 20 },
-  { symbol: 'BIMAS', asset_type: 'BIST', weight: 15 },
-  { symbol: 'AFO', asset_type: 'TEFAS', weight: 20 },
-  { symbol: 'PPN', asset_type: 'TEFAS', weight: 20 },
+  { symbol: 'ASELS', asset_type: 'BIST', amountTl: 62500 },
+  { symbol: 'THYAO', asset_type: 'BIST', amountTl: 50000 },
+  { symbol: 'BIMAS', asset_type: 'BIST', amountTl: 37500 },
+  { symbol: 'AFO', asset_type: 'TEFAS', amountTl: 50000 },
+  { symbol: 'PPN', asset_type: 'TEFAS', amountTl: 50000 },
 ];
 
-const LS_KEY = 'bist_cloudrun_portfolio_v1';
+const LS_KEY = 'bist_cloudrun_portfolio_v2';
+const LS_KEY_V1 = 'bist_cloudrun_portfolio_v1';
 
 interface Props {
   tickers: TickerMeta[];
@@ -40,26 +41,41 @@ interface Props {
 export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
   const [holdings, setHoldings] = useState<Holding[]>(() => {
     try {
-      const raw = localStorage.getItem(LS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      const rawV2 = localStorage.getItem(LS_KEY);
+      if (rawV2) {
+        const parsed = JSON.parse(rawV2);
+        if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0].amountTl === 'number') {
+          return parsed;
+        }
+      }
+      const rawV1 = localStorage.getItem(LS_KEY_V1);
+      if (rawV1) {
+        const parsed = JSON.parse(rawV1);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const sumW = parsed.reduce((a: number, x: any) => a + Number(x.weight || 0), 0) || 100;
+          return parsed.map((x: any) => ({
+            symbol: String(x.symbol),
+            asset_type: x.asset_type === 'TEFAS' ? 'TEFAS' : 'BIST',
+            amountTl: Math.max(1000, Math.round((Number(x.weight || 20) / sumW) * 250000)),
+          }));
+        }
       }
     } catch {
       // ignore
     }
     return DEFAULT_HOLDINGS;
   });
-  const [templates, setTemplates] = useState<Record<string, Holding[]>>({});
-  const [capital, setCapital] = useState(250000);
+  const [templates, setTemplates] = useState<Record<string, any[]>>({});
+  const [selectedTemplate, setSelectedTemplate] = useState('');
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [newKind, setNewKind] = useState<'BIST' | 'TEFAS'>('BIST');
   const [newSym, setNewSym] = useState('TUPRS');
-  const [newWeight, setNewWeight] = useState(15);
+  const [newAmountTl, setNewAmountTl] = useState(50000);
   const [res, setRes] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
   const hoverCursorFill = palette.isLight ? 'rgba(31, 58, 82, 0.08)' : 'rgba(136, 179, 206, 0.10)';
-  const totalWeight = Math.round(holdings.reduce((acc, h) => acc + Number(h.weight || 0), 0));
+  const totalTl = holdings.reduce((acc, h) => acc + Math.max(0, Number(h.amountTl || 0)), 0);
 
   useEffect(() => {
     apiGet<{ templates: Record<string, any[]> }>('/api/v1/portfolio/templates')
@@ -73,51 +89,66 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
     } catch {
       // ignore
     }
-    if (!holdings.length) {
+    if (!holdings.length || totalTl <= 0) {
       setRes(null);
       return;
     }
     setLoading(true);
+    const apiHoldings = holdings.map((h) => ({
+      symbol: h.symbol,
+      asset_type: h.asset_type,
+      weight: Math.max(0.001, h.amountTl / totalTl),
+    }));
     apiPost<any>('/api/v1/portfolio/analyze', {
-      holdings,
-      portfolio_value_tl: capital,
+      holdings: apiHoldings,
+      portfolio_value_tl: totalTl,
       max_single_weight: 0.4,
       use_live_network: true,
     })
       .then((d) => setRes(d))
       .catch(() => setRes(null))
       .finally(() => setLoading(false));
-  }, [holdings, capital]);
+  }, [holdings, totalTl]);
 
-  function clampWeight(val: number): number {
-    if (!Number.isFinite(val)) return 1;
-    return Math.min(100, Math.max(1, Math.round(val)));
+  function sanitizeTl(val: number): number {
+    if (!Number.isFinite(val)) return 1000;
+    return Math.max(1000, Math.round(val));
+  }
+
+  function applyTemplate(name: string) {
+    setSelectedTemplate(name);
+    const items = templates[name];
+    if (!items || !items.length) return;
+    const baseTotal = totalTl > 0 ? totalTl : 250000;
+    const sumW = items.reduce((a: number, x: any) => a + Number(x.weight || 0), 0) || 1;
+    setHoldings(
+      items.map((x: any) => ({
+        symbol: String(x.symbol),
+        asset_type: x.asset_type === 'TEFAS' ? 'TEFAS' : 'BIST',
+        amountTl: sanitizeTl((Number(x.weight || 0) / sumW) * baseTotal),
+      })),
+    );
+    setEditingIdx(null);
   }
 
   function addAsset() {
     if (!newSym) return;
-    const safeW = clampWeight(newWeight);
-    setNewWeight(safeW);
+    const safeTl = sanitizeTl(newAmountTl);
+    setNewAmountTl(safeTl);
+    setSelectedTemplate('');
     setHoldings((prev) => {
-      const exists = prev.find((h) => h.symbol === newSym && h.asset_type === newKind);
-      if (exists) {
-        return prev.map((h) => (h.symbol === newSym && h.asset_type === newKind ? { ...h, weight: safeW } : h));
+      const idx = prev.findIndex((h) => h.symbol === newSym && h.asset_type === newKind);
+      if (idx >= 0) {
+        return prev.map((h, i) => (i === idx ? { ...h, amountTl: h.amountTl + safeTl } : h));
       }
-      return [...prev, { symbol: newSym, asset_type: newKind, weight: safeW }];
+      return [...prev, { symbol: newSym, asset_type: newKind, amountTl: safeTl }];
     });
   }
 
-  function normalizeWeights() {
-    if (!holdings.length || totalWeight <= 0) return;
-    const scaled = holdings.map((h) => ({
-      ...h,
-      weight: Math.max(1, Math.round((h.weight / totalWeight) * 100)),
-    }));
-    const diff = 100 - scaled.reduce((a, b) => a + b.weight, 0);
-    if (scaled.length > 0 && diff !== 0) {
-      scaled[0].weight = Math.max(1, scaled[0].weight + diff);
-    }
-    setHoldings(scaled);
+  function updateHoldingTl(idx: number, nextTl: number) {
+    setSelectedTemplate('');
+    const safe = sanitizeTl(nextTl);
+    setHoldings((prev) => prev.map((h, i) => (i === idx ? { ...h, amountTl: safe } : h)));
   }
 
   const optWeights = res?.optimization?.max_sharpe?.weights_pct || {};
@@ -141,92 +172,153 @@ export const PortfolioView: React.FC<Props> = ({ tickers, funds, palette }) => {
     <div>
       <PageHeaderWithGuide
         title="Birleşik Portföy Optimizasyon & Risk Masası"
-        subtitle="1-tık hazır şablonlar, Mevcut vs Markowitz Max-Sharpe dağılımı, efektif döviz/TL maruziyeti, VaR/CVaR ve 4 kriz stres testi."
+        subtitle="Hazır portföy şablonları, TL bazlı pozisyon yönetimi, Markowitz Max-Sharpe dağılımı, efektif döviz/TL maruziyeti, VaR/CVaR ve 4 kriz stres testi."
         steps={[
-          { title: '1. 1-Tık Hazır Şablonlar', body: 'Sıfırdan uğraşmadan tek tıkla Dengeli, İhracat Liderleri veya %0 Stopaj sepetini yükleyebilirsiniz.' },
-          { title: '2. Hedef Ağırlık (%) Kontrolü', body: 'Her varlık için 1–100 arasında yüzde ağırlık girebilir, tek tıkla toplamı %100\'e eşitleyebilirsiniz.' },
-          { title: '3. Yerel Kalıcılık', body: 'Sepetiniz tarayıcınızda otomatik saklanır; Cloud Run yeniden başlasa bile kaybolmaz.' },
+          { title: '1. Hazır Şablon Seçimi', body: 'Açılır listeden tek tıkla Dengeli, İhracat Liderleri veya %0 Stopaj sepetini yükleyebilirsiniz.' },
+          { title: '2. TL Bazlı Pozisyon Düzenleme', body: 'Her hisse veya fon için yatırdığınız TL tutarını girin; sepet yüzdeleri her zaman otomatik %100.0 olarak hesaplanır.' },
+          { title: '3. Tıklayarak Düzenle', body: 'Sepetteki herhangi bir varlığa tıklayarak TL tutarını anında artırıp azaltabilirsiniz.' },
         ]}
       />
 
-      {Object.keys(templates).length > 0 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-          {Object.entries(templates).map(([name, items]) => (
-            <button
-              key={name}
-              className="btn"
-              onClick={() =>
-                setHoldings(
-                  items.map((x: any) => ({
-                    symbol: x.symbol,
-                    asset_type: x.asset_type === 'TEFAS' ? 'TEFAS' : 'BIST',
-                    weight: clampWeight(Number(x.weight) <= 1 ? Number(x.weight) * 100 : Number(x.weight)),
-                  })),
-                )
-              }
-            >
-              Şablon: {name}
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className="grid-3" style={{ alignItems: 'start' }}>
         <div className="card">
-          <div style={{ fontWeight: 700, marginBottom: 10 }}>Varlık Ekle & Sepet</div>
+          <div style={{ fontWeight: 700, marginBottom: 10 }}>Sepet & Pozisyon Yönetimi</div>
+
+          {Object.keys(templates).length > 0 && (
+            <div style={{ marginBottom: 12 }}>
+              <div className="kpi-label">Hazır Portföy Şablonu Seç</div>
+              <select
+                className="select select-prominent"
+                value={selectedTemplate}
+                onChange={(e) => applyTemplate(e.target.value)}
+              >
+                <option value="">Özel Sepet (Mevcut)</option>
+                {Object.keys(templates).map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
             <button className={newKind === 'BIST' ? 'btn btn-primary' : 'btn'} style={{ flex: 1 }} onClick={() => { setNewKind('BIST'); setNewSym('TUPRS'); }}>BIST Hisse</button>
             <button className={newKind === 'TEFAS' ? 'btn btn-primary' : 'btn'} style={{ flex: 1 }} onClick={() => { setNewKind('TEFAS'); setNewSym('IIH'); }}>TEFAS Fon</button>
           </div>
           <div className="kpi-label">Varlık Seçimi</div>
-          <select className="select" value={newSym} onChange={(e) => setNewSym(e.target.value)} style={{ marginBottom: 10 }}>
+          <select className="select select-prominent" value={newSym} onChange={(e) => setNewSym(e.target.value)} style={{ marginBottom: 10 }}>
             {newKind === 'BIST'
               ? tickers.map((t) => <option key={t.ticker} value={t.ticker}>{t.ticker} — {t.name}</option>)
               : funds.map((f) => <option key={f.code} value={f.code}>{f.code} — {f.name}</option>)}
           </select>
 
-          <div className="kpi-label">Hedef Ağırlık (% · 1–100)</div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+          <div className="kpi-label">Yatırım Tutarı (TL)</div>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
             <input
               className="input"
               type="number"
-              min={1}
-              max={100}
-              value={newWeight}
-              onChange={(e) => setNewWeight(clampWeight(Number(e.target.value)))}
+              step={5000}
+              min={1000}
+              value={newAmountTl}
+              onChange={(e) => setNewAmountTl(Math.max(1000, Number(e.target.value) || 1000))}
             />
             <button className="btn btn-primary" onClick={addAsset}><Plus size={14} /> Ekle</button>
           </div>
-
-          <div className="kpi-label">Portföy Tutarı (TL)</div>
-          <input className="input" type="number" step={25000} min={10000} value={capital} onChange={(e) => setCapital(Math.max(10000, Number(e.target.value) || 10000))} style={{ marginBottom: 12 }} />
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, fontSize: '0.78rem' }}>
-            <span style={{ color: totalWeight === 100 ? 'var(--wada-pos)' : 'var(--wada-warn)', fontWeight: 700 }}>
-              Toplam Ağırlık: %{totalWeight}
-            </span>
-            {totalWeight !== 100 && holdings.length > 0 && (
-              <button className="btn" style={{ padding: '3px 8px', fontSize: '0.73rem' }} onClick={normalizeWeights}>
-                %100'e Eşitle
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 12 }}>
+            {[10000, 25000, 50000, 100000].map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                className="btn"
+                style={{ padding: '3px 8px', fontSize: '0.73rem' }}
+                onClick={() => setNewAmountTl(amt)}
+              >
+                {amt.toLocaleString('tr-TR')} TL
               </button>
-            )}
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--wada-elevated)', border: '1px solid var(--wada-border)' }}>
+            <div>
+              <div style={{ fontSize: '0.71rem', color: 'var(--wada-text-muted)', fontWeight: 600 }}>Toplam Portföy</div>
+              <div className="tabular" style={{ fontSize: '1rem', fontWeight: 800 }}>{totalTl.toLocaleString('tr-TR')} TL</div>
+            </div>
+            <span className="pill" style={{ background: 'var(--wada-accent-bg)', color: 'var(--wada-pos)' }}>%100.0</span>
+          </div>
+
+          <div style={{ fontSize: '0.72rem', color: 'var(--wada-text-muted)', marginBottom: 6 }}>
+            Tutarı değiştirmek için herhangi bir varlığa tıklayın:
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {holdings.map((h, i) => (
-              <div key={`${h.symbol}_${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', borderRadius: 8, background: 'var(--wada-bg)', border: '1px solid var(--wada-border)' }}>
-                <span style={{ fontSize: '0.84rem' }}>
-                  <b style={{ color: 'var(--wada-accent-hi)' }}>[{h.asset_type}]</b> <b>{h.symbol}</b> · %{h.weight}
-                </span>
-                <button
-                  className="btn"
-                  style={{ padding: '4px 7px' }}
-                  onClick={() => setHoldings((prev) => prev.filter((_, idx) => idx !== i))}
+            {holdings.map((h, i) => {
+              const pct = totalTl > 0 ? (h.amountTl / totalTl) * 100 : 0;
+              const isEditing = editingIdx === i;
+              return (
+                <div
+                  key={`${h.symbol}_${i}`}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    background: isEditing ? 'var(--wada-elevated)' : 'var(--wada-bg)',
+                    border: isEditing ? '1.5px solid var(--wada-accent)' : '1px solid var(--wada-border)',
+                  }}
                 >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))}
+                  <div
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
+                    onClick={() => setEditingIdx(isEditing ? null : i)}
+                  >
+                    <div style={{ fontSize: '0.84rem' }}>
+                      <b style={{ color: 'var(--wada-accent-hi)' }}>[{h.asset_type}]</b> <b>{h.symbol}</b>
+                      <div className="tabular" style={{ fontSize: '0.77rem', color: 'var(--wada-text-sec)', marginTop: 2 }}>
+                        {h.amountTl.toLocaleString('tr-TR')} TL · <b>%{pct.toFixed(1)}</b>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ padding: '4px 7px' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingIdx(null);
+                        setHoldings((prev) => prev.filter((_, idx) => idx !== i));
+                      }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+
+                  {isEditing && (
+                    <div style={{ display: 'flex', gap: 6, marginTop: 8, alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                        onClick={() => updateHoldingTl(i, h.amountTl - 10000)}
+                      >
+                        -10B
+                      </button>
+                      <input
+                        className="input"
+                        type="number"
+                        step={5000}
+                        min={1000}
+                        value={h.amountTl}
+                        onChange={(e) => updateHoldingTl(i, Number(e.target.value))}
+                        style={{ padding: '5px 8px', fontSize: '0.82rem' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                        onClick={() => updateHoldingTl(i, h.amountTl + 10000)}
+                      >
+                        +10B
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
