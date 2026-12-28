@@ -231,3 +231,7 @@ data/kap_fulltext_fts.db-shm
 
 
 
+
+# Cloud Run React/Vite Frontend build artifacts
+web/node_modules/
+web/dist/

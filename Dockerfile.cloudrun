@@ -1,0 +1,69 @@
+# ==============================================================================
+# BIST Finansal Analist Asistanı — Google Cloud Run Multi-Stage Dockerfile
+# Sıfır Streamlit · Tek Konteyner: React/Vite SPA (web/dist) + FastAPI (Uvicorn)
+# Dinamik Port: ${PORT:-8501} (Cloud Run 8501 veya 8080 ile otomatik uyumlu)
+# ==============================================================================
+
+# --- Aşama 1: Frontend Builder (Node 22 Alpine -> Statik web/dist) ---
+FROM node:22-alpine AS web-builder
+
+WORKDIR /web
+COPY web/package.json web/package-lock.json* ./
+RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+# --- Aşama 2: Python Backend Builder (Streamlit'siz hafif sanal ortam) ---
+FROM python:3.11-slim AS py-builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+COPY requirements-cloudrun.txt /build/requirements-cloudrun.txt
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --upgrade pip \
+    && /opt/venv/bin/pip install --no-cache-dir -r requirements-cloudrun.txt
+
+# --- Aşama 3: Cloud Run Production Runtime (Non-Root, Node.js YOK, Streamlit YOK) ---
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH=/app \
+    PATH="/opt/venv/bin:$PATH" \
+    PORT=8501
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid appgroup --shell /usr/sbin/nologin --create-home appuser
+
+WORKDIR /app
+
+COPY --from=py-builder /opt/venv /opt/venv
+COPY --chown=appuser:appgroup src/ /app/src/
+COPY --chown=appuser:appgroup data/ /app/data/
+COPY --chown=appuser:appgroup assets/ /app/assets/
+COPY --chown=appuser:appgroup reports/ /app/reports/
+COPY --chown=appuser:appgroup vectorstore/ /app/vectorstore/
+COPY --from=web-builder --chown=appuser:appgroup /web/dist /app/web/dist
+
+RUN mkdir -p /app/user_data \
+    && chown -R appuser:appgroup /app
+
+USER appuser
+
+EXPOSE 8501
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+  CMD sh -c "curl -f http://localhost:${PORT:-8501}/health || exit 1"
+
+CMD ["sh", "-c", "exec uvicorn src.services.api.server:app --host 0.0.0.0 --port ${PORT:-8501} --workers 1 --timeout-keep-alive 75"]

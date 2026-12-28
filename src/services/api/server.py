@@ -896,11 +896,62 @@ def get_forecaster_bridge_signal(ticker: str) -> Dict[str, Any]:
     return get_bidirectional_forecaster_signal(ticker.upper().replace(".IS", "").strip())
 
 
+# --- CLOUD RUN WEB TERMİNALİ (STREAMLİT'SİZ REACT/VITE SPA + SSE) ---
+from pathlib import Path as _SpaPath
+from fastapi.responses import FileResponse as _FileResponse
+from fastapi.staticfiles import StaticFiles as _StaticFiles
+from src.services.api.cloudrun_routes import cloudrun_router
+
+app.include_router(cloudrun_router)
+
+_PROJECT_ROOT = _SpaPath(__file__).resolve().parents[3]
+_WEB_DIST_DIR = _PROJECT_ROOT / "web" / "dist"
+_ASSETS_DIR = _PROJECT_ROOT / "assets"
+
+if (_WEB_DIST_DIR / "assets").is_dir():
+    app.mount("/assets", _StaticFiles(directory=str(_WEB_DIST_DIR / "assets")), name="web_assets")
+
+
+@app.get("/brand/avatar.png", include_in_schema=False)
+def serve_brand_avatar():
+    avatar_p = _ASSETS_DIR / "chatbot_avatar.png"
+    if avatar_p.exists():
+        return _FileResponse(str(avatar_p), media_type="image/png")
+    raise HTTPException(status_code=404, detail="Logo bulunamadı.")
+
+
+@app.get("/", include_in_schema=False)
+def serve_spa_root():
+    index_p = _WEB_DIST_DIR / "index.html"
+    if index_p.exists():
+        return _FileResponse(str(index_p), media_type="text/html")
+    return {
+        "service": "BIST Finansal Analist Asistanı API",
+        "status": "online",
+        "docs": "/docs",
+        "health": "/health",
+        "note": "Web arayüzü henüz derlenmemiş (web/dist bulunamadı). `cd web && npm run build` çalıştırın.",
+    }
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_spa_fallback(full_path: str):
+    if full_path.startswith(("api/", "docs", "redoc", "openapi.json", "health", "metrics")):
+        raise HTTPException(status_code=404, detail="Endpoint bulunamadı.")
+    candidate = _WEB_DIST_DIR / full_path
+    if candidate.is_file() and _WEB_DIST_DIR.resolve() in candidate.resolve().parents:
+        return _FileResponse(str(candidate))
+    index_p = _WEB_DIST_DIR / "index.html"
+    if index_p.exists():
+        return _FileResponse(str(index_p), media_type="text/html")
+    raise HTTPException(status_code=404, detail="Sayfa bulunamadı.")
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
         "src.services.api.server:app",
         host=os.environ.get("API_HOST", "127.0.0.1"),
-        port=int(os.environ.get("API_PORT", "8000")),
+        port=int(os.environ.get("PORT", os.environ.get("API_PORT", "8501"))),
         reload=True,
     )
