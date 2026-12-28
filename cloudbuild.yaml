@@ -1,0 +1,55 @@
+# ==============================================================================
+# Google Cloud Build — Streamlit'siz BIST Finansal Analist Web Terminali
+# Dockerfile.cloudrun (React/Vite SPA + FastAPI) -> Artifact Registry -> Cloud Run
+# ==============================================================================
+
+substitutions:
+  _SERVICE_NAME: financial-analyst-chatbot
+  _REGION: europe-west1
+  _AR_REPO: cloud-run-source-deploy
+  _PORT: "8501"
+
+steps:
+  # 1. Multi-stage Dockerfile.cloudrun derlemesi (Node 22 web/dist + Python 3.11 FastAPI)
+  - name: gcr.io/cloud-builders/docker
+    id: Build-CloudRun-Image
+    args:
+      - build
+      - -f
+      - Dockerfile.cloudrun
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${COMMIT_SHA}
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:latest
+      - .
+
+  # 2. Imaji Artifact Registry'ye yukle
+  - name: gcr.io/cloud-builders/docker
+    id: Push-CloudRun-Image
+    args:
+      - push
+      - --all-tags
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}
+
+  # 3. Cloud Run servisini guncelle (mevcut env vars & secrets otomatik korunur)
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    id: Deploy-CloudRun-Service
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE_NAME}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${COMMIT_SHA}
+      - --region=${_REGION}
+      - --platform=managed
+      - --port=${_PORT}
+      - --memory=2Gi
+      - --cpu=2
+      - --quiet
+
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${COMMIT_SHA}
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY
