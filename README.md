@@ -55,29 +55,9 @@ Kendi açık kaynak Türk finansal analist modelimiz **MG LLM v3.1** (`Qwen/Qwen
 
 ## Sistem Mimarisi (Dual-Target: Cloud Run + Streamlit Cloud)
 
-```mermaid
-flowchart TD
-    subgraph DataLayer ["1. 100/100 Canlı Veri & KAP Arşivi"]
-        A["100/100 BIST KAP XBRL (2024-2026-9A)"] --> D["Hybrid Context Builder"]
-        B["Canlı Yahoo Finance + TCMB EVDS3"] --> D
-        C["Canlı KAP Bildirimleri + TEFAS Fonları"] --> D
-        E["KAP FTS5 + FAISS + BM25"] --> D
-    end
-
-    subgraph RoutingAI ["2. Akıllı Yönlendirme & MG LLM v3.1"]
-        U["Yatırımcı Sorusu"] --> R{"RAG Router"}
-        R -->|Hibrit Analiz & Rapor| M["MG LLM v3.1 (Modal L4) / Gemini"]
-        D --> M
-        M --> G["Hallucination & Terminoloji Bekçisi"]
-    end
-
-    subgraph ProductOps ["3. Çift Hedefli Arayüz & Operasyon"]
-        G --> CR["Google Cloud Run (FastAPI + React/Vite SPA · HTTP SSE)"]
-        G --> ST["Streamlit Cloud (src/app.py)"]
-        CR --> VA["Ziyaretçi Analitiği & DPO Flywheel"]
-        CR --> TG["7/24 Telegram KAP/Fiyat Alarm Botu"]
-    end
-```
+<p align="center">
+  <img src="assets/system_architecture.png" alt="BIST Finansal Analist Asistanı Sistem Mimarisi" width="100%" />
+</p>
 
 ---
 
