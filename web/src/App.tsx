@@ -41,8 +41,8 @@ type RouteId =
   | 'analytics';
 
 const NAV_ITEMS: Array<{ id: Exclude<RouteId, 'analytics'>; label: string; icon: React.ReactNode }> = [
-  { id: 'quick', label: 'Hızlı Karar', icon: <Zap size={16} /> },
   { id: 'chat', label: 'AI Analist', icon: <MessageSquare size={16} /> },
+  { id: 'quick', label: 'Hızlı Karar', icon: <Zap size={16} /> },
   { id: 'market', label: 'Fiyat & Mum', icon: <CandlestickChart size={16} /> },
   { id: 'compare', label: 'Şirket Kıyaslama', icon: <GitCompare size={16} /> },
   { id: 'macro', label: 'Makro What-If', icon: <Activity size={16} /> },
@@ -53,7 +53,7 @@ const NAV_ITEMS: Array<{ id: Exclude<RouteId, 'analytics'>; label: string; icon:
 
 export const App: React.FC = () => {
   const [route, setRoute] = useState<RouteId>(() =>
-    window.location.hash === '#analytics' ? 'analytics' : 'quick',
+    window.location.hash === '#analytics' ? 'analytics' : 'chat',
   );
   const [mobileMenu, setMobileMenu] = useState(false);
   const [paletteId, setPaletteId] = useState<WadaPaletteId>(() => loadSavedPaletteId());
@@ -322,13 +322,13 @@ export const App: React.FC = () => {
       </main>
 
       <nav className="mobile-bottom-nav" aria-label="Mobil Navigasyon">
-        <button className={route === 'quick' ? 'mobile-tab-item active' : 'mobile-tab-item'} onClick={() => navigate('quick')}>
-          <Zap size={18} />
-          <span>Karar</span>
-        </button>
         <button className={route === 'chat' ? 'mobile-tab-item active' : 'mobile-tab-item'} onClick={() => navigate('chat')}>
           <MessageSquare size={18} />
           <span>AI</span>
+        </button>
+        <button className={route === 'quick' ? 'mobile-tab-item active' : 'mobile-tab-item'} onClick={() => navigate('quick')}>
+          <Zap size={18} />
+          <span>Karar</span>
         </button>
         <button className={route === 'market' ? 'mobile-tab-item active' : 'mobile-tab-item'} onClick={() => navigate('market')}>
           <CandlestickChart size={18} />

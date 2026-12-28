@@ -233,21 +233,21 @@ export const AiChatView: React.FC = () => {
 
       <div className="chat-thread">
         {messages.length === 0 ? (
-          <div style={{ margin: 'auto', textAlign: 'center', width: '100%', padding: '24px 0' }}>
+          <div className="chat-hero">
             <img
               src="/brand/avatar.png"
               alt="BIST Finansal Analist Asistanı Logosu"
-              style={{ width: 64, height: 64, borderRadius: '50%', border: '2px solid var(--wada-accent-hi)', marginBottom: 14 }}
+              className="chat-hero-avatar"
             />
             <div>
               <span className="pill" style={{ background: 'var(--wada-accent-bg)', color: 'var(--wada-accent-hi)', border: '1px solid var(--wada-accent-border)' }}>
                 {provider === 'mg_llm' ? 'MG LLM v3.1' : 'Gemini 3.5 Flash'}
               </span>
             </div>
-            <h2 style={{ fontSize: '1.62rem', fontWeight: 800, margin: '14px 0 24px 0', letterSpacing: '-0.02em' }}>
+            <h2 className="chat-hero-title">
               Bugün hangi BIST hissesini veya TEFAS fonunu analiz edelim?
             </h2>
-            <div className="grid-2">
+            <div className="grid-2 chat-hero-starters">
               {STARTERS.map((s) => (
                 <button key={s.label} className="starter-chip" onClick={() => sendQuestion(s.prompt)}>
                   {s.label}
@@ -356,10 +356,17 @@ export const AiChatView: React.FC = () => {
           }}
           className="chat-composer-pill"
         >
-          <input
+          <textarea
             className="chat-composer-input"
+            rows={2}
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendQuestion(input);
+              }
+            }}
             placeholder="Hisse, bilanço veya TEFAS fonu hakkında bir soru sorun..."
             disabled={streaming}
           />
@@ -369,7 +376,7 @@ export const AiChatView: React.FC = () => {
             disabled={streaming || !input.trim()}
             aria-label="Gönder"
           >
-            <ArrowUp size={19} strokeWidth={2.4} />
+            <ArrowUp size={20} strokeWidth={2.5} />
           </button>
         </form>
         <div className="chat-model-bar">
