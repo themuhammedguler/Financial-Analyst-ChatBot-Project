@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowUp, RotateCcw, ThumbsUp, ThumbsDown, ExternalLink } from 'lucide-react';
+import { ArrowUp, RotateCcw, ThumbsUp, ThumbsDown, ExternalLink, ChevronDown } from 'lucide-react';
 import { apiPost, streamAskSSE, StreamDonePayload } from '../api/client';
 
 interface ChatMsg {
@@ -145,10 +145,20 @@ export const AiChatView: React.FC = () => {
   const [provider, setProvider] = useState<'mg_llm' | 'gemini'>('mg_llm');
   const [streaming, setStreaming] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const isExpanded = input.length > 110 || input.includes('\n');
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const nextH = Math.min(el.scrollHeight, 220);
+    el.style.height = `${Math.max(isExpanded ? 72 : 26, nextH)}px`;
+  }, [input, isExpanded]);
 
   async function sendQuestion(rawQ: string) {
     const q = rawQ.trim();
@@ -354,9 +364,10 @@ export const AiChatView: React.FC = () => {
             e.preventDefault();
             sendQuestion(input);
           }}
-          className="chat-composer-pill"
+          className={isExpanded ? 'chat-composer-pill expanded' : 'chat-composer-pill'}
         >
           <textarea
+            ref={textareaRef}
             className="chat-composer-input"
             rows={1}
             value={input}
@@ -370,31 +381,27 @@ export const AiChatView: React.FC = () => {
             placeholder="Hisse, bilanço veya TEFAS fonu hakkında bir soru sorun..."
             disabled={streaming}
           />
-          <button
-            type="submit"
-            className="chat-send-circle"
-            disabled={streaming || !input.trim()}
-            aria-label="Gönder"
-          >
-            <ArrowUp size={20} strokeWidth={2.5} />
-          </button>
+          <div className="chat-composer-actions">
+            <button
+              type="button"
+              className="chat-inline-model-btn"
+              onClick={() => setProvider((p) => (p === 'mg_llm' ? 'gemini' : 'mg_llm'))}
+              title="Tıklayarak MG LLM v3.1 / Gemini 3.5 Flash arasında geçiş yapın"
+              disabled={streaming}
+            >
+              <span>{provider === 'mg_llm' ? 'MG LLM v3.1' : 'Gemini 3.5 Flash'}</span>
+              <ChevronDown size={13} />
+            </button>
+            <button
+              type="submit"
+              className="chat-send-circle"
+              disabled={streaming || !input.trim()}
+              aria-label="Gönder"
+            >
+              <ArrowUp size={20} strokeWidth={2.5} />
+            </button>
+          </div>
         </form>
-        <div className="chat-model-bar">
-          <button
-            type="button"
-            className={provider === 'mg_llm' ? 'chat-model-pill active' : 'chat-model-pill'}
-            onClick={() => setProvider('mg_llm')}
-          >
-            MG LLM v3.1
-          </button>
-          <button
-            type="button"
-            className={provider === 'gemini' ? 'chat-model-pill active' : 'chat-model-pill'}
-            onClick={() => setProvider('gemini')}
-          >
-            Gemini 3.5 Flash
-          </button>
-        </div>
       </div>
     </div>
   );
