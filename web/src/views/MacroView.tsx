@@ -176,7 +176,11 @@ export const MacroView: React.FC<Props> = ({ tickers, activeTicker, onSelectTick
                     <span style={{ color: 'var(--wada-text-muted)' }}>Şok: {ch.shock}</span>
                   </div>
                   <div className="tabular" style={{ fontSize: '1.15rem', fontWeight: 800, color: col, marginBottom: 6 }}>
-                    {imp >= 0 ? '+' : ''}{imp.toFixed(2)}% Net Kâr Etkisi
+                    {imp > 0.05
+                      ? `+%${imp.toFixed(2)} (Net Kârda Artış)`
+                      : imp < -0.05
+                        ? `-%${Math.abs(imp).toFixed(2)} (Net Kârda Azalış)`
+                        : '%0.00 (Nötr Etki)'}
                   </div>
                   <div style={{ fontSize: '0.79rem', color: 'var(--wada-text-sec)' }}>{ch.obj.driver}</div>
                 </div>
