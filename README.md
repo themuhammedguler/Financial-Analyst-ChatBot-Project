@@ -172,7 +172,7 @@ pytest tests/ -q
 <div align="center">
 
 Geliştirici: **Muhammed Güler**  
-[GitHub Profil](https://github.com/themuhammedguler) • [LinkedIn](https://www.linkedin.com/in/themuhammedguler) • [Hugging Face](https://huggingface.co/themuhammedguler)
+[GitHub Profil](https://github.com/themuhammedguler) • [LinkedIn](https://www.linkedin.com/in/themuhammedguler) • [Hugging Face](https://huggingface.co/themuhammedguler) • [Kaggle](https://www.kaggle.com/themuhammedguler)
 
 Financial Analyst Chatbot © 2026 · Açık Kaynak Finansal Chatbot Platformu
 
