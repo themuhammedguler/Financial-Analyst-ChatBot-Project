@@ -155,11 +155,11 @@ export const AiChatView: React.FC = () => {
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = '0px';
+    el.style.height = 'auto';
     const maxH = 340;
     const needed = el.scrollHeight + 4;
     const nextH = Math.min(needed, maxH);
-    el.style.height = `${Math.max(isExpanded ? 76 : 34, nextH)}px`;
+    el.style.height = `${Math.max(isExpanded ? 64 : 32, nextH)}px`;
     if (needed <= maxH) {
       el.style.overflowY = 'hidden';
       el.scrollTop = 0;

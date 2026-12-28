@@ -612,6 +612,10 @@ table.wada-table tr:hover td {
   gap: 10px;
 }
 
+.chat-composer-pill.expanded .chat-composer-input {
+  flex: none;
+}
+
 .chat-composer-pill:focus-within {
   border-color: var(--wada-accent);
   box-shadow: 0 0 0 3px var(--wada-accent-bg), 0 8px 26px rgba(0, 0, 0, 0.26);
