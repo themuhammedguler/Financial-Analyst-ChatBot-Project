@@ -16,7 +16,7 @@
 [![Tests](https://img.shields.io/badge/Tests-230%2B%20Passing-success?logo=pytest&logoColor=white)](tests/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Kendi eğittiğimiz **MG LLM v3.1** (`Qwen/Qwen3-8B` · Modal Serverless L4) ve **Gemini** hibrit yapay zekâ motoruyla; enflasyon muhasebesi (TMS 29) ile banka (BDDK) kârlarını ayıran, 4'lü bilanço tuzaklarını tarayan ve mobil/PWA uyumlu hızlı karar deneyimi sunar.
+Kendi eğittiğimiz **MG LLM v3.1** ve **Gemini** hibrit yapay zekâ motoruyla; enflasyon muhasebesi ile banka kârlarını ayıran, bilanço tuzaklarını otomatik yakalayan, hisse ve fon sorularına kaynaklı yanıtlar üreten hızlı karar deneyimi sunar.
 
 [MG LLM v3.1 Karnesi](#mg-llm-v31--fine-tuning--bluegreen-terfi-karnesi) • [Sistem Mimarisi](#sistem-mimarisi-dual-target-cloud-run--streamlit-cloud) • [Kurulum](#hızlı-başlangıç--kurulum) • [API Dokümantasyonu](#fastapi-rest-entegrasyon-servisi)
 
