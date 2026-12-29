@@ -14,6 +14,15 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'charts-tv': ['lightweight-charts'],
+          'charts-recharts': ['recharts'],
+          icons: ['lucide-react'],
+        },
+      },
+    },
   },
 });

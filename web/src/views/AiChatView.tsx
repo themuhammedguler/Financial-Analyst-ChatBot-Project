@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
-import { ArrowUp, RotateCcw, ThumbsUp, ThumbsDown, ExternalLink, ChevronDown } from 'lucide-react';
-import { apiPost, streamAskSSE, StreamDonePayload } from '../api/client';
+import { ArrowUp, ThumbsUp, ThumbsDown, ExternalLink, ChevronDown, History, Plus, Trash2, Zap } from 'lucide-react';
+import { apiPost, streamAskSSE, StreamDonePayload, StreamStatusPayload } from '../api/client';
 
 interface ChatMsg {
   id: string;
@@ -141,14 +141,69 @@ const CleanMarkdown: React.FC<{ text: string }> = ({ text }) => {
   return <>{blocks}</>;
 };
 
+interface ChatSession {
+  id: string;
+  title: string;
+  updatedAt: string;
+  messages: ChatMsg[];
+}
+
+const SESSIONS_LS_KEY = 'bist_cloudrun_chat_sessions_v1';
+
+function loadSessions(): ChatSession[] {
+  try {
+    const raw = localStorage.getItem(SESSIONS_LS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.slice(0, 20);
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+function saveSessions(sessions: ChatSession[]) {
+  try {
+    localStorage.setItem(SESSIONS_LS_KEY, JSON.stringify(sessions.slice(0, 20)));
+  } catch {
+    // ignore
+  }
+}
+
 export const AiChatView: React.FC = () => {
-  const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const [sessions, setSessions] = useState<ChatSession[]>(() => loadSessions());
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => {
+    const existing = loadSessions();
+    return existing.length > 0 ? existing[0].id : `s_${Date.now()}`;
+  });
+  const [messages, setMessages] = useState<ChatMsg[]>(() => {
+    const existing = loadSessions();
+    return existing.length > 0 ? existing[0].messages : [];
+  });
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [input, setInput] = useState('');
   const [provider, setProvider] = useState<'mg_llm' | 'gemini'>('mg_llm');
   const [streaming, setStreaming] = useState(false);
+  const [statusInfo, setStatusInfo] = useState<StreamStatusPayload | null>(null);
+  const [pendingQuestion, setPendingQuestion] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const isExpanded = input.length > 110 || input.includes('\n');
+
+  useEffect(() => {
+    if (!messages.length) return;
+    const firstUser = messages.find((m) => m.role === 'user')?.content || 'Yeni Sohbet';
+    const title = firstUser.length > 48 ? `${firstUser.slice(0, 48)}...` : firstUser;
+    const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    setSessions((prev) => {
+      const others = prev.filter((s) => s.id !== activeSessionId);
+      const next: ChatSession[] = [{ id: activeSessionId, title, updatedAt: nowStr, messages }, ...others].slice(0, 20);
+      saveSessions(next);
+      return next;
+    });
+  }, [messages, activeSessionId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -170,29 +225,77 @@ export const AiChatView: React.FC = () => {
     }
   }, [input, isExpanded]);
 
-  async function sendQuestion(rawQ: string) {
+  function startNewChat() {
+    abortRef.current?.abort();
+    setStreaming(false);
+    setStatusInfo(null);
+    setActiveSessionId(`s_${Date.now()}`);
+    setMessages([]);
+    setHistoryOpen(false);
+  }
+
+  function openSession(sess: ChatSession) {
+    if (streaming) return;
+    setActiveSessionId(sess.id);
+    setMessages(sess.messages);
+    setHistoryOpen(false);
+  }
+
+  function deleteSession(id: string) {
+    setSessions((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      saveSessions(next);
+      return next;
+    });
+    if (id === activeSessionId) {
+      setActiveSessionId(`s_${Date.now()}`);
+      setMessages([]);
+    }
+  }
+
+  async function sendQuestion(rawQ: string, overrideProvider?: 'mg_llm' | 'gemini', baseMessages?: ChatMsg[]) {
     const q = rawQ.trim();
-    if (!q || streaming) return;
+    if (!q || (streaming && !overrideProvider)) return;
     setInput('');
+
+    const effProvider = overrideProvider || provider;
+    if (overrideProvider) setProvider(overrideProvider);
+
+    const priorMsgs = baseMessages ?? messages;
     const userMsg: ChatMsg = { id: `u_${Date.now()}`, role: 'user', content: q };
     const assistantId = `a_${Date.now() + 1}`;
-    const historyPayload = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
-    setMessages((prev) => [
-      ...prev,
+    const historyPayload = priorMsgs.slice(-8).map((m) => ({ role: m.role, content: m.content }));
+    setMessages([
+      ...priorMsgs,
       userMsg,
-      { id: assistantId, role: 'assistant', content: '', modelLabel: provider === 'mg_llm' ? 'MG LLM v3.1' : 'Gemini 3.5 Flash' },
+      { id: assistantId, role: 'assistant', content: '', modelLabel: effProvider === 'mg_llm' ? 'MG LLM v3.1' : 'Gemini 3.5 Flash' },
     ]);
+    setPendingQuestion(q);
     setStreaming(true);
+    setStatusInfo({
+      message: effProvider === 'mg_llm'
+        ? 'MG LLM v3.1 (Modal L4) bağlanıyor · GPU uykudaysa uyanması 20–40 sn sürebilir...'
+        : '100/100 KAP bilançoları ve canlı veriler taranıyor...',
+      allow_gemini_fallback: effProvider === 'mg_llm',
+    });
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     let acc = '';
     await streamAskSSE(
-      { question: q, provider, chat_history: historyPayload },
+      { question: q, provider: effProvider, chat_history: historyPayload },
       {
+        onStatus: (st) => {
+          setStatusInfo(st);
+        },
         onToken: (chunk) => {
           acc += chunk;
+          setStatusInfo(null);
           setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m)));
         },
         onDone: (done) => {
+          setStatusInfo(null);
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -211,11 +314,21 @@ export const AiChatView: React.FC = () => {
           setStreaming(false);
         },
         onError: (errMsg) => {
+          setStatusInfo(null);
           setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: `Hata: ${errMsg}` } : m)));
           setStreaming(false);
         },
       },
+      controller.signal,
     );
+  }
+
+  function fallbackToGeminiNow() {
+    if (!pendingQuestion) return;
+    abortRef.current?.abort();
+    const cleaned = messages.slice(0, -2);
+    setStreaming(false);
+    sendQuestion(pendingQuestion, 'gemini', cleaned);
   }
 
   async function sendFeedback(msg: ChatMsg, rating: 1 | -1, prevQ: string) {
@@ -237,17 +350,92 @@ export const AiChatView: React.FC = () => {
 
   return (
     <div className="chat-shell">
-      {messages.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
-          <button
-            className="btn"
-            style={{ padding: '5px 10px', fontSize: '0.76rem' }}
-            disabled={streaming}
-            onClick={() => setMessages([])}
-            title="Sohbeti Temizle"
-          >
-            <RotateCcw size={13} /> Temizle
-          </button>
+      {(messages.length > 0 || sessions.length > 0) && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginBottom: 4, position: 'relative' }}>
+          {sessions.length > 0 && (
+            <button
+              type="button"
+              className="btn"
+              style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+              onClick={() => setHistoryOpen((v) => !v)}
+              title="Geçmiş Sohbetler"
+            >
+              <History size={13} /> Geçmiş ({sessions.length})
+            </button>
+          )}
+          {messages.length > 0 && (
+            <button
+              type="button"
+              className="btn"
+              style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+              onClick={startNewChat}
+              title="Yeni Sohbet Başlat"
+            >
+              <Plus size={13} /> Yeni Sohbet
+            </button>
+          )}
+
+          {historyOpen && (
+            <div
+              className="card"
+              style={{
+                position: 'absolute',
+                top: 36,
+                right: 0,
+                width: 320,
+                maxWidth: '90vw',
+                maxHeight: 340,
+                overflowY: 'auto',
+                zIndex: 50,
+                padding: 10,
+                boxShadow: '0 12px 32px rgba(0,0,0,0.42)',
+              }}
+            >
+              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--wada-text-muted)', marginBottom: 8 }}>
+                Kayıtlı Sohbetler (Tarayıcıda Saklanır)
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {sessions.map((s) => (
+                  <div
+                    key={s.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '7px 9px',
+                      borderRadius: 8,
+                      background: s.id === activeSessionId ? 'var(--wada-accent-bg)' : 'var(--wada-bg)',
+                      border: s.id === activeSessionId ? '1px solid var(--wada-accent-border)' : '1px solid var(--wada-border)',
+                      cursor: 'pointer',
+                    }}
+                    onClick={() => openSession(s)}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--wada-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {s.title}
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--wada-text-muted)' }}>
+                        {s.updatedAt} · {Math.ceil(s.messages.length / 2)} soru
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ padding: '3px 6px' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteSession(s.id);
+                      }}
+                      aria-label="Sohbeti Sil"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -303,9 +491,21 @@ export const AiChatView: React.FC = () => {
                   {m.content ? (
                     <CleanMarkdown text={m.content} />
                   ) : (
-                    <span style={{ color: 'var(--wada-text-muted)', fontSize: '0.88rem' }}>
-                      Bilanço ve fon verileri inceleniyor...
-                    </span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
+                      <span style={{ color: 'var(--wada-text-muted)', fontSize: '0.86rem' }}>
+                        {statusInfo?.message || 'Bilanço ve fon verileri inceleniyor...'}
+                      </span>
+                      {streaming && statusInfo?.allow_gemini_fallback && (
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: '5px 11px', fontSize: '0.77rem', borderColor: 'var(--wada-accent-border)', color: 'var(--wada-accent-hi)' }}
+                          onClick={fallbackToGeminiNow}
+                        >
+                          <Zap size={13} /> Beklemeden Gemini 3.5 Flash ile yanıtla
+                        </button>
+                      )}
+                    </div>
                   )}
 
                   {((m.docs && m.docs.length > 0) || (m.structuredSources && m.structuredSources.length > 0)) && (

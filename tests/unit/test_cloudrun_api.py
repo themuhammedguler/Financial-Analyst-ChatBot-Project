@@ -122,3 +122,19 @@ def test_cloudrun_logo_and_favicon_routes_return_images():
     assert r_logo.status_code == 200
     assert r_logo.headers["content-type"] == "image/png"
     assert len(r_logo.content) > 1000
+
+
+def test_cloudrun_screener_and_slim_dockerignore():
+    """/api/v1/screener 100 BIST hissesini dönmeli ve .dockerignore ham eğitim/PDF verilerini dışlamalıdır."""
+    r_scr = client.get("/api/v1/screener")
+    assert r_scr.status_code == 200
+    scr = r_scr.json()
+    assert scr["count"] >= 95
+    assert len(scr["items"]) >= 95
+    sample = scr["items"][0]
+    for k in ("ticker", "decision_score", "roe_pct", "z_score", "trap_count"):
+        assert k in sample
+
+    di_txt = (ROOT / ".dockerignore").read_text(encoding="utf-8")
+    assert "data/2020/" in di_txt
+    assert "data/finetune_*.jsonl" in di_txt

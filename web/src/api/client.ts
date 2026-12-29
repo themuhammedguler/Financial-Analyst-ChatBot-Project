@@ -78,6 +78,12 @@ export interface StreamDonePayload {
   latency_ms?: number;
 }
 
+export interface StreamStatusPayload {
+  phase?: string;
+  message: string;
+  allow_gemini_fallback?: boolean;
+}
+
 export async function streamAskSSE(
   payload: {
     question: string;
@@ -85,16 +91,26 @@ export async function streamAskSSE(
     chat_history: Array<{ role: string; content: string }>;
   },
   callbacks: {
+    onStatus?: (status: StreamStatusPayload) => void;
     onToken: (chunk: string) => void;
     onDone: (done: StreamDonePayload) => void;
     onError: (msg: string) => void;
   },
+  signal?: AbortSignal,
 ): Promise<void> {
-  const res = await fetch('/api/v1/ask/stream', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-    body: JSON.stringify(payload),
-  });
+  let res: Response;
+  try {
+    res = await fetch('/api/v1/ask/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') return;
+    callbacks.onError(`Bağlantı hatası: ${err?.message || err}`);
+    return;
+  }
   if (!res.ok || !res.body) {
     callbacks.onError(`Sunucu hatası (HTTP ${res.status})`);
     return;
@@ -104,32 +120,39 @@ export async function streamAskSSE(
   let buffer = '';
   let currentEvent = 'message';
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split('\n\n');
-    buffer = parts.pop() || '';
-    for (const block of parts) {
-      let evName = currentEvent;
-      let dataLine = '';
-      for (const line of block.split('\n')) {
-        if (line.startsWith('event:')) evName = line.slice(6).trim();
-        else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
-      }
-      if (!dataLine) continue;
-      try {
-        const parsed = JSON.parse(dataLine);
-        if (evName === 'content' && parsed.text) {
-          callbacks.onToken(String(parsed.text));
-        } else if (evName === 'done') {
-          callbacks.onDone(parsed as StreamDonePayload);
-        } else if (evName === 'error') {
-          callbacks.onError(String(parsed.detail || 'Bilinmeyen akış hatası'));
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() || '';
+      for (const block of parts) {
+        let evName = currentEvent;
+        let dataLine = '';
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) evName = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
         }
-      } catch {
-        // ignore partial json
+        if (!dataLine) continue;
+        try {
+          const parsed = JSON.parse(dataLine);
+          if (evName === 'status' && parsed.message) {
+            callbacks.onStatus?.(parsed as StreamStatusPayload);
+          } else if (evName === 'content' && parsed.text) {
+            callbacks.onToken(String(parsed.text));
+          } else if (evName === 'done') {
+            callbacks.onDone(parsed as StreamDonePayload);
+          } else if (evName === 'error') {
+            callbacks.onError(String(parsed.detail || 'Bilinmeyen akış hatası'));
+          }
+        } catch {
+          // ignore partial json
+        }
       }
     }
+  } catch (err: any) {
+    if (err?.name === 'AbortError') return;
+    callbacks.onError(`Akış kesildi: ${err?.message || err}`);
   }
 }

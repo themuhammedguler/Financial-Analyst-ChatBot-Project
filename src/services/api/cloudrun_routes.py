@@ -6,8 +6,9 @@ import hmac
 import json
 import math
 import os
+import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
@@ -31,6 +32,31 @@ cloudrun_router = APIRouter(prefix="/api/v1", tags=["Cloud Run Web Terminal"])
 
 _QUICK_UNIVERSE_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
 _QUICK_UNIVERSE_TTL_SEC = 600.0
+
+_ROUTE_CACHE_LOCK = threading.Lock()
+_MARKET_CACHE: Dict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]] = {}
+_COMPARE_CACHE: Dict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]] = {}
+_SCREENER_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+_ROUTE_CACHE_TTL_SEC = 300.0
+_ROUTE_CACHE_MAX_ITEMS = 128
+
+
+def _ttl_cache_get(store: Dict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]], key: Tuple[Any, ...]) -> Optional[Dict[str, Any]]:
+    now = time.monotonic()
+    with _ROUTE_CACHE_LOCK:
+        entry = store.get(key)
+        if entry is not None and (now - entry[0]) < _ROUTE_CACHE_TTL_SEC:
+            return entry[1]
+    return None
+
+
+def _ttl_cache_set(store: Dict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]], key: Tuple[Any, ...], val: Dict[str, Any]) -> None:
+    now = time.monotonic()
+    with _ROUTE_CACHE_LOCK:
+        if len(store) >= _ROUTE_CACHE_MAX_ITEMS:
+            oldest_key = min(store.items(), key=lambda kv: kv[1][0])[0]
+            store.pop(oldest_key, None)
+        store[key] = (now, val)
 
 
 def _clean_json(obj: Any) -> Any:
@@ -152,6 +178,57 @@ def get_quick_decision() -> Dict[str, Any]:
     return uni
 
 
+@cloudrun_router.get("/screener")
+def get_bist_screener() -> Dict[str, Any]:
+    """100/100 BIST 100 şirketini puan, ROE, F/K, PD/DD, Z-Skoru, tuzak ve CAPEX bilgileriyle döner (600s önbellek)."""
+    now = time.monotonic()
+    if _SCREENER_CACHE["data"] is not None and (now - _SCREENER_CACHE["ts"]) < _QUICK_UNIVERSE_TTL_SEC:
+        return _SCREENER_CACHE["data"]
+
+    from src.services.api.report_generator import resolve_valuation_multiples
+
+    uni = get_quick_decision()
+    stocks_map = uni.get("stocks_by_ticker") or {}
+    items: List[Dict[str, Any]] = []
+    sectors_set = set()
+
+    for sym, s in sorted(stocks_map.items()):
+        pe_val, pb_val = resolve_valuation_multiples(sym)
+        sec = str(s.get("sector") or "BIST 100")
+        sectors_set.add(sec)
+        items.append({
+            "ticker": sym,
+            "company_name": s.get("company_name", sym),
+            "sector": sec,
+            "accounting_standard": s.get("accounting_standard", "TMS 29"),
+            "latest_period": s.get("latest_period", ""),
+            "decision_score": s.get("decision_score", 0),
+            "verdict_badge": s.get("verdict_badge", ""),
+            "verdict_color": s.get("verdict_color", ""),
+            "roe_pct": s.get("roe_pct", 0.0),
+            "net_margin_pct": s.get("net_margin_pct", 0.0),
+            "leverage": s.get("leverage", 0.0),
+            "z_score": s.get("z_score", 0.0),
+            "z_model": s.get("z_model", "Altman Z"),
+            "z_zone": s.get("z_zone", ""),
+            "pe_ratio": pe_val,
+            "pb_ratio": pb_val,
+            "trap_count": int(s.get("trap_count", 0)),
+            "capex_expansion": bool(s.get("capex_expansion", False)),
+            "growth_quality_tag": s.get("growth_quality_tag", ""),
+        })
+
+    items.sort(key=lambda x: float(x.get("decision_score") or 0), reverse=True)
+    payload = _clean_json({
+        "count": len(items),
+        "sectors": sorted(sectors_set),
+        "items": items,
+    })
+    _SCREENER_CACHE["data"] = payload
+    _SCREENER_CACHE["ts"] = now
+    return payload
+
+
 @cloudrun_router.post("/ask/stream")
 def ask_stream_sse(req: StreamAskRequest) -> StreamingResponse:
     """HTTP Server-Sent Events (SSE) ile kesintisiz AI Analist akışı (Cloud Run Scale-to-Zero uyumlu)."""
@@ -202,6 +279,19 @@ def ask_stream_sse(req: StreamAskRequest) -> StreamingResponse:
         cache_hit = False
 
         try:
+            if prov == "mg_llm":
+                yield _sse("status", {
+                    "phase": "waking_gpu",
+                    "message": "MG LLM v3.1 (Modal L4) bağlanıyor · GPU uykudaysa uyanması 20–40 sn sürebilir...",
+                    "allow_gemini_fallback": True,
+                })
+            else:
+                yield _sse("status", {
+                    "phase": "retrieving",
+                    "message": "100/100 KAP bilançoları ve canlı veriler taranıyor...",
+                    "allow_gemini_fallback": False,
+                })
+
             engine = _get_cached_rag_engine(provider=prov, base_url=base_url)
             if prov == "gemini":
                 engine.model_name = ADVANCED_LLM_MODEL
@@ -325,6 +415,11 @@ def get_market_bundle(
     from src.services.api.report_generator import resolve_valuation_multiples
 
     sym = ticker.upper().replace(".IS", "").strip()
+    cache_key = (sym, period, currency, bool(live))
+    cached_resp = _ttl_cache_get(_MARKET_CACHE, cache_key)
+    if cached_resp is not None:
+        return cached_resp
+
     meta = BIST_100_COMPANIES.get(sym, {"name": get_company_for_ticker(sym) or sym, "sector": "BIST 100"})
     macro = get_live_macro_snapshot()
 
@@ -377,7 +472,7 @@ def get_market_bundle(
     surprise = analyze_earnings_surprise(sym)
     dividend = calculate_dividend_metrics(sym)
 
-    return _clean_json({
+    result = _clean_json({
         "ticker": sym,
         "company_name": meta.get("name", sym),
         "sector": meta.get("sector", "BIST 100"),
@@ -403,6 +498,8 @@ def get_market_bundle(
         "earnings_surprise": surprise,
         "dividend": dividend,
     })
+    _ttl_cache_set(_MARKET_CACHE, cache_key, result)
+    return result
 
 
 @cloudrun_router.get("/reports/{ticker}/one-page-pdf")
@@ -468,6 +565,11 @@ def compare_stocks(
     if len(syms) < 2:
         raise HTTPException(status_code=400, detail="Kıyaslama için en az 2 farklı BIST hisse kodu gereklidir.")
 
+    cmp_cache_key = (tuple(syms), bool(live))
+    cached_cmp = _ttl_cache_get(_COMPARE_CACHE, cmp_cache_key)
+    if cached_cmp is not None:
+        return cached_cmp
+
     gen = FundamentalReportGenerator()
 
     def _load_rep(s: str) -> FundamentalReport:
@@ -525,7 +627,7 @@ def compare_stocks(
             if w and w not in warnings:
                 warnings.append(w)
 
-    return _clean_json({
+    cmp_result = _clean_json({
         "tickers": syms,
         "snapshots": snaps,
         "radar": radar_map,
@@ -537,6 +639,8 @@ def compare_stocks(
         "presets_2": [{"label": p[0], "tickers": [p[1], p[2]]} for p in PEER_RIVAL_PRESETS],
         "presets_3": [{"label": p[0], "tickers": [p[1], p[2], p[3]]} for p in PEER_TRIPLE_PRESETS],
     })
+    _ttl_cache_set(_COMPARE_CACHE, cmp_cache_key, cmp_result)
+    return cmp_result
 
 
 @cloudrun_router.get("/macro/presets")

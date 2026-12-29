@@ -22,3 +22,25 @@ htmlcov/
 *.tmp
 *.bak
 vectorstore/*backup*/
+
+# Üretimde (Cloud Run) okunmayan ham eğitim / arşiv verileri (imaj boyutunu ~280 MB küçültür)
+data/2020/
+data/2021/
+data/2022/
+data/2023/
+data/2024/
+data/mg_llm_v2/
+data/mg_llm_v3/
+data/finetune_*.jsonl
+data/kap_fulltext_fts.db.gz
+data/kap_fulltext_fts.db-shm
+data/kap_fulltext_fts.db-wal
+
+# Frontend derleme çıktısı (web-builder aşamasında temiz kurulur)
+web/node_modules/
+web/dist/
+
+# Geliştirme / test / defter dosyaları
+notebooks/
+tests/
+docs/

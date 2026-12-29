@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Zap,
   MessageSquare,
@@ -11,6 +11,7 @@ import {
   Menu,
   X,
   BarChart3,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { apiGet, apiPost, MetaResponse } from './api/client';
 import {
@@ -20,17 +21,20 @@ import {
   WadaPalette,
   WadaPaletteId,
 } from './theme/wadaPalettes';
-import { QuickDecisionView } from './views/QuickDecisionView';
 import { AiChatView } from './views/AiChatView';
-import { MarketView } from './views/MarketView';
-import { ComparisonView } from './views/ComparisonView';
-import { MacroView } from './views/MacroView';
-import { TefasView } from './views/TefasView';
-import { PortfolioView } from './views/PortfolioView';
-import { KapWatchlistView } from './views/KapWatchlistView';
+
+const QuickDecisionView = lazy(() => import('./views/QuickDecisionView').then((m) => ({ default: m.QuickDecisionView })));
+const ScreenerView = lazy(() => import('./views/ScreenerView').then((m) => ({ default: m.ScreenerView })));
+const MarketView = lazy(() => import('./views/MarketView').then((m) => ({ default: m.MarketView })));
+const ComparisonView = lazy(() => import('./views/ComparisonView').then((m) => ({ default: m.ComparisonView })));
+const MacroView = lazy(() => import('./views/MacroView').then((m) => ({ default: m.MacroView })));
+const TefasView = lazy(() => import('./views/TefasView').then((m) => ({ default: m.TefasView })));
+const PortfolioView = lazy(() => import('./views/PortfolioView').then((m) => ({ default: m.PortfolioView })));
+const KapWatchlistView = lazy(() => import('./views/KapWatchlistView').then((m) => ({ default: m.KapWatchlistView })));
 
 type RouteId =
   | 'quick'
+  | 'screener'
   | 'chat'
   | 'market'
   | 'compare'
@@ -43,6 +47,7 @@ type RouteId =
 const NAV_ITEMS: Array<{ id: Exclude<RouteId, 'analytics'>; label: string; icon: React.ReactNode }> = [
   { id: 'chat', label: 'AI Analist', icon: <MessageSquare size={16} /> },
   { id: 'quick', label: 'Hızlı Karar', icon: <Zap size={16} /> },
+  { id: 'screener', label: 'BIST Tarayıcı', icon: <SlidersHorizontal size={16} /> },
   { id: 'market', label: 'Fiyat & Mum', icon: <CandlestickChart size={16} /> },
   { id: 'compare', label: 'Şirket Kıyaslama', icon: <GitCompare size={16} /> },
   { id: 'macro', label: 'Makro What-If', icon: <Activity size={16} /> },
@@ -203,40 +208,50 @@ export const App: React.FC = () => {
       </aside>
 
       <main className="main-area">
-        {route === 'quick' && (
-          <QuickDecisionView
-            activeTicker={activeTicker}
-            onSelectTicker={(tk) => setActiveTicker(tk)}
-          />
-        )}
-        {route === 'chat' && <AiChatView />}
-        {route === 'market' && (
-          <MarketView
-            tickers={tickers}
-            activeTicker={activeTicker}
-            onSelectTicker={(tk) => setActiveTicker(tk)}
-            palette={palette}
-          />
-        )}
-        {route === 'compare' && <ComparisonView tickers={tickers} palette={palette} />}
-        {route === 'macro' && (
-          <MacroView
-            tickers={tickers}
-            activeTicker={activeTicker}
-            onSelectTicker={(tk) => setActiveTicker(tk)}
-          />
-        )}
-        {route === 'tefas' && <TefasView funds={funds} macro={meta?.macro} palette={palette} />}
-        {route === 'portfolio' && <PortfolioView tickers={tickers} funds={funds} palette={palette} />}
-        {route === 'kap' && (
-          <KapWatchlistView
-            tickers={tickers}
-            onJumpToMarket={(tk) => {
-              setActiveTicker(tk);
-              setRoute('market');
-            }}
-          />
-        )}
+        <Suspense fallback={<div className="card">Ekran yükleniyor...</div>}>
+          {route === 'chat' && <AiChatView />}
+          {route === 'quick' && (
+            <QuickDecisionView
+              activeTicker={activeTicker}
+              onSelectTicker={(tk) => setActiveTicker(tk)}
+            />
+          )}
+          {route === 'screener' && (
+            <ScreenerView
+              onSelectTicker={(tk) => {
+                setActiveTicker(tk);
+                setRoute('market');
+              }}
+            />
+          )}
+          {route === 'market' && (
+            <MarketView
+              tickers={tickers}
+              activeTicker={activeTicker}
+              onSelectTicker={(tk) => setActiveTicker(tk)}
+              palette={palette}
+            />
+          )}
+          {route === 'compare' && <ComparisonView tickers={tickers} palette={palette} />}
+          {route === 'macro' && (
+            <MacroView
+              tickers={tickers}
+              activeTicker={activeTicker}
+              onSelectTicker={(tk) => setActiveTicker(tk)}
+            />
+          )}
+          {route === 'tefas' && <TefasView funds={funds} macro={meta?.macro} palette={palette} />}
+          {route === 'portfolio' && <PortfolioView tickers={tickers} funds={funds} palette={palette} />}
+          {route === 'kap' && (
+            <KapWatchlistView
+              tickers={tickers}
+              onJumpToMarket={(tk) => {
+                setActiveTicker(tk);
+                setRoute('market');
+              }}
+            />
+          )}
+        </Suspense>
         {route === 'analytics' && (
           <div>
             <div className="page-header">
