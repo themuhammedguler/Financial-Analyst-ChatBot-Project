@@ -138,3 +138,14 @@ def test_cloudrun_screener_and_slim_dockerignore():
     di_txt = (ROOT / ".dockerignore").read_text(encoding="utf-8")
     assert "data/2020/" in di_txt
     assert "data/finetune_*.jsonl" in di_txt
+
+
+def test_gemini_billing_quota_fail_fast_detector():
+    """Gemini 402/429 prepayment credits depleted hatası anında fail-fast olarak tanınmalıdır."""
+    from src.ai.rag.engine import FinancialRAGEngine
+
+    assert FinancialRAGEngine._is_gemini_billing_or_quota_exhausted(
+        "429 Your prepayment credits are depleted. Please go to AI Studio"
+    )
+    assert FinancialRAGEngine._is_gemini_billing_or_quota_exhausted("HTTP 402 Payment Required")
+    assert not FinancialRAGEngine._is_gemini_billing_or_quota_exhausted("temporary connection reset")

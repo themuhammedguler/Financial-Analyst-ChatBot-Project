@@ -172,6 +172,24 @@ class FinancialRAGEngine:
         )
 
     @staticmethod
+    def _is_gemini_billing_or_quota_exhausted(err: Exception | str) -> bool:
+        """Gemini API kredi tükenmesi / 402 / 429 kota aşımı / geçersiz anahtar hatalarını anında tespit eder."""
+        msg = str(err or "").lower()
+        return any(
+            k in msg
+            for k in (
+                "prepayment credits are depleted",
+                "payment required",
+                " 402",
+                "http 402",
+                "quota exceeded",
+                "resourceexhausted",
+                "api_key_invalid",
+                "api key not valid",
+            )
+        )
+
+    @staticmethod
     def _norm_tr(text: str) -> str:
         """Türkçe 'İ' birleşik nokta sorununu gidererek karşılaştırma için metni normalize eder."""
         return (text or "").replace("İ", "i").lower().strip()
@@ -1779,6 +1797,8 @@ class FinancialRAGEngine:
             (self.provider not in ("colab", "mg_llm", "custom")) or enable_mg_stream
         )
 
+        gemini_quota_exhausted = False
+
         if should_try_stream:
             if self.provider not in ("colab", "mg_llm", "custom"):
                 think_block_init = QuantAgent.build_think_reasoning(question, detected_tickers)
@@ -1789,7 +1809,8 @@ class FinancialRAGEngine:
 
             for model_to_use in models_to_try:
                 try:
-                    llm = self.get_llm(model=model_to_use, streaming=True, max_retries=1)
+                    req_retries = 0 if self.provider == "gemini" else 1
+                    llm = self.get_llm(model=model_to_use, streaming=True, max_retries=req_retries)
                     raw_streamed = ""
                     streamed_body = ""
                     think_parser = ThinkStreamParser()
@@ -1877,6 +1898,10 @@ class FinancialRAGEngine:
                         break
                 except Exception as e:
                     last_error = str(e)
+                    if self.provider == "gemini" and self._is_gemini_billing_or_quota_exhausted(e):
+                        gemini_quota_exhausted = True
+                        logger.warning("[RAGEngine] Gemini API kredi/kota tükendi — retry anında kesildi (fail-fast).")
+                        break
                     if modal_is_target:
                         from src.core.llm_provider import LLMProviderHub
                         if LLMProviderHub.is_modal_not_found_error(e):
@@ -1889,7 +1914,7 @@ class FinancialRAGEngine:
                     continue
 
         # Colab / Özel JSON sunucusu veya streaming kesintisi için doğrudan senkron çağrı
-        if not stream_success and not modal_breaker_open:
+        if not stream_success and not modal_breaker_open and not gemini_quota_exhausted:
             for model_to_use in models_to_try:
                 try:
                     llm = self.get_llm(model=model_to_use, streaming=False, max_retries=1)
@@ -1976,8 +2001,15 @@ class FinancialRAGEngine:
                 stream_success = True
 
         if not stream_success:
-            provider_label = "Gemini API" if self.provider == "gemini" else f"Özel Model Sağlayıcısı ({self.provider})"
-            err_msg = f"\n\n{provider_label} yanıt üretirken bir sorunla karşılaştı: {last_error if last_error else 'Kota aşımı veya zaman aşımı'}. Lütfen ayarlarınızı kontrol ediniz."
+            if gemini_quota_exhausted:
+                err_msg = (
+                    "**Gemini API Kredisi / Kotası Dolu:** Google AI Studio kredisi tükendiği için "
+                    "Gemini 3.5 Flash şu an yanıt üretemiyor. Yazma kutusunun sağındaki model butonundan "
+                    "**MG LLM v3.1**'e geçerek ücretsiz ve kesintisiz devam edebilirsiniz."
+                )
+            else:
+                provider_label = "Gemini API" if self.provider == "gemini" else f"Özel Model Sağlayıcısı ({self.provider})"
+                err_msg = f"\n\n{provider_label} yanıt üretirken bir sorunla karşılaştı: {last_error if last_error else 'Kota aşımı veya zaman aşımı'}. Lütfen ayarlarınızı kontrol ediniz."
             full_answer = err_msg
             yield {"type": "content", "content": err_msg}
 
