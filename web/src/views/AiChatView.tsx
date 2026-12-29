@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
-import { ArrowUp, ThumbsUp, ThumbsDown, ExternalLink, ChevronDown, History, Plus, Trash2, Zap } from 'lucide-react';
+import { ArrowUp, ThumbsUp, ThumbsDown, ExternalLink, ChevronDown, History, Plus, Trash2, Zap, Check } from 'lucide-react';
 import { apiPost, streamAskSSE, StreamDonePayload, StreamStatusPayload } from '../api/client';
 
 interface ChatMsg {
@@ -24,10 +24,13 @@ const STARTERS = [
 ];
 
 function renderInline(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return <em key={i}>{part.slice(1, -1)}</em>;
     }
     if (part.startsWith('`') && part.endsWith('`')) {
       return (
@@ -117,6 +120,16 @@ const CleanMarkdown: React.FC<{ text: string }> = ({ text }) => {
       flushList(`fl_e_${idx}`);
       return;
     }
+    if (/^[-*_]{3,}$/.test(trimmed)) {
+      flushList(`fl_hr_${idx}`);
+      blocks.push(<hr key={`hr_${idx}`} className="chat-hr" />);
+      return;
+    }
+    if (trimmed.startsWith('#### ')) {
+      flushList(`fl_h4_${idx}`);
+      blocks.push(<h5 key={`h4_${idx}`} className="chat-h4">{renderInline(trimmed.slice(5))}</h5>);
+      return;
+    }
     if (trimmed.startsWith('### ')) {
       flushList(`fl_h3_${idx}`);
       blocks.push(<h4 key={`h3_${idx}`}>{renderInline(trimmed.slice(4))}</h4>);
@@ -125,6 +138,16 @@ const CleanMarkdown: React.FC<{ text: string }> = ({ text }) => {
     if (trimmed.startsWith('## ')) {
       flushList(`fl_h2_${idx}`);
       blocks.push(<h3 key={`h2_${idx}`}>{renderInline(trimmed.slice(3))}</h3>);
+      return;
+    }
+    if (trimmed.startsWith('# ')) {
+      flushList(`fl_h1_${idx}`);
+      blocks.push(<h3 key={`h1_${idx}`}>{renderInline(trimmed.slice(2))}</h3>);
+      return;
+    }
+    if (trimmed.startsWith('> ')) {
+      flushList(`fl_bq_${idx}`);
+      blocks.push(<blockquote key={`bq_${idx}`} className="chat-blockquote">{renderInline(trimmed.slice(2))}</blockquote>);
       return;
     }
     if (/^[-*•]\s+/.test(trimmed)) {
@@ -182,6 +205,7 @@ export const AiChatView: React.FC = () => {
     return existing.length > 0 ? existing[0].messages : [];
   });
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [input, setInput] = useState('');
   const [provider, setProvider] = useState<'mg_llm' | 'gemini'>('mg_llm');
   const [streaming, setStreaming] = useState(false);
@@ -592,16 +616,54 @@ export const AiChatView: React.FC = () => {
             disabled={streaming}
           />
           <div className="chat-composer-actions">
-            <button
-              type="button"
-              className="chat-inline-model-btn"
-              onClick={() => setProvider((p) => (p === 'mg_llm' ? 'gemini' : 'mg_llm'))}
-              title="Tıklayarak MG LLM v3.1 / Gemini 3.5 Flash arasında geçiş yapın"
-              disabled={streaming}
-            >
-              <span>{provider === 'mg_llm' ? 'MG LLM v3.1' : 'Gemini 3.5 Flash'}</span>
-              <ChevronDown size={13} />
-            </button>
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="chat-inline-model-btn"
+                onClick={() => setModelMenuOpen((v) => !v)}
+                onBlur={() => window.setTimeout(() => setModelMenuOpen(false), 160)}
+                title="Yapay zekâ modelini seçin"
+                disabled={streaming}
+              >
+                <span>{provider === 'mg_llm' ? 'MG LLM v3.1' : 'Gemini 3.5 Flash'}</span>
+                <ChevronDown size={13} />
+              </button>
+
+              {modelMenuOpen && (
+                <div className="chat-model-menu">
+                  <button
+                    type="button"
+                    className={provider === 'mg_llm' ? 'chat-model-option active' : 'chat-model-option'}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setProvider('mg_llm');
+                      setModelMenuOpen(false);
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.82rem' }}>MG LLM v3.1</div>
+                      <div style={{ fontSize: '0.71rem', color: 'var(--wada-text-muted)' }}>Özel BIST & KAP Modeli</div>
+                    </div>
+                    {provider === 'mg_llm' && <Check size={14} color="var(--wada-accent-hi)" />}
+                  </button>
+                  <button
+                    type="button"
+                    className={provider === 'gemini' ? 'chat-model-option active' : 'chat-model-option'}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setProvider('gemini');
+                      setModelMenuOpen(false);
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.82rem' }}>Gemini 3.5 Flash</div>
+                      <div style={{ fontSize: '0.71rem', color: 'var(--wada-text-muted)' }}>Google Hibrit Hızlı Analiz</div>
+                    </div>
+                    {provider === 'gemini' && <Check size={14} color="var(--wada-accent-hi)" />}
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               type="submit"
               className="chat-send-circle"
