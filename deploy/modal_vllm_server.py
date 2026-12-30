@@ -50,12 +50,12 @@ def get_vllm_launch_command(port: int = 8000, lora_path: str = LORA_MOUNT_PATH) 
         "--dtype",
         "bfloat16",
         "--max-model-len",
-        "4096",
+        "3072",
         "--gpu-memory-utilization",
         "0.90",
         "--max-num-seqs",
         "16",
-        "--enforce-eager",
+        "--enable-chunked-prefill",
         "--enable-prefix-caching",
         "--enable-lora",
         "--max-lora-rank",
@@ -63,6 +63,8 @@ def get_vllm_launch_command(port: int = 8000, lora_path: str = LORA_MOUNT_PATH) 
         "--lora-modules",
         f"{LORA_MODEL_NAME}={lora_path}",
     ]
+    if os.environ.get("MG_LLM_ENFORCE_EAGER", "false").strip().lower() in ("1", "true", "yes"):
+        cmd.append("--enforce-eager")
     if "qwen3" in BASE_MODEL.lower():
         cmd.extend(["--default-chat-template-kwargs", '{"enable_thinking": false}'])
     if QUANTIZATION_MODE in ("fp8", "awq", "gptq"):

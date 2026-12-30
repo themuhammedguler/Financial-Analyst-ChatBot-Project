@@ -75,6 +75,7 @@ export interface StreamDonePayload {
   }>;
   detected_tickers?: string[];
   guard_result?: { is_safe?: boolean; status_badge?: string };
+  details_markdown?: string;
   latency_ms?: number;
 }
 

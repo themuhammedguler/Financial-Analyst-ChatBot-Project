@@ -27,6 +27,7 @@ from src.core.config import (
 from src.ai.rag.embeddings import GeminiEmbeddings
 from src.ai.rag.rewriter import QueryRewriter
 from src.ai.rag.bulletin_builder import (
+    build_concise_decision_header as _bulletin_build_concise_decision_header,
     build_deterministic_commentary as _bulletin_build_deterministic_commentary,
     build_strategic_decision_synthesis as _bulletin_build_strategic_decision_synthesis,
     build_verified_bulletin_header as _bulletin_build_verified_header,
@@ -158,6 +159,7 @@ class FinancialRAGEngine:
         max_retries: int = 1,
         provider: Optional[str] = None,
         base_url: Optional[str] = None,
+        max_tokens: Optional[int] = None,
     ):
         """İlgili LLM modelini yapılandırır (Gemini, Ollama, Colab)."""
         from src.core.llm_provider import LLMProviderHub
@@ -169,6 +171,7 @@ class FinancialRAGEngine:
             base_url=base_url or self.base_url,
             api_key=self.api_key,
             max_retries=max_retries,
+            max_tokens=max_tokens,
         )
 
     @staticmethod
@@ -869,6 +872,23 @@ class FinancialRAGEngine:
         return _bulletin_build_verified_header(bundle)
 
     @staticmethod
+    def _build_concise_decision_header(bundle: Dict[str, Any]) -> str:
+        return _bulletin_build_concise_decision_header(bundle)
+
+    @staticmethod
+    def _wants_detailed_mode(question: str) -> bool:
+        """Kullanıcı açıkça detaylı rapor, uzun analiz veya tablo istediğinde True döner."""
+        q_low = FinancialRAGEngine._norm_tr(question)
+        return any(
+            k in q_low
+            for k in (
+                "detaylı", "detayli", "uzun rapor", "uzun analiz",
+                "kapsamlı", "kapsamli", "tablo", "bilanço röntgeni",
+                "bilanco rontgeni", "tüm rasyo", "tum rasyo",
+            )
+        )
+
+    @staticmethod
     def _build_strategic_decision_synthesis(bundle: Dict[str, Any]) -> str:
         return _bulletin_build_strategic_decision_synthesis(bundle)
 
@@ -970,9 +990,15 @@ class FinancialRAGEngine:
             return False
         if docs and any(k in q_lower for k in ("uçak", "filo", "çalışan", "personel", "şube", "dipnot", "sayfa", "kapasite")):
             return False
-        # "tutmalı mıyım / yeni alım / detaylı yorum / hakkında yorum" genel pozisyon soruları her zaman Hibrit Bültene gider
+        # "tutmalı mıyım / yeni alım / almalı mıyım / mantıklı mı / detaylı yorum" genel pozisyon soruları her zaman Hibrit Bültene gider
         is_general_commentary = any(
-            k in q_lower for k in ("yorum", "tutmalı", "yeni alım", "alınır mı", "satmalı", "genel durum", "incele", "analiz et")
+            k in q_lower
+            for k in (
+                "yorum", "tutmalı", "tutmali", "yeni alım", "yeni alim", "alınır mı", "alinir mi",
+                "almalı", "almali", "almamalı", "almamali", "mantıklı", "mantikli",
+                "yol izle", "beklemeli", "girmek", "satmalı", "satmali",
+                "genel durum", "incele", "analiz et",
+            )
         )
         if not is_general_commentary and "--- [DOĞRULANMIŞ BIST ANALİST REFERANSI] ---" in (analytic_ctx or ""):
             return False
@@ -1583,8 +1609,16 @@ class FinancialRAGEngine:
             aligned_body = align_financial_tables_in_text(doc.page_content)
             context_parts.append(f"{header}\n{aligned_body}\n")
 
+        detailed_mode = self._wants_detailed_mode(question)
+        target_max_tokens = 850 if detailed_mode else 360
+
         context_str = "\n".join(context_parts)
         formatted_prompt = FINANCIAL_PROMPT.format(context=context_str, question=question)
+        if not detailed_mode and query_lang == "tr":
+            formatted_prompt += (
+                "\n\n[KISA VE NET YANIT KURALI]: Uzun denemeler ve büyük tablolar yazma. "
+                "En fazla 3-4 kısa, vurucu maddeyle en kritik gerekçeleri, katalizörü ve ana riski özetle."
+            )
 
         # Özel Fine-Tuned Model (MG LLM / Colab / Ollama) için zenginleştirilmiş RAG + Deterministik Hesaplama Bağlamı
         colab_messages = None
@@ -1659,15 +1693,21 @@ class FinancialRAGEngine:
                     "ve Bileşik Etki & Dayanıklılık özetiyle yalnızca bağlamdaki kesin verilere dayanarak sun."
                 )
             elif use_hybrid_bulletin:
-                fmt_instruction = (
-                    "Sen Borsa İstanbul kıdemli yatırım komitesi araştırma analistisin. "
-                    "Canlı piyasa tablosu, 3 dönemli KAP bilanço trendi ve stratejik pozisyon kararı alt bölümde "
-                    "otomatik olarak yer alacaktır; bu yüzden sayısal tabloyu tekrarlama, başka şirketle kıyaslama yapma "
-                    "ve ayrı bir Al/Tut/Sat karar bloğu yazma. "
-                    "Yalnızca 2-3 akıcı kurumsal Türkçe cümleyle şirketin iş modelini, sektörel rekabet avantajını "
-                    "ve önümüzdeki çeyreklerde izlenecek ana katalizör/operasyonel dinamikleri özetleyen niteliksel "
-                    "bir Yönetici Özeti yaz. Bağlamda olmayan hiçbir rakam ekleme ve F/K ile finansal kaldıracı asla karıştırma."
-                )
+                if detailed_mode:
+                    fmt_instruction = (
+                        "Sen Borsa İstanbul kıdemli yatırım komitesi araştırma analistisin. "
+                        "Canlı piyasa tablosu ve stratejik pozisyon kararı eklenecektir; tabloyu tekrarlama. "
+                        "3-4 akıcı kurumsal Türkçe cümleyle iş modelini, rekabet avantajını ve katalizör/riskleri özetle. "
+                        "Bağlamda olmayan hiçbir rakam ekleme ve F/K ile finansal kaldıracı asla karıştırma."
+                    )
+                else:
+                    fmt_instruction = (
+                        "Üstte net karar (AL/TUT/BEKLE/UZAK DUR) ve temel özet rakamlar zaten verildi; "
+                        "asla tekrar tablo veya uzun giriş yazma. "
+                        "Doğrudan en fazla 3-4 kısa madde (toplam 80-120 kelime) halinde: "
+                        "(1) En güçlü temel neden/katalizör, (2) Kârlılık/değerleme durumu, (3) İzlenecek ana riski yaz. "
+                        "Bağlamda olmayan hiçbir rakam ekleme."
+                    )
             else:
                 fmt_instruction = (
                     "Yalnızca sorulan şirkete/konuya ve bağlamdaki doğrulanmış rakamlara odaklan; "
@@ -1752,17 +1792,21 @@ class FinancialRAGEngine:
 
         metrics_tracker = StreamMetricsTracker()
         bulletin_prefix = ""
+        details_markdown = ""
         qual_period_key = ""
         if use_hybrid_bulletin and live_bundle:
-            bulletin_prefix = (
-                self._build_verified_bulletin_header(live_bundle)
-                + f"\n\n### {detected_tickers[0]} Analist Değerlendirmesi & Stratejik Görünüm\n\n"
-            )
+            full_header_md = self._build_verified_bulletin_header(live_bundle)
+            if detailed_mode:
+                bulletin_prefix = (
+                    full_header_md
+                    + f"\n\n### {detected_tickers[0]} Analist Değerlendirmesi & Stratejik Görünüm\n\n"
+                )
+            else:
+                bulletin_prefix = self._build_concise_decision_header(live_bundle) + "\n\n"
+                details_markdown = full_header_md
             qual_period_key = str((live_bundle.get("kap_master") or {}).get("latest_period") or "")
 
         # 0. ZERO-WAKEUP 24 SAATLİK HİSSE-BAZLI NİTELİKSEL ÖNBELLEK (FinOps Koruma)
-        # Canlı fiyat/RSI/F/K/KAP/TMS29 kararı HER ZAMAN anlık canlı hesaplanır; yalnızca gün içinde
-        # değişmeyen MG LLM niteliksel özeti önbellekten alınarak Modal GPU boşuna uyandırılmaz!
         if (
             use_hybrid_bulletin
             and live_bundle
@@ -1774,8 +1818,14 @@ class FinancialRAGEngine:
                 if cached_qual and (cached_qual.get("intro_text") or "").strip():
                     qual_cache_hit = True
                     yield {"type": "status", "message": "24 saatlik hisse önbelleği isabet aldı — canlı fiyat & KAP verileriyle anında sentezleniyor (0 GPU maliyeti)..."}
-                    synthesis_md = self._build_strategic_decision_synthesis(live_bundle)
-                    unified_body = cached_qual["intro_text"].strip() + "\n\n" + synthesis_md
+                    if detailed_mode:
+                        synthesis_md = self._build_strategic_decision_synthesis(live_bundle)
+                        unified_body = cached_qual["intro_text"].strip() + "\n\n" + synthesis_md
+                    else:
+                        unified_body = (
+                            cached_qual["intro_text"].strip()
+                            + "\n\n*Analitik model çıktısıdır; SPK kapsamında kişisel yatırım tavsiyesi değildir (YTD).*"
+                        )
                     combined = bulletin_prefix + unified_body
                     cached_think = (cached_qual.get("think_text") or "").strip()
                     if cached_think:
@@ -1810,15 +1860,15 @@ class FinancialRAGEngine:
             for model_to_use in models_to_try:
                 try:
                     req_retries = 0 if self.provider == "gemini" else 1
-                    llm = self.get_llm(model=model_to_use, streaming=True, max_retries=req_retries)
+                    llm = self.get_llm(model=model_to_use, streaming=True, max_retries=req_retries, max_tokens=target_max_tokens)
                     raw_streamed = ""
                     streamed_body = ""
                     think_parser = ThinkStreamParser()
                     invoke_input = colab_messages if colab_messages else formatted_prompt
-                    # MG LLM Hibrit Bülten modunda üst tablo anında akar; niteliksel giriş ise
-                    # halüsinasyon/çelişki sızıntısını sıfırlamak için kısa tamponla doğrulanıp tek ses olarak basılır.
+                    # Kısa & Net modda (varsayılan) MG LLM tokenları tamponlanmadan anında canlı akar (0 bekleme!).
                     buffer_mg_bulletin = bool(
-                        use_hybrid_bulletin
+                        detailed_mode
+                        and use_hybrid_bulletin
                         and live_bundle
                         and self.provider in ("colab", "mg_llm", "custom")
                     )
@@ -1884,13 +1934,17 @@ class FinancialRAGEngine:
                         else:
                             extra_verdict = ""
                             if use_hybrid_bulletin and live_bundle:
-                                needs_depth = (
-                                    len(streamed_body.strip()) < 750
-                                    or "elinde" not in streamed_body.lower()
-                                    or "yeni alım" not in streamed_body.lower()
-                                )
-                                if needs_depth:
-                                    extra_verdict = "\n\n" + self._build_strategic_decision_synthesis(live_bundle)
+                                if detailed_mode:
+                                    needs_depth = (
+                                        len(streamed_body.strip()) < 750
+                                        or "elinde" not in streamed_body.lower()
+                                        or "yeni alım" not in streamed_body.lower()
+                                    )
+                                    if needs_depth:
+                                        extra_verdict = "\n\n" + self._build_strategic_decision_synthesis(live_bundle)
+                                        yield {"type": "content", "content": extra_verdict}
+                                elif "ytd" not in streamed_body.lower() and "yatırım tavsiyesi" not in streamed_body.lower():
+                                    extra_verdict = "\n\n*Analitik model çıktısıdır; SPK kapsamında kişisel yatırım tavsiyesi değildir (YTD).*"
                                     yield {"type": "content", "content": extra_verdict}
                             combined = (bulletin_prefix if streamed_prefix_sent else "") + streamed_body + extra_verdict
                         full_answer = QuantAgent.ensure_think_block(combined, question, detected_tickers)
@@ -1917,7 +1971,7 @@ class FinancialRAGEngine:
         if not stream_success and not modal_breaker_open and not gemini_quota_exhausted:
             for model_to_use in models_to_try:
                 try:
-                    llm = self.get_llm(model=model_to_use, streaming=False, max_retries=1)
+                    llm = self.get_llm(model=model_to_use, streaming=False, max_retries=1, max_tokens=target_max_tokens)
                     invoke_input = colab_messages if colab_messages else formatted_prompt
                     res = llm.invoke(invoke_input)
                     raw_c = res.content if hasattr(res, "content") else res
@@ -2034,6 +2088,7 @@ class FinancialRAGEngine:
             "rewritten_query": rewritten_query,
             "guard_result": guard_result,
             "cache_hit": qual_cache_hit,
+            "details_markdown": details_markdown,
         }
 
     def _clean_local_llm_response(self, text: str) -> str:

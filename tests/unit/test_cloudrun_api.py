@@ -149,3 +149,31 @@ def test_gemini_billing_quota_fail_fast_detector():
     )
     assert FinancialRAGEngine._is_gemini_billing_or_quota_exhausted("HTTP 402 Payment Required")
     assert not FinancialRAGEngine._is_gemini_billing_or_quota_exhausted("temporary connection reset")
+
+
+def test_vllm_cuda_graphs_and_concise_decision_header():
+    """vLLM varsayılan komutu CUDA Graphs için --enforce-eager içermemeli ve karar başlığı tablosuz olmalıdır."""
+    from deploy.modal_vllm_server import get_vllm_launch_command
+    from src.ai.rag.bulletin_builder import build_concise_decision_header
+    from src.ai.rag.engine import FinancialRAGEngine
+
+    cmd = get_vllm_launch_command(port=8000)
+    assert "--enforce-eager" not in cmd
+    assert "--enable-chunked-prefill" in cmd
+
+    assert FinancialRAGEngine._wants_detailed_mode("TUPRS almalı mıyım almamalı mıyım?") is False
+    assert FinancialRAGEngine._wants_detailed_mode("TUPRS detaylı bilanço tablosu çıkar") is True
+
+    hdr = build_concise_decision_header({
+        "ticker": "TUPRS",
+        "company_name": "Tüpraş",
+        "market": {"current_price": 168.5, "sma_50": 162.4, "rsi_14": 54.0},
+        "dupont": {"roe_pct": 30.9, "net_profit_margin_pct": 10.3, "equity_multiplier": 1.85, "accounting_standard": "TMS29"},
+        "altman": {"z_score": 3.41},
+        "kap_master": {"accounting_standard": "TMS29"},
+        "computed_valuation": {"pe_ratio": 7.8, "pb_ratio": 1.92},
+    })
+    assert "Yeni Alım İçin:" in hdr
+    assert "Elinde Tutan İçin:" in hdr
+    assert any(b in hdr for b in ("AL (GÜÇLÜ ADAY)", "KADEMELİ AL", "TUT & İZLE", "BEKLE", "UZAK DUR"))
+    assert "| :--- |" not in hdr

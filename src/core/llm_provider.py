@@ -274,6 +274,7 @@ class LLMProviderHub:
         base_url: Optional[str] = None,
         api_key: Optional[str] = None,
         max_retries: int = 2,
+        max_tokens: Optional[int] = None,
     ) -> BaseChatModel:
         """
         Seçilen sağlayıcıya (MG LLM / Colab / Ollama / Gemini) göre LangChain uyumlu
@@ -301,7 +302,8 @@ class LLMProviderHub:
             url = LLMProviderHub.resolve_mg_llm_endpoint(base_url)
             resolved_key = LLMProviderHub.resolve_mg_llm_api_key(api_key)
             model = model_name or MG_LLM_MODEL_ID
-            logger.info(f"[LLMProvider] MG LLM bağlanıyor (streaming={streaming}): {model} ({url})")
+            eff_max_tokens = int(max_tokens) if (max_tokens and int(max_tokens) > 0) else 380
+            logger.info(f"[LLMProvider] MG LLM bağlanıyor (streaming={streaming}, max_tokens={eff_max_tokens}): {model} ({url})")
             ChatOpenAI_cls = _get_chat_openai_class()
             return ChatOpenAI_cls(
                 base_url=url,
@@ -311,19 +313,21 @@ class LLMProviderHub:
                 temperature=0.12,
                 streaming=bool(streaming),
                 max_retries=max_retries,
-                extra_body={"repetition_penalty": 1.0, "top_p": 0.85, "max_tokens": 1024},
+                extra_body={"repetition_penalty": 1.0, "top_p": 0.85, "max_tokens": eff_max_tokens},
             )
 
         # 3. GOOGLE GEMINI (Varsayılan Bulut)
         else:
             selected_model = model_name or DEFAULT_LLM_MODEL
-            logger.info(f"[LLMProvider] Google Gemini modeli bağlanıyor: {selected_model}")
+            eff_gem_tokens = int(max_tokens) if (max_tokens and int(max_tokens) > 0) else 480
+            logger.info(f"[LLMProvider] Google Gemini modeli bağlanıyor (max_output_tokens={eff_gem_tokens}): {selected_model}")
             return ChatGoogleGenerativeAI(
                 model=selected_model,
                 temperature=temperature,
                 google_api_key=GOOGLE_API_KEY,
                 streaming=streaming,
                 max_retries=max_retries,
+                max_output_tokens=eff_gem_tokens,
             )
 
     @staticmethod

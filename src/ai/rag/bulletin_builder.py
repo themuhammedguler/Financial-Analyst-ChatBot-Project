@@ -533,6 +533,74 @@ def build_strategic_decision_synthesis(bundle: Dict[str, Any]) -> str:
     return "\n\n".join(s for s in sections if s and s.strip())
 
 
+def build_concise_decision_header(bundle: Dict[str, Any]) -> str:
+    """
+    Sohbet ekranında dev tablo yapıştırmadan, en üstte 4 satırda net analitik karar
+    (AL / KADEMELİ AL / TUT & İZLE / BEKLE / UZAK DUR), Yeni Alım & Elinde Tutan stratejisi
+    ve tek satırlık doğrulanmış özet metrikleri üretir.
+    """
+    from src.domain.financials.trap_detector import detect_financial_traps_and_capex
+
+    sym = bundle.get("ticker", "")
+    comp = bundle.get("company_name", sym)
+    mkt = bundle.get("market") or {}
+    dup = bundle.get("dupont") or {}
+    alt = bundle.get("altman") or {}
+    kap = bundle.get("kap_master") or {}
+
+    val_info = bundle.get("computed_valuation") or resolve_live_valuation_multiples(bundle)
+    pe = val_info.get("pe_ratio")
+    pb = val_info.get("pb_ratio")
+
+    price = mkt.get("current_price")
+    sma50 = mkt.get("sma_50")
+    rsi = mkt.get("rsi_14")
+    roe = float(dup.get("roe_pct", 0.0)) if dup else 0.0
+    z_val = float(alt.get("z_score", 2.0)) if alt else 2.0
+    acct_std = (kap.get("accounting_standard") or bundle.get("accounting_standard") or dup.get("accounting_standard") or "TMS 29").upper()
+
+    trap_info = detect_financial_traps_and_capex(sym, pe_ratio=pe, pb_ratio=pb, dupont_override=dup or None)
+    score = int(round(float(trap_info.get("decision_score", 50))))
+    trap_count = int(trap_info.get("trap_count", 0))
+    capex_exp = bool(trap_info.get("capex_expansion", False))
+
+    sma_txt = f"**{float(sma50):.2f} TL (SMA50)**" if isinstance(sma50, (int, float)) else "orta vadeli destek bölgesi"
+    rsi_warn = f" (RSI {float(rsi):.0f} ısınmış)" if isinstance(rsi, (int, float)) and float(rsi) >= 68 else ""
+
+    if score >= 72 and trap_count == 0:
+        badge = "AL (GÜÇLÜ ADAY)"
+        new_entry = f"Güçlü {acct_std} kârlılık (%{roe:.1f} ROE) ve 0 tuzak profili öne çıkıyor; {sma_txt} çevresinde kademeli alım uygun{rsi_warn}."
+        existing = f"Bilanço ve kârlılık ivmesi sağlam; pozisyon korunabilir, {sma_txt} altı teknik izleme eşiği olarak takip edilmeli."
+    elif score >= 58 and trap_count <= 1:
+        badge = "KADEMELİ AL"
+        new_entry = f"Temel görünüm pozitif; tek seferde değil {sma_txt} bölgesindeki geri çekilmelerde kademeli giriş daha dengeli{rsi_warn}."
+        existing = f"Mevcut pozisyon korunabilir; yeni çeyrek kârlılık teyidi ve {sma_txt} seviyesi yakından izlenmeli."
+    elif score >= 45:
+        badge = "TUT & İZLE"
+        capex_note = " (yatırım/CAPEX kaynaklı geçici baskı mevcut)" if capex_exp else ""
+        new_entry = f"Yeni giriş için acele edilmemeli{capex_note}; çarpan iskontosu veya kârlılık ivmesi teyit edilmeden beklemek daha rasyonel."
+        existing = f"Elinde tutanlar pozisyonu izleyebilir; {sma_txt} altında kalıcılık görülürse ağırlık azaltımı değerlendirilebilir."
+    elif score >= 30:
+        badge = "BEKLE (TEMKİNLİ)"
+        new_entry = "Fırsat maliyeti ve bilanço/marj baskısı nedeniyle yeni alım için uygun risk-ödül dengesi oluşmamış; dışarıda beklemek daha güvenli."
+        existing = f"Kârlılık ve borçlulukta net toparlanma görülmeden pozisyon büyütülmemeli; {sma_txt} altında risk kontrolü öncelikli."
+    else:
+        badge = "UZAK DUR (ALMA)"
+        new_entry = f"Negatif kârlılık / bilanço stres sinyalleri ({trap_count} tuzak) nedeniyle yeni alım yüksek risk taşır."
+        existing = "Bilanço sağlığında kalıcı iyileşme teyit edilene kadar savunmacı kalmak ve sermaye korumaya odaklanmak gerekir."
+
+    px_s = f"{float(price):.2f} TL" if isinstance(price, (int, float)) else "N/A"
+    pe_s = f"{float(pe):.1f}x" if isinstance(pe, (int, float)) and pe > 0 else "N/A"
+    pb_s = f"{float(pb):.2f}x" if isinstance(pb, (int, float)) and pb > 0 else "N/A"
+
+    return "\n".join([
+        f"### {sym} ({comp}) — **{badge}** · `{score}/100`",
+        f"- **Yeni Alım İçin:** {new_entry}",
+        f"- **Elinde Tutan İçin:** {existing}",
+        f"- **Özet:** Fiyat **{px_s}** · F/K **{pe_s}** · PD/DD **{pb_s}** · {acct_std} ROE **%{roe:.1f}** · Z-Skoru **{z_val:.2f}** · Tuzak **{trap_count}**",
+    ])
+
+
 def build_deterministic_commentary(bundle: Dict[str, Any]) -> str:
     """MG LLM niteliksel yorumunda sayısal sapma veya yüzeysellik olursa kapsamlı kurumsal değerlendirme üretir."""
     sym = bundle.get("ticker", "")

@@ -276,6 +276,7 @@ def ask_stream_sse(req: StreamAskRequest) -> StreamingResponse:
         captured_struct: List[Dict[str, Any]] = []
         captured_guard: Dict[str, Any] = {}
         captured_tickers: List[str] = []
+        captured_details_md = ""
         cache_hit = False
 
         try:
@@ -330,6 +331,7 @@ def ask_stream_sse(req: StreamAskRequest) -> StreamingResponse:
                     captured_struct = ev.get("structured_sources") or []
                     captured_guard = ev.get("guard_result") or {}
                     captured_tickers = ev.get("detected_tickers") or []
+                    captured_details_md = str(ev.get("details_markdown") or "")
                     cache_hit = bool(ev.get("cache_hit", False))
 
             out_guard = validate_financial_output(full_text)
@@ -356,6 +358,7 @@ def ask_stream_sse(req: StreamAskRequest) -> StreamingResponse:
                 "structured_sources": captured_struct,
                 "detected_tickers": captured_tickers,
                 "guard_result": captured_guard,
+                "details_markdown": captured_details_md,
                 "latency_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             })
         except Exception as exc:

@@ -11,6 +11,7 @@ interface ChatMsg {
   docs?: StreamDonePayload['docs'];
   structuredSources?: StreamDonePayload['structured_sources'];
   guardBadge?: string;
+  detailsMarkdown?: string;
   feedback?: 1 | -1;
 }
 
@@ -331,6 +332,7 @@ export const AiChatView: React.FC = () => {
                     docs: done.docs,
                     structuredSources: done.structured_sources,
                     guardBadge: done.guard_result?.status_badge,
+                    detailsMarkdown: done.details_markdown || undefined,
                   }
                 : m,
             ),
@@ -530,6 +532,17 @@ export const AiChatView: React.FC = () => {
                         </button>
                       )}
                     </div>
+                  )}
+
+                  {m.detailsMarkdown && (
+                    <details style={{ marginTop: 10 }}>
+                      <summary style={{ cursor: 'pointer', fontSize: '0.78rem', color: 'var(--wada-sec)', fontWeight: 600 }}>
+                        Detaylı Piyasa & 3 Dönem KAP Tablosunu Gör
+                      </summary>
+                      <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--wada-surface)', border: '1px solid var(--wada-border)', fontSize: '0.84rem' }}>
+                        <CleanMarkdown text={m.detailsMarkdown} />
+                      </div>
+                    </details>
                   )}
 
                   {((m.docs && m.docs.length > 0) || (m.structuredSources && m.structuredSources.length > 0)) && (
