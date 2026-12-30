@@ -1,10 +1,10 @@
 {
   "status": "ok",
   "service": "financial-analyst-chatbot",
-  "version": "2.3.0+65de9d7",
-  "created_at": "2026-12-29T13:20:37.710957Z",
-  "checked_at": "2026-12-29T13:20:37.710957Z",
-  "data_cutoff_date": "2026-12-29",
+  "version": "2.3.0+17d71c4",
+  "created_at": "2026-12-30T12:35:35.305307Z",
+  "checked_at": "2026-12-30T12:35:35.305307Z",
+  "data_cutoff_date": "2026-12-30",
   "summary": {
     "healthy": 15,
     "degraded": 0,
@@ -136,24 +136,24 @@
       "name": "Yahoo Finance Canlı Erişim",
       "status": "ok",
       "critical": false,
-      "detail": "HTTP 200 (124.5 ms)",
-      "latency_ms": 124.5
+      "detail": "HTTP 200 (80.1 ms)",
+      "latency_ms": 80.1
     },
     {
       "id": "live_kap_portal",
       "name": "KAP Resmi Portal Erişim",
       "status": "ok",
       "critical": false,
-      "detail": "HTTP 200 (1705.6 ms)",
-      "latency_ms": 1705.6
+      "detail": "HTTP 200 (1473.3 ms)",
+      "latency_ms": 1473.3
     },
     {
       "id": "live_streamlit_cloud",
       "name": "Streamlit Cloud Container",
       "status": "ok",
       "critical": false,
-      "detail": "HTTP 200 (1201.9 ms)",
-      "latency_ms": 1201.9
+      "detail": "HTTP 200 (1067.6 ms)",
+      "latency_ms": 1067.6
     }
   ],
   "metrics": {
